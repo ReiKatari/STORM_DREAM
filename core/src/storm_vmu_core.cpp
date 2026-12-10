@@ -1302,7 +1302,9 @@ void StormVmuCore::renderLcd48x32(uint32_t* outPixels) const {
 
     for (uint32_t y = 0; y < kLcdHeight; ++y) {
         const uint32_t bank = (y < 16u) ? 0u : 1u;
-        const uint32_t rowOffset = (y & 0x0Fu) * 8u;
+        // Sanyo LC86K87 XRAM layout: 2 rows (12 bytes) + 4 unused padding bytes = 16 bytes per row-pair
+        const uint32_t localY = y & 0x0Fu;
+        const uint32_t rowOffset = (localY >> 1) * 16u + (localY & 1u) * 6u;
         for (uint32_t bx = 0; bx < 6u; ++bx) {
             const uint8_t bits = enabled ? xram_[bank][rowOffset + bx] : 0u;
             for (uint32_t bit = 0; bit < 8u; ++bit) {

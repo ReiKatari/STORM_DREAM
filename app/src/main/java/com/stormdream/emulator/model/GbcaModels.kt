@@ -10,8 +10,8 @@ enum class ConsoleSystem(
 ) {
     DREAMCAST("Sega Dreamcast", "Sega Dreamcast", "dreamcast"),
     VMU("Sega VMU", "Sega VMU", "vmu"),
-    NAOMI("Sega Naomi", "Sega Naomi", "naomi_family"),
-    NAOMI2("Sega Naomi 2", "Sega Naomi 2", "naomi_family"),
+    NAOMI("Sega Naomi", "Sega Naomi", "naomi"),
+    NAOMI2("Sega Naomi 2", "Sega Naomi 2", "naomi2"),
     ATOMISWAVE("Sammy Atomiswave", "Sammy Atomiswave", "atomiswave"),
     HIKARU("Sega Hikaru", "Sega Hikaru", "hikaru"),
     SYSTEM_SP("Sega System SP", "Sega System SP", "system_sp");
@@ -199,6 +199,10 @@ data class SystemOverlayProfile(
     val layoutVersion: Int = 11,
     val layoutPreset: String = OverlayLayoutPreset.CLASSIC_HANDHELD.key,
     val buttonStyle: String = "storm_neon",
+    val customAccentColorHex: String = "",
+    val stickStyle: String = "classic",
+    val hotkeyStyle: String = "circle",
+    val buttonIconOverrides: Map<String, String> = emptyMap(),
     val uiThemeKey: String = "",
     val shaderOverlay: Int = NativeCore.FILTER_NEAREST,
     val retroArchShaderPath: String = "",

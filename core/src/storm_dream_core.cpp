@@ -21,6 +21,7 @@ extern "C" {
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -62,14 +63,18 @@ struct LibretroApi {
     void* (*get_memory_data)(unsigned) = nullptr;
     size_t (*get_memory_size)(unsigned) = nullptr;
 
-    bool load() {
-        if (lib.is_loaded() && init && run) return true;
+    std::string loaded_dll_name;
+
+    bool load(bool use_odin = false) {
 #ifdef _WIN32
-        const char* dll_name = "flycast_libretro.dll";
+        const char* dll_name = use_odin ? "odin_libretro.dll" : "flycast_libretro.dll";
 #else
-        const char* dll_name = "libflycast_libretro.so";
+        const char* dll_name = use_odin ? "libodin_libretro.so" : "libflycast_libretro.so";
 #endif
+        if (lib.is_loaded() && init && run && loaded_dll_name == dll_name) return true;
+        if (lib.is_loaded()) unload();
         if (!lib.load_near_self(dll_name)) return false;
+        loaded_dll_name = dll_name;
         bool ok = true;
         ok &= lib.symbol("retro_init", init);
         ok &= lib.symbol("retro_deinit", deinit);
@@ -129,6 +134,7 @@ struct LibretroApi {
         get_region = nullptr;
         get_memory_data = nullptr;
         get_memory_size = nullptr;
+        loaded_dll_name.clear();
         lib.unload();
     }
 };
@@ -286,7 +292,7 @@ static int detect_dream_platform(const uint8_t* data, size_t size, const char* n
     }
     if (lower.find("naomi 2") != std::string::npos || lower.find("naomi2") != std::string::npos ||
         lower.find("vf4") != std::string::npos || lower.find("initd") != std::string::npos ||
-        lower.find("clubkart") != std::string::npos || lower.find("vstrik3") != std::string::npos) {
+        lower.find("clubkart") != std::string::npos || lower.find("vstrik3") != std::string::npos || lower.find("kingrt66") != std::string::npos || lower.find("soul") != std::string::npos || lower.find("beachspi") != std::string::npos) {
         return STORM_PLATFORM_NAOMI2;
     }
     if (lower.find("naomi") != std::string::npos || ext == ".lst") {
@@ -563,7 +569,22 @@ static bool get_core_variable(StormDreamContext* ctx, struct retro_variable* var
         return set_val("TV (RGB)");
     }
     if (std::strcmp(k, "reicast_threaded_rendering") == 0) {
+        return set_val("disabled");
+    }
+    if (std::strcmp(k, "reicast_gdrom_fast_loading") == 0) {
         return set_val("enabled");
+    }
+    if (std::strcmp(k, "reicast_per_content_vmus") == 0) {
+        return set_val("disabled");
+    }
+    if (std::strcmp(k, "reicast_linked_vmu_storage") == 0) {
+        return set_val("disabled");
+    }
+    if (std::strcmp(k, "reicast_hle_bios") == 0) {
+        return set_val("disabled");
+    }
+    if (std::strcmp(k, "reicast_auto_skip_frame") == 0) {
+        return set_val("disabled");
     }
     if (std::strcmp(k, "reicast_anisotropic_filtering") == 0) {
         return set_val("4");
@@ -885,6 +906,17 @@ static void unload_backend_locked(StormDreamContext* ctx) {
     ctx->has_hw_render = false;
     ctx->hw_context_reset_pending = false;
     ctx->rom_loaded = false;
+    if (ctx->is_vmu_standalone && ctx->rom_loaded) {
+        std::string vmu_card = (!ctx->save_dir.empty() && ctx->save_dir != ".")
+            ? (ctx->save_dir + "/vmu_save_A1.bin")
+            : (ctx->system_dir + "/dc/vmu_save_A1.bin");
+        std::vector<uint8_t> flash_out(storm::vmu::StormVmuCore::kFlashSize);
+        ctx->vmu_core.exportVmuFlash(flash_out.data());
+        if (FILE* fp = std::fopen(vmu_card.c_str(), "wb")) {
+            std::fwrite(flash_out.data(), 1, flash_out.size(), fp);
+            std::fclose(fp);
+        }
+    }
     ctx->is_vmu_standalone = false;
     ctx->is_hikaru = false;
     ctx->is_hikaru_bridge = false;
@@ -910,6 +942,17 @@ static int init_vmu_standalone_locked(StormDreamContext* ctx, const char* vname)
     } else if (ctx->cfg.bios_dc_dir[0]) {
         std::string root = normalize_bios_root_dir(ctx->cfg.bios_dc_dir);
         ctx->vmu_core.loadBiosFile((root + "/vmu_bios.bin").c_str());
+    }
+    // Link standalone VMU flash with shared Dreamcast Port A Slot 1 card (vmu_save_A1.bin)
+    {
+        std::string vmu_card = (!ctx->save_dir.empty() && ctx->save_dir != ".")
+            ? (ctx->save_dir + "/vmu_save_A1.bin")
+            : (ctx->system_dir + "/dc/vmu_save_A1.bin");
+        std::vector<uint8_t> shared_card;
+        if (read_file_bytes(vmu_card.c_str(), shared_card, storm::vmu::StormVmuCore::kFlashSize) &&
+            shared_card.size() == storm::vmu::StormVmuCore::kFlashSize) {
+            ctx->vmu_core.importVmuFlash(shared_card.data());
+        }
     }
     if (!ctx->rom_data.empty()) {
         std::string ext = to_lower_ext(vname);
@@ -996,10 +1039,26 @@ static int init_hikaru_bridge_locked(StormDreamContext* ctx, const char* path_or
 }
 
 static int init_flycast_locked(StormDreamContext* ctx, const char* path_for_flycast) {
-    if (ctx->rom_info.platform == STORM_PLATFORM_HIKARU) {
-        return init_hikaru_bridge_locked(ctx, path_for_flycast);
+    const bool use_odin = (ctx->rom_info.platform == STORM_PLATFORM_HIKARU);
+    if (use_odin) {
+        // Stage hikaru.zip into <system_dir>/odin/hikaru.zip for Odin libretro core
+        std::string sys_root = ctx->cfg.bios_dc_dir[0] ? normalize_bios_root_dir(ctx->cfg.bios_dc_dir) : ctx->system_dir;
+        if (!sys_root.empty()) {
+            std::string odin_dir = sys_root + "/odin";
+            std::string src_hk = sys_root + "/dc/hikaru.zip";
+            std::string dst_hk = odin_dir + "/hikaru.zip";
+            std::error_code ec;
+            std::filesystem::create_directories(odin_dir, ec);
+            std::vector<uint8_t> hk_bytes;
+            if (!std::filesystem::exists(dst_hk, ec) && read_file_bytes(src_hk.c_str(), hk_bytes, 32u * 1024u * 1024u)) {
+                write_file_bytes(dst_hk.c_str(), hk_bytes.data(), hk_bytes.size());
+            }
+        }
     }
-    if (!ctx->libretro.load()) return -2;
+    if (!ctx->libretro.load(use_odin)) {
+        if (use_odin) return init_hikaru_bridge_locked(ctx, path_for_flycast);
+        return -2;
+    }
 
     std::lock_guard<std::recursive_mutex> lib_lock(g_libretro_mu);
     if (g_loaded_ctx && g_loaded_ctx != ctx) {
@@ -1065,6 +1124,7 @@ static int init_flycast_locked(StormDreamContext* ctx, const char* path_for_flyc
         ctx->hw_gl.destroy();
         ctx->has_hw_render = false;
         ctx->hw_context_reset_pending = false;
+        if (use_odin) return init_hikaru_bridge_locked(ctx, path_for_flycast);
         return -3;
     }
 
@@ -1188,9 +1248,9 @@ STORM_DREAM_API void storm_dream_get_default_config(StormDreamConfig* out_cfg) {
     for (int i = 0; i < 6; ++i) out_cfg->channel_volumes[i] = 1.0f;
     out_cfg->master_volume = 1.0f;
     out_cfg->run_ahead_frames = 0;
-    out_cfg->rewind_enabled = 1;
+    out_cfg->rewind_enabled = 0;
     out_cfg->rewind_buffer_mb = 32;
-    out_cfg->rewind_interval = 2;
+    out_cfg->rewind_interval = 4;
     out_cfg->dynamic_rate_control = 1;
     out_cfg->drc_max_skew = 0.005f;
     out_cfg->optimization_profile = STORM_OPT_BALANCED;
@@ -1241,6 +1301,9 @@ STORM_DREAM_API int storm_dream_load_rom_file(StormDreamContext* ctx, const char
     std::vector<uint8_t> head;
     read_file_bytes(rom_path, head, 4u * 1024u * 1024u);
     if (to_lower_ext(rom_path) == ".zip") {
+        if (head.size() < 22 || !(head[0] == 'P' && head[1] == 'K')) {
+            return -3;
+        }
         std::vector<uint8_t> vmu_bytes;
         std::string vmu_name;
         if (try_extract_vmu_from_zip(head.data(), head.size(), vmu_bytes, vmu_name)) {
