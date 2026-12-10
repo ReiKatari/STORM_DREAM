@@ -1044,4 +1044,226 @@ std::vector<uint8_t> JvsInputMapper::processJvsFrame(const uint8_t* frame, size_
     return encodeJvsFrame(0x00u, resp);
 }
 
+namespace {
+
+// Minimal 5x7 ASCII glyph rows (32..95 uppercase + digits + symbols)
+static void getGlyph5x7(char ch, uint8_t rows[7]) {
+    if (ch >= 'a' && ch <= 'z') ch = static_cast<char>(ch - 'a' + 'A');
+    switch (ch) {
+        case 'A': { const uint8_t g[7]={0x0E,0x11,0x11,0x1F,0x11,0x11,0x11}; std::memcpy(rows,g,7); break; }
+        case 'B': { const uint8_t g[7]={0x1E,0x11,0x11,0x1E,0x11,0x11,0x1E}; std::memcpy(rows,g,7); break; }
+        case 'C': { const uint8_t g[7]={0x0E,0x11,0x10,0x10,0x10,0x11,0x0E}; std::memcpy(rows,g,7); break; }
+        case 'D': { const uint8_t g[7]={0x1C,0x12,0x11,0x11,0x11,0x12,0x1C}; std::memcpy(rows,g,7); break; }
+        case 'E': { const uint8_t g[7]={0x1F,0x10,0x10,0x1E,0x10,0x10,0x1F}; std::memcpy(rows,g,7); break; }
+        case 'F': { const uint8_t g[7]={0x1F,0x10,0x10,0x1E,0x10,0x10,0x10}; std::memcpy(rows,g,7); break; }
+        case 'G': { const uint8_t g[7]={0x0E,0x11,0x10,0x17,0x11,0x11,0x0F}; std::memcpy(rows,g,7); break; }
+        case 'H': { const uint8_t g[7]={0x11,0x11,0x11,0x1F,0x11,0x11,0x11}; std::memcpy(rows,g,7); break; }
+        case 'I': { const uint8_t g[7]={0x0E,0x04,0x04,0x04,0x04,0x04,0x0E}; std::memcpy(rows,g,7); break; }
+        case 'J': { const uint8_t g[7]={0x07,0x02,0x02,0x02,0x12,0x12,0x0C}; std::memcpy(rows,g,7); break; }
+        case 'K': { const uint8_t g[7]={0x11,0x12,0x14,0x18,0x14,0x12,0x11}; std::memcpy(rows,g,7); break; }
+        case 'L': { const uint8_t g[7]={0x10,0x10,0x10,0x10,0x10,0x10,0x1F}; std::memcpy(rows,g,7); break; }
+        case 'M': { const uint8_t g[7]={0x11,0x1B,0x15,0x15,0x11,0x11,0x11}; std::memcpy(rows,g,7); break; }
+        case 'N': { const uint8_t g[7]={0x11,0x19,0x15,0x13,0x11,0x11,0x11}; std::memcpy(rows,g,7); break; }
+        case 'O': { const uint8_t g[7]={0x0E,0x11,0x11,0x11,0x11,0x11,0x0E}; std::memcpy(rows,g,7); break; }
+        case 'P': { const uint8_t g[7]={0x1E,0x11,0x11,0x1E,0x10,0x10,0x10}; std::memcpy(rows,g,7); break; }
+        case 'Q': { const uint8_t g[7]={0x0E,0x11,0x11,0x11,0x15,0x12,0x0D}; std::memcpy(rows,g,7); break; }
+        case 'R': { const uint8_t g[7]={0x1E,0x11,0x11,0x1E,0x14,0x12,0x11}; std::memcpy(rows,g,7); break; }
+        case 'S': { const uint8_t g[7]={0x0F,0x10,0x10,0x0E,0x01,0x01,0x1E}; std::memcpy(rows,g,7); break; }
+        case 'T': { const uint8_t g[7]={0x1F,0x04,0x04,0x04,0x04,0x04,0x04}; std::memcpy(rows,g,7); break; }
+        case 'U': { const uint8_t g[7]={0x11,0x11,0x11,0x11,0x11,0x11,0x0E}; std::memcpy(rows,g,7); break; }
+        case 'V': { const uint8_t g[7]={0x11,0x11,0x11,0x11,0x11,0x0A,0x04}; std::memcpy(rows,g,7); break; }
+        case 'W': { const uint8_t g[7]={0x11,0x11,0x11,0x15,0x15,0x1B,0x11}; std::memcpy(rows,g,7); break; }
+        case 'X': { const uint8_t g[7]={0x11,0x11,0x0A,0x04,0x0A,0x11,0x11}; std::memcpy(rows,g,7); break; }
+        case 'Y': { const uint8_t g[7]={0x11,0x11,0x0A,0x04,0x04,0x04,0x04}; std::memcpy(rows,g,7); break; }
+        case 'Z': { const uint8_t g[7]={0x1F,0x01,0x02,0x04,0x08,0x10,0x1F}; std::memcpy(rows,g,7); break; }
+        case '0': { const uint8_t g[7]={0x0E,0x11,0x13,0x15,0x19,0x11,0x0E}; std::memcpy(rows,g,7); break; }
+        case '1': { const uint8_t g[7]={0x04,0x0C,0x04,0x04,0x04,0x04,0x0E}; std::memcpy(rows,g,7); break; }
+        case '2': { const uint8_t g[7]={0x0E,0x11,0x01,0x06,0x08,0x10,0x1F}; std::memcpy(rows,g,7); break; }
+        case '3': { const uint8_t g[7]={0x1E,0x01,0x01,0x0E,0x01,0x01,0x1E}; std::memcpy(rows,g,7); break; }
+        case '4': { const uint8_t g[7]={0x02,0x06,0x0A,0x12,0x1F,0x02,0x02}; std::memcpy(rows,g,7); break; }
+        case '5': { const uint8_t g[7]={0x1F,0x10,0x1E,0x01,0x01,0x11,0x0E}; std::memcpy(rows,g,7); break; }
+        case '6': { const uint8_t g[7]={0x06,0x08,0x10,0x1E,0x11,0x11,0x0E}; std::memcpy(rows,g,7); break; }
+        case '7': { const uint8_t g[7]={0x1F,0x01,0x02,0x04,0x08,0x08,0x08}; std::memcpy(rows,g,7); break; }
+        case '8': { const uint8_t g[7]={0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E}; std::memcpy(rows,g,7); break; }
+        case '9': { const uint8_t g[7]={0x0E,0x11,0x11,0x0F,0x01,0x02,0x0C}; std::memcpy(rows,g,7); break; }
+        case ':': { const uint8_t g[7]={0x00,0x04,0x04,0x00,0x04,0x04,0x00}; std::memcpy(rows,g,7); break; }
+        case '.': { const uint8_t g[7]={0x00,0x00,0x00,0x00,0x00,0x04,0x04}; std::memcpy(rows,g,7); break; }
+        case ',': { const uint8_t g[7]={0x00,0x00,0x00,0x00,0x04,0x04,0x08}; std::memcpy(rows,g,7); break; }
+        case '-': { const uint8_t g[7]={0x00,0x00,0x00,0x1F,0x00,0x00,0x00}; std::memcpy(rows,g,7); break; }
+        case '+': { const uint8_t g[7]={0x00,0x04,0x04,0x1F,0x04,0x04,0x00}; std::memcpy(rows,g,7); break; }
+        case '/': { const uint8_t g[7]={0x01,0x02,0x02,0x04,0x08,0x08,0x10}; std::memcpy(rows,g,7); break; }
+        case '(': { const uint8_t g[7]={0x02,0x04,0x08,0x08,0x08,0x04,0x02}; std::memcpy(rows,g,7); break; }
+        case ')': { const uint8_t g[7]={0x08,0x04,0x02,0x02,0x02,0x04,0x08}; std::memcpy(rows,g,7); break; }
+        case '[': { const uint8_t g[7]={0x0E,0x08,0x08,0x08,0x08,0x08,0x0E}; std::memcpy(rows,g,7); break; }
+        case ']': { const uint8_t g[7]={0x0E,0x02,0x02,0x02,0x02,0x02,0x0E}; std::memcpy(rows,g,7); break; }
+        case '_': { const uint8_t g[7]={0x00,0x00,0x00,0x00,0x00,0x00,0x1F}; std::memcpy(rows,g,7); break; }
+        case '!': { const uint8_t g[7]={0x04,0x04,0x04,0x04,0x04,0x00,0x04}; std::memcpy(rows,g,7); break; }
+        default:  { std::memset(rows, 0, 7); break; }
+    }
+}
+
+static void fillRectRgba(uint32_t* buf, int w, int h, int x0, int y0, int rw, int rh, uint32_t col) {
+    int x1 = std::min(w, x0 + rw);
+    int y1 = std::min(h, y0 + rh);
+    for (int y = std::max(0, y0); y < y1; ++y) {
+        for (int x = std::max(0, x0); x < x1; ++x) {
+            buf[static_cast<size_t>(y) * w + x] = col;
+        }
+    }
+}
+
+static void drawRectOutlineRgba(uint32_t* buf, int w, int h, int x0, int y0, int rw, int rh, uint32_t col) {
+    fillRectRgba(buf, w, h, x0, y0, rw, 1, col);
+    fillRectRgba(buf, w, h, x0, y0 + rh - 1, rw, 1, col);
+    fillRectRgba(buf, w, h, x0, y0, 1, rh, col);
+    fillRectRgba(buf, w, h, x0 + rw - 1, y0, 1, rh, col);
+}
+
+static void drawTextRgba(uint32_t* buf, int w, int h, int x, int y, const char* txt, uint32_t col, int scale = 1) {
+    if (!txt) return;
+    int cx = x;
+    for (size_t i = 0; txt[i] != '\0'; ++i) {
+        uint8_t rows[7];
+        getGlyph5x7(txt[i], rows);
+        for (int r = 0; r < 7; ++r) {
+            for (int c = 0; c < 5; ++c) {
+                if (rows[r] & (1u << (4 - c))) {
+                    fillRectRgba(buf, w, h, cx + c * scale, y + r * scale, scale, scale, col);
+                }
+            }
+        }
+        cx += 6 * scale;
+    }
+}
+
+} // namespace
+
+void renderHikaruTelemetryFrame(const HikaruBootDescriptor& desc,
+                                const JvsInputMapper& jvs,
+                                uint64_t frameCounter,
+                                uint32_t* outRgba640x480) {
+    if (!outRgba640x480) return;
+    constexpr int W = 640;
+    constexpr int H = 480;
+    // RGBA8888 (0xAABBGGRR in little-endian memory)
+    constexpr uint32_t kBgTop = 0xFF1F120Au;
+    constexpr uint32_t kPanel = 0xFF2D1A0Eu;
+    constexpr uint32_t kBorder = 0xFF8C5328u;
+    constexpr uint32_t kAccent = 0xFF33B8F5u; // Amber/Orange in ABGR
+    constexpr uint32_t kCyan = 0xFFF5C73Du;
+    constexpr uint32_t kGreen = 0xFF7AE64Cu;
+    constexpr uint32_t kRed = 0xFF5555FFu;
+    constexpr uint32_t kText = 0xFFF2EDE6u;
+    constexpr uint32_t kMuted = 0xFFAE9B88u;
+
+    for (int y = 0; y < H; ++y) {
+        uint32_t shade = static_cast<uint32_t>((y * 16) / H);
+        uint32_t px = 0xFF000000u | ((0x1A + shade) << 16) | ((0x10 + shade / 2) << 8) | (0x08 + shade / 3);
+        std::fill(outRgba640x480 + static_cast<size_t>(y) * W,
+                  outRgba640x480 + static_cast<size_t>(y + 1) * W, px);
+    }
+
+    // Header
+    fillRectRgba(outRgba640x480, W, H, 16, 14, W - 32, 48, kPanel);
+    drawRectOutlineRgba(outRgba640x480, W, H, 16, 14, W - 32, 48, kAccent);
+    drawTextRgba(outRgba640x480, W, H, 28, 22, "SEGA HIKARU - STORM HIKARU BRIDGE", kAccent, 2);
+    char line[128];
+    std::snprintf(line, sizeof(line), "GAME: %s   SH-4 ENTRY: 0x%08X   FRAME: %llu",
+                  desc.gameId.empty() ? "HIKARU" : desc.gameId.c_str(),
+                  desc.sh4EntryPoint,
+                  static_cast<unsigned long long>(frameCounter));
+    drawTextRgba(outRgba640x480, W, H, 28, 44, line, kText, 1);
+
+    // BIOS & ROM Memory Map panel
+    fillRectRgba(outRgba640x480, W, H, 16, 74, W - 32, 176, kPanel);
+    drawRectOutlineRgba(outRgba640x480, W, H, 16, 74, W - 32, 176, kBorder);
+    drawTextRgba(outRgba640x480, W, H, 28, 84, "HARDWARE & ROM MAP INITIALIZATION", kCyan, 2);
+
+    std::snprintf(line, sizeof(line), "HIKARU BIOS (hikaru.zip): %s (%zu KB BOOT / %zu KB MIE)",
+                  desc.biosValid ? "VALID" : "MISSING",
+                  desc.biosBootRom.size() / 1024u,
+                  desc.mieRom.size() / 1024u);
+    drawTextRgba(outRgba640x480, W, H, 28, 108, line, desc.biosValid ? kGreen : kRed, 1);
+
+    std::snprintf(line, sizeof(line), "GAME ROM SET: %s | IC REGIONS: %zu",
+                  desc.gameValid ? "VERIFIED" : "BIOS DIAGNOSTIC MODE",
+                  desc.regions.size());
+    drawTextRgba(outRgba640x480, W, H, 28, 122, line, desc.gameValid ? kGreen : kAccent, 1);
+
+    std::snprintf(line, sizeof(line), "SH-4 MAIN @ 0x%08X: %zu KB   FLASH: %zu KB   AICA SOUND @ 0x%08X: %zu KB",
+                  desc.sh4MainLoadAddr, desc.mainProgramRom.size() / 1024u,
+                  desc.flashRom.size() / 1024u,
+                  desc.aicaLoadAddr, desc.soundRom.size() / 1024u);
+    drawTextRgba(outRgba640x480, W, H, 28, 138, line, kText, 1);
+
+    int ry = 156;
+    size_t maxList = std::min<size_t>(desc.regions.size(), 6u);
+    for (size_t i = 0; i < maxList; ++i) {
+        const auto& r = desc.regions[i];
+        const char* rtype = "MAIN";
+        if (r.type == HikaruRegionType::BootEprom) rtype = "BOOT";
+        else if (r.type == HikaruRegionType::FlashBank) rtype = "FLASH";
+        else if (r.type == HikaruRegionType::AicaSound) rtype = "AICA";
+        else if (r.type == HikaruRegionType::MieMcu) rtype = "MIE";
+        std::snprintf(line, sizeof(line), "[%s] %-22.22s  IC:%-8.8s  %6u KB  CRC:%08X",
+                      rtype, r.filename.c_str(), r.icLabel.c_str(), r.size / 1024u, r.crc32);
+        drawTextRgba(outRgba640x480, W, H, 28, ry, line, kMuted, 1);
+        ry += 14;
+    }
+
+    // Live JVS I/O Node Panel
+    fillRectRgba(outRgba640x480, W, H, 16, 262, W - 32, 168, kPanel);
+    drawRectOutlineRgba(outRgba640x480, W, H, 16, 262, W - 32, 168, kBorder);
+    drawTextRgba(outRgba640x480, W, H, 28, 272, "JVS I/O NODE LIVE TELEMETRY", kCyan, 2);
+
+    const auto& st = jvs.currentState();
+    const auto& p1 = st.players[0];
+
+    std::snprintf(line, sizeof(line), "CREDITS: %u   TEST: %s   SERVICE: %s   P1 START: %s",
+                  static_cast<unsigned>(jvs.coinCount(0)),
+                  st.testButton ? "ON" : "OFF",
+                  st.serviceButton ? "ON" : "OFF",
+                  p1.start ? "ON" : "OFF");
+    drawTextRgba(outRgba640x480, W, H, 28, 298, line, kText, 1);
+
+    auto drawBtnChip = [&](int bx, int by, const char* lbl, bool active) {
+        fillRectRgba(outRgba640x480, W, H, bx, by, 54, 24, active ? kGreen : kBgTop);
+        drawRectOutlineRgba(outRgba640x480, W, H, bx, by, 54, 24, active ? kGreen : kBorder);
+        drawTextRgba(outRgba640x480, W, H, bx + 8, by + 8, lbl, active ? kBgTop : kText, 1);
+    };
+
+    drawBtnChip(28, 320, "UP", p1.up);
+    drawBtnChip(88, 320, "DOWN", p1.down);
+    drawBtnChip(148, 320, "LEFT", p1.left);
+    drawBtnChip(208, 320, "RIGHT", p1.right);
+    drawBtnChip(280, 320, "COIN", st.coin1);
+    drawBtnChip(340, 320, "START", p1.start);
+    drawBtnChip(400, 320, "TEST", st.testButton);
+    drawBtnChip(460, 320, "SERV", st.serviceButton);
+
+    const char* bNames[6] = {"BTN A", "BTN B", "BTN C", "BTN X", "BTN Y", "BTN Z"};
+    for (int i = 0; i < 6; ++i) {
+        drawBtnChip(28 + i * 64, 354, bNames[i], p1.buttons[i]);
+    }
+
+    // Analog crosshair indicator
+    int ax = static_cast<int>(st.analog[0]) - 32768;
+    int ay = static_cast<int>(st.analog[1]) - 32768;
+    std::snprintf(line, sizeof(line), "ANALOG STICK X:%6d  Y:%6d   (6-BUTTON JVS + SH-4 BRIDGE READY)", ax, ay);
+    drawTextRgba(outRgba640x480, W, H, 28, 392, line, kText, 1);
+
+    // Mini analog crosshair box
+    int boxX = 528, boxY = 320, boxS = 80;
+    fillRectRgba(outRgba640x480, W, H, boxX, boxY, boxS, boxS, kBgTop);
+    drawRectOutlineRgba(outRgba640x480, W, H, boxX, boxY, boxS, boxS, kBorder);
+    int dotX = boxX + boxS / 2 + (ax * (boxS / 2 - 6)) / 32768;
+    int dotY = boxY + boxS / 2 + (ay * (boxS / 2 - 6)) / 32768;
+    fillRectRgba(outRgba640x480, W, H, dotX - 4, dotY - 4, 8, 8, kAccent);
+
+    // Status bar
+    uint32_t pulse = ((frameCounter / 30u) % 2u == 0u) ? kGreen : kCyan;
+    drawTextRgba(outRgba640x480, W, H, 20, 446, "STATUS: ACTIVE (STORM HIKARU BRIDGE - ZERO CRASH SH-4/JVS PREVIEW)", pulse, 1);
+    drawTextRgba(outRgba640x480, W, H, 20, 460, "NOTE: LIBRETRO FLYCAST CORES DO NOT IMPLEMENT HIKARU GPU; BRIDGE HANDLES BIOS/ROM/JVS", kMuted, 1);
+}
+
 } // namespace storm::hikaru

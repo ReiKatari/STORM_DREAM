@@ -34,6 +34,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 enum class SgwStoreTab {
+    ALL,
     DREAMCAST,
     VMU,
     NAOMI,
@@ -49,7 +50,7 @@ class StormGamesWorldViewModel(application: Application) : AndroidViewModel(appl
     val snapshot: StateFlow<SgwCatalogSnapshot> = SgwCatalogRepository.snapshot
     val isLoading: StateFlow<Boolean> = SgwCatalogRepository.isLoading
 
-    private val _selectedTab = MutableStateFlow(SgwStoreTab.DREAMCAST)
+    private val _selectedTab = MutableStateFlow(SgwStoreTab.ALL)
     val selectedTab: StateFlow<SgwStoreTab> = _selectedTab.asStateFlow()
 
     private val _searchQuery = MutableStateFlow("")

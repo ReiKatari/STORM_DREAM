@@ -163,15 +163,22 @@ object GbcaPrefs {
             }
             prefs.edit().putString("core_config_json", json.encodeToString(loaded)).apply()
         }
-        if (!prefs.getBoolean("bios_dream_seeded_v1", false)) {
+        val shouldReseedBios = !prefs.getBoolean("bios_dream_seeded_v2", false)
+        if (shouldReseedBios) {
             val biosDir = bundledBiosDir(appCtx)
-            val dcDir = java.io.File(biosDir, "dc")
             val vmuBin = java.io.File(biosDir, "vmu_bios.bin")
-            val nextDcDir = if (loaded.biosDcDir.isNotBlank() && java.io.File(loaded.biosDcDir).isDirectory) {
-                loaded.biosDcDir
-            } else if (dcDir.isDirectory) {
-                dcDir.absolutePath
-            } else biosDir.absolutePath
+            val oldDcSubdir = java.io.File(biosDir, "dc").absolutePath
+            val currentDcDir = loaded.biosDcDir.trimEnd('/', '\\')
+            val nextDcDir = if (currentDcDir.isNotBlank() &&
+                currentDcDir != oldDcSubdir &&
+                !currentDcDir.endsWith("/dc", ignoreCase = true) &&
+                !currentDcDir.endsWith("\\dc", ignoreCase = true) &&
+                java.io.File(currentDcDir).isDirectory
+            ) {
+                currentDcDir
+            } else {
+                biosDir.absolutePath
+            }
             val nextVmuPath = if (loaded.vmuBiosPath.isNotBlank() && java.io.File(loaded.vmuBiosPath).isFile) {
                 loaded.vmuBiosPath
             } else if (vmuBin.isFile) {
@@ -181,6 +188,7 @@ object GbcaPrefs {
             prefs.edit()
                 .putString("core_config_json", json.encodeToString(loaded))
                 .putBoolean("bios_dream_seeded_v1", true)
+                .putBoolean("bios_dream_seeded_v2", true)
                 .apply()
         }
         if (prefs.getInt("ui_badge_defaults_version", 0) < 1) {
@@ -193,6 +201,13 @@ object GbcaPrefs {
             prefs.edit()
                 .putString("core_config_json", json.encodeToString(loaded))
                 .putInt("ui_badge_defaults_version", 1)
+                .apply()
+        }
+        if (prefs.getInt("ui_cover_defaults_version", 0) < 1) {
+            loaded = loaded.copy(showLibretroCovers = true)
+            prefs.edit()
+                .putString("core_config_json", json.encodeToString(loaded))
+                .putInt("ui_cover_defaults_version", 1)
                 .apply()
         }
         coreConfigState.value = loaded
@@ -218,13 +233,16 @@ object GbcaPrefs {
 
     fun ensureBundledBiosExtracted(context: Context) {
         val dir = bundledBiosDir(context)
+        val targetBundleVer = 101
+        val currentBundleVer = if (::prefs.isInitialized) prefs.getInt("bios_bundle_version", 0) else 0
+        val forceOverwrite = currentBundleVer < targetBundleVer
         fun walk(assetRel: String) {
             val children = runCatching { context.assets.list(assetRel) }.getOrNull() ?: return
             if (children.isEmpty()) {
                 val rel = assetRel.removePrefix("bios/").trimStart('/')
                 if (rel.isEmpty()) return
                 val dst = java.io.File(dir, rel)
-                if (dst.isFile && dst.length() > 0L) return
+                if (!forceOverwrite && dst.isFile && dst.length() > 0L) return
                 dst.parentFile?.mkdirs()
                 runCatching {
                     context.assets.open(assetRel).use { input ->
@@ -238,6 +256,9 @@ object GbcaPrefs {
             }
         }
         walk("bios")
+        if (forceOverwrite && ::prefs.isInitialized) {
+            prefs.edit().putInt("bios_bundle_version", targetBundleVer).apply()
+        }
     }
 
     private fun detectDeviceCapabilities(context: Context) {

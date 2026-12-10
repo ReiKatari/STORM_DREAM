@@ -1220,11 +1220,17 @@ public class SingleScreenSessionView : Grid
         if (MatchesBinding(key, map, "B")) return (uint)StormKeyMask.B;
         if (MatchesBinding(key, map, "X")) return (uint)StormKeyMask.X;
         if (MatchesBinding(key, map, "Y")) return (uint)StormKeyMask.Y;
+        if (MatchesBinding(key, map, "C")) return (uint)StormKeyMask.C;
+        if (MatchesBinding(key, map, "Z")) return (uint)StormKeyMask.Z;
         if (MatchesBinding(key, map, "L")) return (uint)StormKeyMask.L;
         if (MatchesBinding(key, map, "R")) return (uint)StormKeyMask.R;
         if (MatchesBinding(key, map, "Start")) return (uint)StormKeyMask.Start;
         if (MatchesBinding(key, map, "DiscNext")) return (uint)StormKeyMask.DiscNext;
         if (MatchesBinding(key, map, "Coin")) return (uint)StormKeyMask.Coin;
+        if (MatchesBinding(key, map, "Test")) return (uint)StormKeyMask.Test;
+        if (MatchesBinding(key, map, "Service")) return (uint)StormKeyMask.Service;
+        if (MatchesBinding(key, map, "VmuMode")) return (uint)StormKeyMask.VmuMode;
+        if (MatchesBinding(key, map, "VmuSleep")) return (uint)StormKeyMask.VmuSleep;
         if (MatchesBinding(key, map, "Power")) return (uint)StormKeyMask.Power;
         return 0;
     }

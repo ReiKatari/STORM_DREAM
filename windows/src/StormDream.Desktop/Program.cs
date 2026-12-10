@@ -29,7 +29,7 @@ internal static class Program
             return RunSmokeTest();
         }
 
-        using var singleInstance = new AuroraSingleInstanceService("NES");
+        using var singleInstance = new AuroraSingleInstanceService("DREAM");
         bool isPrimary = singleInstance.TryAcquireOrNotifyExisting(() =>
         {
             Dispatcher.UIThread.Post(() =>
@@ -102,7 +102,7 @@ internal static class Program
         bool windowCreated = !string.IsNullOrWhiteSpace(mainWin.Title);
         Console.WriteLine($"[OK] MainWindow instantiated: '{mainWin.Title}'");
 
-        // 2. Native storm_dream_core.dll P/Invoke verification + synthetic NES / Famicom / FDS frames
+        // 2. Native storm_dream_core.dll P/Invoke verification + synthetic VMU / Dreamcast / Hikaru frames
         bool coreAvail = NativeCoreBindings.IsAvailable;
         string coreVer = coreAvail ? NativeCoreBindings.GetVersionString() : "MISSING";
         Console.WriteLine($"[OK] Native Core: Available={coreAvail}, Version={coreVer}");

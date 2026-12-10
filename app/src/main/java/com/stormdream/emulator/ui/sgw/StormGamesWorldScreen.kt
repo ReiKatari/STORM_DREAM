@@ -222,6 +222,7 @@ fun StormGamesWorldScreen(
                 }
             else -> {
                 val list = when (selectedTab) {
+                    SgwStoreTab.ALL -> snapshot.allMainGames
                     SgwStoreTab.DREAMCAST -> snapshot.dreamcastGames
                     SgwStoreTab.VMU -> snapshot.vmuGames
                     SgwStoreTab.NAOMI -> snapshot.naomiGames
@@ -489,8 +490,9 @@ fun StormGamesWorldScreen(
                 }
             }
 
-            // Platform & Section Segmented Tabs with Live Counts (7 supported systems)
+            // Platform & Section Segmented Tabs with Live Counts ("All" first + 7 supported systems)
             val tabs = listOf(
+                SgwStoreTab.ALL to "${stringResource(R.string.sgw_filter_all)} (${snapshot.allMainGames.size})",
                 SgwStoreTab.DREAMCAST to "${stringResource(R.string.sgw_tab_dreamcast)} (${snapshot.dreamcastGames.size})",
                 SgwStoreTab.VMU to "${stringResource(R.string.sgw_tab_vmu)} (${snapshot.vmuGames.size})",
                 SgwStoreTab.NAOMI to "${stringResource(R.string.sgw_tab_naomi)} (${snapshot.naomiGames.size})",
@@ -1863,6 +1865,11 @@ private fun SgwEntryCoverBox(
                 imageLoader = imageLoader,
                 contentDescription = entry.title,
                 contentScale = ContentScale.Crop,
+                onError = {
+                    if (coverFile == null) {
+                        onResolveCover()
+                    }
+                },
                 modifier = Modifier.fillMaxSize(),
             )
         } else {

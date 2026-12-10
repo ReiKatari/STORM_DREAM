@@ -27,15 +27,16 @@ public sealed class CatalogView : Grid
 {
     private enum CatalogFilterKind
     {
-        Dreamcast = 0,
-        Vmu = 1,
-        Naomi = 2,
-        Naomi2 = 3,
-        Atomiswave = 4,
-        Hikaru = 5,
-        SystemSp = 6,
-        Translations = 7,
-        Updates = 8,
+        All = 0,
+        Dreamcast = 1,
+        Vmu = 2,
+        Naomi = 3,
+        Naomi2 = 4,
+        Atomiswave = 5,
+        Hikaru = 6,
+        SystemSp = 7,
+        Translations = 8,
+        Updates = 9,
     }
 
     private readonly Border _headerIconBox;
@@ -64,7 +65,7 @@ public sealed class CatalogView : Grid
     private readonly List<(CatalogFilterKind Kind, Color Accent, Border Chip, TextBlock Label)> _chips = [];
     private readonly SemaphoreSlim _coverSemaphore = new(4, 4);
     private CancellationTokenSource? _coverCts;
-    private CatalogFilterKind _activeFilter = CatalogFilterKind.Dreamcast;
+    private CatalogFilterKind _activeFilter = CatalogFilterKind.All;
     private string _searchQuery = string.Empty;
     private bool _isLoading;
     private bool _isDownloading;
@@ -182,7 +183,8 @@ public sealed class CatalogView : Grid
 
         // 2. Platform & Section Tabs Row
         _chipsPanel = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-                AddFilterChip(CatalogFilterKind.Dreamcast, AuroraIconKind.RomCartridge, "Sega Dreamcast (0)", Color.Parse("#EA580C"));
+        AddFilterChip(CatalogFilterKind.All, AuroraIconKind.WifiGlobe, $"{GbcaLoc.T("CatalogFilterAll")} (0)", Color.Parse("#38BDF8"));
+        AddFilterChip(CatalogFilterKind.Dreamcast, AuroraIconKind.RomCartridge, "Sega Dreamcast (0)", Color.Parse("#EA580C"));
         AddFilterChip(CatalogFilterKind.Vmu, AuroraIconKind.RomCartridge, "Sega VMU (0)", Color.Parse("#10B981"));
         AddFilterChip(CatalogFilterKind.Naomi, AuroraIconKind.RomCartridge, "Sega Naomi (0)", Color.Parse("#2563EB"));
         AddFilterChip(CatalogFilterKind.Naomi2, AuroraIconKind.RomCartridge, "Sega Naomi 2 (0)", Color.Parse("#7C3AED"));
@@ -437,6 +439,7 @@ public sealed class CatalogView : Grid
             chip.IsVisible = true;
             label.Text = kind switch
             {
+                CatalogFilterKind.All => $"{GbcaLoc.T("CatalogFilterAll")} ({allGames.Count})",
                 CatalogFilterKind.Dreamcast => $"Sega Dreamcast ({c0})",
                 CatalogFilterKind.Vmu => $"Sega VMU ({c1})",
                 CatalogFilterKind.Naomi => $"Sega Naomi ({c2})",
@@ -480,7 +483,8 @@ public sealed class CatalogView : Grid
 
         IEnumerable<SgwCatalogGame> filtered = _activeFilter switch
         {
-                        CatalogFilterKind.Dreamcast => allGames.Where(g => StormPlatform.Dreamcast.MatchesLinkedGroup(g.Platform)),
+            CatalogFilterKind.All => allGames,
+            CatalogFilterKind.Dreamcast => allGames.Where(g => StormPlatform.Dreamcast.MatchesLinkedGroup(g.Platform)),
             CatalogFilterKind.Vmu => allGames.Where(g => StormPlatform.Vmu.MatchesLinkedGroup(g.Platform)),
             CatalogFilterKind.Naomi => allGames.Where(g => StormPlatform.Naomi.MatchesLinkedGroup(g.Platform)),
             CatalogFilterKind.Naomi2 => allGames.Where(g => StormPlatform.Naomi2.MatchesLinkedGroup(g.Platform)),
@@ -611,7 +615,7 @@ public sealed class CatalogView : Grid
         }
         if (game.HasRetroAchievements)
         {
-            badges.Children.Add(BentoRomCard.CreateTagBadge("RetroAchievements", Color.Parse("#F59E0B"), true));
+            badges.Children.Add(BentoRomCard.CreateTagBadge("RA", Color.Parse("#F59E0B"), true));
         }
         infoCol.Children.Add(badges);
 

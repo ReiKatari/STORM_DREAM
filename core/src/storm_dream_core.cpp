@@ -102,6 +102,35 @@ struct LibretroApi {
         }
         return true;
     }
+
+    void unload() {
+        init = nullptr;
+        deinit = nullptr;
+        api_version = nullptr;
+        get_system_info = nullptr;
+        get_system_av_info = nullptr;
+        set_environment = nullptr;
+        set_video_refresh = nullptr;
+        set_audio_sample = nullptr;
+        set_audio_sample_batch = nullptr;
+        set_input_poll = nullptr;
+        set_input_state = nullptr;
+        set_controller_port_device = nullptr;
+        reset = nullptr;
+        run = nullptr;
+        serialize_size = nullptr;
+        serialize = nullptr;
+        unserialize = nullptr;
+        cheat_reset = nullptr;
+        cheat_set = nullptr;
+        load_game = nullptr;
+        load_game_special = nullptr;
+        unload_game = nullptr;
+        get_region = nullptr;
+        get_memory_data = nullptr;
+        get_memory_size = nullptr;
+        lib.unload();
+    }
 };
 
 static FILE* storm_fopen_utf8(const char* path, const char* mode) {
@@ -183,6 +212,41 @@ static std::string basename_no_ext(const char* path) {
     return s.empty() ? std::string("Dreamcast") : s;
 }
 
+static std::string normalize_bios_root_dir(const char* raw_dir) {
+    if (!raw_dir || !raw_dir[0]) return ".";
+    std::string s(raw_dir);
+    while (s.size() > 1 && (s.back() == '/' || s.back() == '\\')) {
+        s.pop_back();
+    }
+    if (s.size() >= 3) {
+        std::string tail = to_lower_str(s.substr(s.size() - 3).c_str());
+        if (tail == "/dc" || tail == "\\dc") {
+            s.resize(s.size() - 3);
+            if (s.empty()) s = ".";
+        }
+    }
+    return s;
+}
+
+static bool try_extract_vmu_from_zip(const uint8_t* zip_data, size_t zip_size,
+                                     std::vector<uint8_t>& out_vmu, std::string& out_name) {
+    if (!zip_data || zip_size < 22 || zip_data[0] != 'P' || zip_data[1] != 'K') return false;
+    std::vector<storm::hikaru::ZipEntryData> entries;
+    if (!storm::hikaru::readZipFromMemory(zip_data, zip_size, entries)) return false;
+    for (const auto& e : entries) {
+        std::string ext = to_lower_ext(e.filename.c_str());
+        std::string low = to_lower_str(e.filename.c_str());
+        if (ext == ".vms" || ext == ".vmu" || ext == ".dci" ||
+            (ext == ".bin" && !e.data.empty() && e.data.size() <= 256u * 1024u &&
+             entries.size() == 1 && low.find("dc_") == std::string::npos)) {
+            out_vmu = e.data;
+            out_name = e.filename;
+            return !out_vmu.empty();
+        }
+    }
+    return false;
+}
+
 static int detect_dream_platform(const uint8_t* data, size_t size, const char* name_hint) {
     std::string lower = to_lower_str(name_hint);
     std::string ext = to_lower_ext(name_hint);
@@ -191,9 +255,17 @@ static int detect_dream_platform(const uint8_t* data, size_t size, const char* n
         (ext == ".bin" && size > 0 && size <= 256u * 1024u && lower.find("dc_") == std::string::npos)) {
         return STORM_PLATFORM_VMU;
     }
+    if (ext == ".zip" && data && size >= 22 && data[0] == 'P' && data[1] == 'K') {
+        std::vector<uint8_t> vmu_bytes;
+        std::string vmu_name;
+        if (try_extract_vmu_from_zip(data, size, vmu_bytes, vmu_name)) {
+            return STORM_PLATFORM_VMU;
+        }
+    }
     if (lower.find("hikaru") != std::string::npos || lower.find("airtrix") != std::string::npos ||
         lower.find("braveff") != std::string::npos || lower.find("pharrier") != std::string::npos ||
-        lower.find("sgnascar") != std::string::npos || lower.find("starwars") != std::string::npos) {
+        lower.find("sgnascar") != std::string::npos || lower.find("starwars") != std::string::npos ||
+        lower.find("podrace") != std::string::npos || lower.find("nascar") != std::string::npos) {
         return STORM_PLATFORM_HIKARU;
     }
     if (lower.find("system sp") != std::string::npos || lower.find("systemsp") != std::string::npos ||
@@ -206,7 +278,10 @@ static int detect_dream_platform(const uint8_t* data, size_t size, const char* n
         lower.find("mslug6") != std::string::npos || lower.find("kofxi") != std::string::npos ||
         lower.find("kofnw") != std::string::npos || lower.find("ngbc") != std::string::npos ||
         lower.find("fotns") != std::string::npos || lower.find("hokuto") != std::string::npos ||
-        lower.find("ggisuka") != std::string::npos || lower.find("dolphin") != std::string::npos) {
+        lower.find("ggisuka") != std::string::npos || lower.find("dolphin") != std::string::npos ||
+        lower.find("rumblef") != std::string::npos || lower.find("samsptk") != std::string::npos ||
+        lower.find("demofist") != std::string::npos || lower.find("kov7sprt") != std::string::npos ||
+        lower.find("ggx15") != std::string::npos) {
         return STORM_PLATFORM_ATOMISWAVE;
     }
     if (lower.find("naomi 2") != std::string::npos || lower.find("naomi2") != std::string::npos ||
@@ -359,6 +434,8 @@ struct StormDreamContext {
     bool rom_loaded = false;
     bool is_vmu_standalone = false;
     bool is_hikaru = false;
+    bool is_hikaru_bridge = false;
+    uint64_t hikaru_frame_counter = 0;
     LibretroApi libretro{};
     std::vector<uint8_t> rom_data;
     std::string rom_path;
@@ -383,6 +460,7 @@ struct StormDreamContext {
     storm::StormHwGlHost hw_gl;
     retro_hw_render_callback hw_render{};
     bool has_hw_render = false;
+    bool hw_context_reset_pending = false;
     retro_disk_control_callback disk_cb{};
     retro_disk_control_ext_callback disk_ext_cb{};
     bool has_disk_cb = false;
@@ -480,18 +558,24 @@ static bool get_core_variable(StormDreamContext* ctx, struct retro_variable* var
         return set_val(ctx->cfg.widescreen_hack ? "enabled" : "disabled");
     }
     if (std::strcmp(k, "reicast_cable_type") == 0) {
-        if (ctx->cfg.cable_type == 1) return set_val("RGB Component");
+        if (ctx->cfg.cable_type == 0) return set_val("VGA");
         if (ctx->cfg.cable_type == 2) return set_val("TV (Composite)");
-        return set_val("VGA (RGB)");
+        return set_val("TV (RGB)");
     }
     if (std::strcmp(k, "reicast_threaded_rendering") == 0) {
-        return set_val("disabled");
+        return set_val("enabled");
+    }
+    if (std::strcmp(k, "reicast_anisotropic_filtering") == 0) {
+        return set_val("4");
     }
     if (std::strcmp(k, "reicast_enable_dsp") == 0) {
         return set_val("enabled");
     }
     if (std::strcmp(k, "reicast_boot_to_bios") == 0) {
         return set_val(ctx->rom_path.empty() ? "enabled" : "disabled");
+    }
+    if (std::strcmp(k, "reicast_allow_service_buttons") == 0) {
+        return set_val("enabled");
     }
     return false;
 }
@@ -551,6 +635,7 @@ static bool RETRO_CALLCONV storm_environ_cb(unsigned cmd, void* data) {
             if (!ctx->hw_gl.init(cb->context_type, cb->version_major, cb->version_minor, cb->depth, cb->stencil)) {
                 return false;
             }
+            ctx->hw_gl.clear_current();
             cb->get_current_framebuffer = storm_hw_get_fbo;
             cb->get_proc_address = storm_hw_get_proc_address;
             ctx->hw_render = *cb;
@@ -725,8 +810,14 @@ static int16_t RETRO_CALLCONV storm_input_state_cb(unsigned port, unsigned devic
             if (id == RETRO_DEVICE_ID_ANALOG_X) return ctx->stick_x[port];
             if (id == RETRO_DEVICE_ID_ANALOG_Y) return ctx->stick_y[port];
         } else if (index == RETRO_DEVICE_INDEX_ANALOG_BUTTON) {
-            if (id == RETRO_DEVICE_ID_JOYPAD_L2) return static_cast<int16_t>(ctx->l_trig[port]) * 128;
-            if (id == RETRO_DEVICE_ID_JOYPAD_R2) return static_cast<int16_t>(ctx->r_trig[port]) * 128;
+            if (id == RETRO_DEVICE_ID_JOYPAD_L2) {
+                if (ctx->l_trig[port] > 0) return static_cast<int16_t>(ctx->l_trig[port]) * 128;
+                return (ctx->player_keys[port] & STORM_KEY_L) ? 32767 : 0;
+            }
+            if (id == RETRO_DEVICE_ID_JOYPAD_R2) {
+                if (ctx->r_trig[port] > 0) return static_cast<int16_t>(ctx->r_trig[port]) * 128;
+                return (ctx->player_keys[port] & STORM_KEY_R) ? 32767 : 0;
+            }
         }
         return 0;
     }
@@ -773,21 +864,31 @@ static void sync_jvs_state(StormDreamContext* ctx) {
 
 static void unload_backend_locked(StormDreamContext* ctx) {
     if (!ctx) return;
-    if (ctx->rom_loaded && !ctx->is_vmu_standalone && ctx->libretro.lib.is_loaded()) {
+    if (ctx->rom_loaded && !ctx->is_vmu_standalone && !ctx->is_hikaru_bridge && ctx->libretro.lib.is_loaded()) {
         g_active_ctx = ctx;
-        if (ctx->has_hw_render && ctx->hw_render.context_destroy && ctx->hw_gl.is_ready()) {
+        if (ctx->has_hw_render && ctx->hw_gl.is_ready()) {
             ctx->hw_gl.make_current();
-            ctx->hw_render.context_destroy();
+            if (ctx->hw_render.context_destroy && !ctx->hw_context_reset_pending) {
+                ctx->hw_render.context_destroy();
+            }
+            ctx->hw_gl.clear_current();
         }
         ctx->libretro.unload_game();
         ctx->libretro.deinit();
+        ctx->libretro.unload();
+        if (g_loaded_ctx == ctx) g_loaded_ctx = nullptr;
+    } else if (ctx->libretro.lib.is_loaded()) {
+        ctx->libretro.unload();
         if (g_loaded_ctx == ctx) g_loaded_ctx = nullptr;
     }
     ctx->hw_gl.destroy();
     ctx->has_hw_render = false;
+    ctx->hw_context_reset_pending = false;
     ctx->rom_loaded = false;
     ctx->is_vmu_standalone = false;
     ctx->is_hikaru = false;
+    ctx->is_hikaru_bridge = false;
+    ctx->hikaru_frame_counter = 0;
     ctx->mem_descs.clear();
     ctx->compiler.fastmem().invalidate();
     ctx->rewind.reset();
@@ -806,6 +907,9 @@ static int init_vmu_standalone_locked(StormDreamContext* ctx, const char* vname)
     sync_vmu_palette(ctx);
     if (ctx->cfg.vmu_bios_path[0]) {
         ctx->vmu_core.loadBiosFile(ctx->cfg.vmu_bios_path);
+    } else if (ctx->cfg.bios_dc_dir[0]) {
+        std::string root = normalize_bios_root_dir(ctx->cfg.bios_dc_dir);
+        ctx->vmu_core.loadBiosFile((root + "/vmu_bios.bin").c_str());
     }
     if (!ctx->rom_data.empty()) {
         std::string ext = to_lower_ext(vname);
@@ -837,7 +941,64 @@ static int init_vmu_standalone_locked(StormDreamContext* ctx, const char* vname)
     return 0;
 }
 
+static int init_hikaru_bridge_locked(StormDreamContext* ctx, const char* path_or_name) {
+    if (ctx->cfg.bios_dc_dir[0]) {
+        ctx->system_dir = normalize_bios_root_dir(ctx->cfg.bios_dc_dir);
+    } else if (path_or_name && path_or_name[0] &&
+               (std::strchr(path_or_name, '/') != nullptr || std::strchr(path_or_name, '\\') != nullptr)) {
+        ctx->system_dir = dirname_of(path_or_name);
+    }
+    std::string hikaru_zip = ctx->system_dir + "/dc/hikaru.zip";
+    std::string game_id = basename_no_ext(path_or_name);
+    ctx->hikaru_boot = storm::hikaru::HikaruBootDescriptor{};
+    ctx->hikaru_boot.gameId = game_id;
+    bool built = false;
+    if (path_or_name && path_or_name[0]) {
+        built = storm::hikaru::StormHikaruBridge::buildBootDescriptorFromFiles(
+            hikaru_zip, path_or_name, game_id, ctx->hikaru_boot);
+    }
+    if (!built && !ctx->rom_data.empty()) {
+        std::vector<uint8_t> bios_bytes;
+        if (read_file_bytes(hikaru_zip.c_str(), bios_bytes, 32u * 1024u * 1024u)) {
+            built = storm::hikaru::StormHikaruBridge::buildBootDescriptor(
+                bios_bytes.data(), bios_bytes.size(),
+                ctx->rom_data.data(), ctx->rom_data.size(),
+                game_id, ctx->hikaru_boot);
+        }
+    }
+    if (!built) {
+        storm::hikaru::StormHikaruBridge::validateBiosZipFile(hikaru_zip, ctx->hikaru_boot);
+        ctx->hikaru_boot.gameId = game_id;
+    }
+
+    ctx->is_hikaru = true;
+    ctx->is_hikaru_bridge = true;
+    ctx->is_vmu_standalone = false;
+    ctx->hikaru_frame_counter = 0;
+    ctx->jvs_mapper.reset();
+    sync_jvs_state(ctx);
+
+    ctx->video_w = 640;
+    ctx->video_h = 480;
+    ctx->fps = 60.0f;
+    ctx->src_sample_rate = 44100.0;
+    ctx->raw_rgba_buf.resize(640u * 480u);
+    storm::hikaru::renderHikaruTelemetryFrame(ctx->hikaru_boot, ctx->jvs_mapper, 0, ctx->raw_rgba_buf.data());
+    ctx->rom_loaded = true;
+
+    ctx->compiler.configure(true, storm_dream_resolve_compiler_mode(ctx->cfg.compiler_mode));
+    ctx->rewind.configure(ctx->cfg.rewind_enabled != 0 && !ctx->hardcore_mode,
+                          ctx->cfg.rewind_buffer_mb, ctx->cfg.rewind_interval);
+    if (!ctx->rom_data.empty()) {
+        compute_md5_hex(ctx->rom_data.data(), ctx->rom_data.size(), ctx->loaded_ra_hash);
+    }
+    return 0;
+}
+
 static int init_flycast_locked(StormDreamContext* ctx, const char* path_for_flycast) {
+    if (ctx->rom_info.platform == STORM_PLATFORM_HIKARU) {
+        return init_hikaru_bridge_locked(ctx, path_for_flycast);
+    }
     if (!ctx->libretro.load()) return -2;
 
     std::lock_guard<std::recursive_mutex> lib_lock(g_libretro_mu);
@@ -849,8 +1010,9 @@ static int init_flycast_locked(StormDreamContext* ctx, const char* path_for_flyc
     ctx->compiler.configure(true, mode);
 
     if (ctx->cfg.bios_dc_dir[0]) {
-        ctx->system_dir = ctx->cfg.bios_dc_dir;
-    } else if (path_for_flycast && path_for_flycast[0] && std::strchr(path_for_flycast, '/') != nullptr) {
+        ctx->system_dir = normalize_bios_root_dir(ctx->cfg.bios_dc_dir);
+    } else if (path_for_flycast && path_for_flycast[0] &&
+               (std::strchr(path_for_flycast, '/') != nullptr || std::strchr(path_for_flycast, '\\') != nullptr)) {
         ctx->system_dir = dirname_of(path_for_flycast);
     }
 
@@ -865,6 +1027,7 @@ static int init_flycast_locked(StormDreamContext* ctx, const char* path_for_flyc
     ctx->vars_dirty = true;
     ctx->libretro_pixfmt = RETRO_PIXEL_FORMAT_XRGB8888;
     ctx->has_hw_render = false;
+    ctx->hw_context_reset_pending = false;
 
     ctx->libretro.set_environment(storm_environ_cb);
     ctx->libretro.set_video_refresh(storm_video_refresh_cb);
@@ -898,17 +1061,17 @@ static int init_flycast_locked(StormDreamContext* ctx, const char* path_for_flyc
 
     if (!ok) {
         ctx->libretro.deinit();
+        ctx->libretro.unload();
         ctx->hw_gl.destroy();
+        ctx->has_hw_render = false;
+        ctx->hw_context_reset_pending = false;
         return -3;
     }
 
+    // Defer hw_render.context_reset() to the first storm_dream_run_frame() on StormDreamEmuThread
     if (ctx->has_hw_render && ctx->hw_gl.is_ready()) {
-        ctx->hw_gl.make_current();
-        ctx->hw_gl.ensure_fbo(static_cast<uint32_t>(std::max(640, ctx->video_w)),
-                              static_cast<uint32_t>(std::max(480, ctx->video_h)));
-        if (ctx->hw_render.context_reset) {
-            ctx->hw_render.context_reset();
-        }
+        ctx->hw_context_reset_pending = true;
+        ctx->hw_gl.clear_current();
     }
 
     struct retro_system_av_info av{};
@@ -983,10 +1146,21 @@ STORM_DREAM_API void storm_dream_reset(StormDreamContext* ctx) {
     if (!ctx->rom_loaded) return;
     if (ctx->is_vmu_standalone) {
         ctx->vmu_core.reset(true);
+    } else if (ctx->is_hikaru_bridge) {
+        ctx->jvs_mapper.reset();
+        ctx->hikaru_frame_counter = 0;
+        sync_jvs_state(ctx);
+        storm::hikaru::renderHikaruTelemetryFrame(ctx->hikaru_boot, ctx->jvs_mapper, 0, ctx->raw_rgba_buf.data());
     } else if (ctx->libretro.lib.is_loaded()) {
         std::lock_guard<std::recursive_mutex> lib_lock(g_libretro_mu);
         g_active_ctx = ctx;
-        if (ctx->has_hw_render) ctx->hw_gl.make_current();
+        if (ctx->has_hw_render && ctx->hw_gl.is_ready()) {
+            ctx->hw_gl.make_current();
+            if (ctx->hw_context_reset_pending && ctx->hw_render.context_reset) {
+                ctx->hw_render.context_reset();
+                ctx->hw_context_reset_pending = false;
+            }
+        }
         ctx->libretro.reset();
     }
     ctx->rewind.reset();
@@ -1002,7 +1176,7 @@ STORM_DREAM_API void storm_dream_get_default_config(StormDreamConfig* out_cfg) {
     out_cfg->resolution_scale = 2;
     out_cfg->widescreen_hack = 0;
     out_cfg->per_pixel_alpha = 0;
-    out_cfg->cable_type = 0;
+    out_cfg->cable_type = 1; /* TV (RGB) */
     out_cfg->vmu_palette = STORM_VMU_PALETTE_CLASSIC_GREEN;
     out_cfg->enable_vmu_audio = 1;
     out_cfg->fsr_mode = 2; // FSR 3.1
@@ -1066,6 +1240,16 @@ STORM_DREAM_API int storm_dream_load_rom_file(StormDreamContext* ctx, const char
     ctx->rom_path = rom_path;
     std::vector<uint8_t> head;
     read_file_bytes(rom_path, head, 4u * 1024u * 1024u);
+    if (to_lower_ext(rom_path) == ".zip") {
+        std::vector<uint8_t> vmu_bytes;
+        std::string vmu_name;
+        if (try_extract_vmu_from_zip(head.data(), head.size(), vmu_bytes, vmu_name)) {
+            fill_rom_info(vmu_bytes.data(), vmu_bytes.size(), vmu_name.c_str(), &ctx->rom_info);
+            ctx->rom_info.platform = STORM_PLATFORM_VMU;
+            ctx->rom_data = std::move(vmu_bytes);
+            return init_vmu_standalone_locked(ctx, vmu_name.c_str());
+        }
+    }
     fill_rom_info(head.data(), head.size(), rom_path, &ctx->rom_info);
     if (ctx->rom_info.platform == STORM_PLATFORM_VMU) {
         ctx->rom_data = std::move(head);
@@ -1086,10 +1270,26 @@ STORM_DREAM_API int storm_dream_load_rom_buffer(StormDreamContext* ctx, const vo
     if (bytes && size > 0) ctx->rom_data.assign(bytes, bytes + size);
     else ctx->rom_data.clear();
 
+    if (to_lower_ext(vname) == ".zip") {
+        std::vector<uint8_t> vmu_bytes;
+        std::string vmu_name;
+        if (try_extract_vmu_from_zip(ctx->rom_data.data(), ctx->rom_data.size(), vmu_bytes, vmu_name)) {
+            fill_rom_info(vmu_bytes.data(), vmu_bytes.size(), vmu_name.c_str(), &ctx->rom_info);
+            ctx->rom_info.platform = STORM_PLATFORM_VMU;
+            ctx->rom_data = std::move(vmu_bytes);
+            ctx->rom_path = vmu_name;
+            return init_vmu_standalone_locked(ctx, vmu_name.c_str());
+        }
+    }
+
     fill_rom_info(ctx->rom_data.data(), ctx->rom_data.size(), vname, &ctx->rom_info);
     if (ctx->rom_info.platform == STORM_PLATFORM_VMU) {
         ctx->rom_path = vname;
         return init_vmu_standalone_locked(ctx, vname);
+    }
+    if (ctx->rom_info.platform == STORM_PLATFORM_HIKARU) {
+        ctx->rom_path = vname;
+        return init_hikaru_bridge_locked(ctx, vname);
     }
     if (!ctx->rom_data.empty()) {
         std::string tmp_dir = ctx->save_dir.empty() ? "." : ctx->save_dir;
@@ -1305,6 +1505,37 @@ STORM_DREAM_API int storm_dream_run_frame(StormDreamContext* ctx) {
         return 0;
     }
 
+    if (ctx->is_hikaru_bridge) {
+        ++ctx->hikaru_frame_counter;
+        sync_jvs_state(ctx);
+        ctx->raw_rgba_buf.resize(640u * 480u);
+        storm::hikaru::renderHikaruTelemetryFrame(
+            ctx->hikaru_boot, ctx->jvs_mapper, ctx->hikaru_frame_counter, ctx->raw_rgba_buf.data());
+        if (ctx->coin_frames > 0) --ctx->coin_frames;
+
+        constexpr size_t kFrames = 735;
+        ctx->vmu_audio_scratch.assign(kFrames * 2, 0);
+        if (ctx->coin_frames > 0) {
+            for (size_t i = 0; i < kFrames; ++i) {
+                int16_t s = ((i / 24u) % 2u == 0u) ? 900 : -900;
+                ctx->vmu_audio_scratch[i * 2 + 0] = s;
+                ctx->vmu_audio_scratch[i * 2 + 1] = s;
+            }
+        }
+        ctx->audio_dsp.push_source_frames(ctx->vmu_audio_scratch.data(), static_cast<int>(kFrames),
+                                          44100.0, ctx->audio_cfg);
+
+        if (!ctx->hardcore_mode && ctx->rewind.enabled() && ctx->rewind.should_capture_frame()) {
+            uint64_t fc = ctx->hikaru_frame_counter;
+            uint64_t blocks = 0;
+            ctx->rewind.push_state(reinterpret_cast<const uint8_t*>(&fc), sizeof(fc), ctx->compiler.simd_active(), &blocks);
+            ctx->compiler.record_rewind_blocks(blocks);
+        }
+        auto t1 = std::chrono::steady_clock::now();
+        ctx->compiler.record_frame_time_us(std::chrono::duration<double, std::micro>(t1 - t0).count());
+        return 0;
+    }
+
     std::lock_guard<std::recursive_mutex> lib_lock(g_libretro_mu);
     if (!ctx->libretro.lib.is_loaded()) return -1;
     g_active_ctx = ctx;
@@ -1315,8 +1546,13 @@ STORM_DREAM_API int storm_dream_run_frame(StormDreamContext* ctx) {
 
     if (ctx->has_hw_render && ctx->hw_gl.is_ready()) {
         ctx->hw_gl.make_current();
-        ctx->hw_gl.ensure_fbo(static_cast<uint32_t>(std::max(640, ctx->video_w)),
-                              static_cast<uint32_t>(std::max(480, ctx->video_h)));
+        ctx->hw_gl.ensure_fbo_scaled(static_cast<uint32_t>(std::max(640, ctx->video_w)),
+                                     static_cast<uint32_t>(std::max(480, ctx->video_h)),
+                                     ctx->cfg.resolution_scale);
+        if (ctx->hw_context_reset_pending && ctx->hw_render.context_reset) {
+            ctx->hw_render.context_reset();
+            ctx->hw_context_reset_pending = false;
+        }
     }
 
     ctx->libretro.run();
@@ -1402,6 +1638,9 @@ STORM_DREAM_API int storm_dream_save_state_file(StormDreamContext* ctx, const ch
         auto st = ctx->vmu_core.saveState();
         return (!st.empty() && write_file_bytes(path, st.data(), st.size())) ? 0 : -1;
     }
+    if (ctx->is_hikaru_bridge) {
+        return write_file_bytes(path, &ctx->hikaru_frame_counter, sizeof(ctx->hikaru_frame_counter)) ? 0 : -1;
+    }
     std::lock_guard<std::recursive_mutex> lib_lock(g_libretro_mu);
     size_t sz = ctx->libretro.serialize_size();
     if (sz == 0) return -1;
@@ -1420,6 +1659,13 @@ STORM_DREAM_API int storm_dream_load_state_file(StormDreamContext* ctx, const ch
     if (ctx->is_vmu_standalone) {
         return ctx->vmu_core.loadState(buf) ? 0 : -1;
     }
+    if (ctx->is_hikaru_bridge) {
+        if (buf.size() < sizeof(ctx->hikaru_frame_counter)) return -1;
+        std::memcpy(&ctx->hikaru_frame_counter, buf.data(), sizeof(ctx->hikaru_frame_counter));
+        storm::hikaru::renderHikaruTelemetryFrame(
+            ctx->hikaru_boot, ctx->jvs_mapper, ctx->hikaru_frame_counter, ctx->raw_rgba_buf.data());
+        return 0;
+    }
     std::lock_guard<std::recursive_mutex> lib_lock(g_libretro_mu);
     g_active_ctx = ctx;
     return ctx->libretro.unserialize(buf.data(), buf.size()) ? 0 : -1;
@@ -1433,6 +1679,13 @@ STORM_DREAM_API int storm_dream_save_state_buffer(StormDreamContext* ctx, void* 
         if (out_size) *out_size = st.size();
         if (st.empty() || !dst || capacity < st.size()) return -1;
         std::memcpy(dst, st.data(), st.size());
+        return 0;
+    }
+    if (ctx->is_hikaru_bridge) {
+        const size_t sz = sizeof(ctx->hikaru_frame_counter);
+        if (out_size) *out_size = sz;
+        if (!dst || capacity < sz) return -1;
+        std::memcpy(dst, &ctx->hikaru_frame_counter, sz);
         return 0;
     }
     std::lock_guard<std::recursive_mutex> lib_lock(g_libretro_mu);
@@ -1452,6 +1705,13 @@ STORM_DREAM_API int storm_dream_load_state_buffer(StormDreamContext* ctx, const 
         std::vector<uint8_t> st(b, b + size);
         return ctx->vmu_core.loadState(st) ? 0 : -1;
     }
+    if (ctx->is_hikaru_bridge) {
+        if (size < sizeof(ctx->hikaru_frame_counter)) return -1;
+        std::memcpy(&ctx->hikaru_frame_counter, src, sizeof(ctx->hikaru_frame_counter));
+        storm::hikaru::renderHikaruTelemetryFrame(
+            ctx->hikaru_boot, ctx->jvs_mapper, ctx->hikaru_frame_counter, ctx->raw_rgba_buf.data());
+        return 0;
+    }
     std::lock_guard<std::recursive_mutex> lib_lock(g_libretro_mu);
     g_active_ctx = ctx;
     return ctx->libretro.unserialize(src, size) ? 0 : -1;
@@ -1460,6 +1720,7 @@ STORM_DREAM_API int storm_dream_load_state_buffer(StormDreamContext* ctx, const 
 STORM_DREAM_API int storm_dream_save_sram_file(StormDreamContext* ctx, const char* path) {
     if (!ctx || !path || !ctx->rom_loaded) return -1;
     if (ctx->is_vmu_standalone) return storm_dream_vmu_sync_file(ctx, path, 1);
+    if (ctx->is_hikaru_bridge) return 0;
     void* sram = ctx->libretro.get_memory_data(RETRO_MEMORY_SAVE_RAM);
     size_t sz = ctx->libretro.get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (!sram || sz == 0) return 0;
@@ -1471,6 +1732,7 @@ STORM_DREAM_API int storm_dream_save_sram_file(StormDreamContext* ctx, const cha
 STORM_DREAM_API int storm_dream_load_sram_file(StormDreamContext* ctx, const char* path) {
     if (!ctx || !path || !ctx->rom_loaded) return -1;
     if (ctx->is_vmu_standalone) return storm_dream_vmu_sync_file(ctx, path, 0);
+    if (ctx->is_hikaru_bridge) return 0;
     void* sram = ctx->libretro.get_memory_data(RETRO_MEMORY_SAVE_RAM);
     size_t sz = ctx->libretro.get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (!sram || sz == 0) return 0;
@@ -1496,6 +1758,14 @@ STORM_DREAM_API int storm_dream_rewind_step(StormDreamContext* ctx) {
             st.resize(ctx->vmu_state_size);
         }
         return ctx->vmu_core.loadState(st) ? 0 : -1;
+    }
+    if (ctx->is_hikaru_bridge) {
+        if (st.size() >= sizeof(ctx->hikaru_frame_counter)) {
+            std::memcpy(&ctx->hikaru_frame_counter, st.data(), sizeof(ctx->hikaru_frame_counter));
+            storm::hikaru::renderHikaruTelemetryFrame(
+                ctx->hikaru_boot, ctx->jvs_mapper, ctx->hikaru_frame_counter, ctx->raw_rgba_buf.data());
+        }
+        return 0;
     }
     std::lock_guard<std::recursive_mutex> lib_lock(g_libretro_mu);
     g_active_ctx = ctx;
@@ -1547,6 +1817,15 @@ STORM_DREAM_API int storm_dream_read_memory(const StormDreamContext* ctx, int re
         }
         return static_cast<int>(len);
     }
+    if (ctx->is_hikaru_bridge) {
+        if (region == STORM_MEM_CART_ROM && !ctx->hikaru_boot.mainProgramRom.empty()) {
+            if (addr >= ctx->hikaru_boot.mainProgramRom.size()) return -1;
+            size_t n = std::min(len, ctx->hikaru_boot.mainProgramRom.size() - addr);
+            std::memcpy(dst, ctx->hikaru_boot.mainProgramRom.data() + addr, n);
+            return static_cast<int>(n);
+        }
+        return -1;
+    }
     if (region == STORM_MEM_CART_ROM) {
         if (addr >= ctx->rom_data.size()) return -1;
         size_t n = std::min(len, ctx->rom_data.size() - addr);
@@ -1577,6 +1856,7 @@ STORM_DREAM_API int storm_dream_write_memory(StormDreamContext* ctx, int region,
         }
         return static_cast<int>(len);
     }
+    if (ctx->is_hikaru_bridge) return -1;
     unsigned lib_id = (region == STORM_MEM_SAVE_RAM) ? RETRO_MEMORY_SAVE_RAM : RETRO_MEMORY_SYSTEM_RAM;
     uint8_t* ptr = static_cast<uint8_t*>(ctx->libretro.get_memory_data(lib_id));
     size_t sz = ctx->libretro.get_memory_size(lib_id);
@@ -1648,6 +1928,7 @@ STORM_DREAM_API int storm_dream_mem_search_reset(StormDreamContext* ctx, int reg
         ctx->mem_search.reset(region, value_size, ctx->vmu_core.flashData(), storm::vmu::StormVmuCore::kFlashSize);
         return ctx->mem_search.count();
     }
+    if (ctx->is_hikaru_bridge) return -1;
     unsigned lib_id = (region == STORM_MEM_SAVE_RAM) ? RETRO_MEMORY_SAVE_RAM : RETRO_MEMORY_SYSTEM_RAM;
     const uint8_t* mem = static_cast<const uint8_t*>(ctx->libretro.get_memory_data(lib_id));
     size_t sz = ctx->libretro.get_memory_size(lib_id);
@@ -1661,6 +1942,7 @@ STORM_DREAM_API int storm_dream_mem_search_filter(StormDreamContext* ctx, int op
     if (ctx->is_vmu_standalone) {
         return ctx->mem_search.filter(op, target_value, ctx->vmu_core.flashData(), storm::vmu::StormVmuCore::kFlashSize);
     }
+    if (ctx->is_hikaru_bridge) return -1;
     unsigned lib_id = (ctx->mem_search.region() == STORM_MEM_SAVE_RAM) ? RETRO_MEMORY_SAVE_RAM : RETRO_MEMORY_SYSTEM_RAM;
     const uint8_t* mem = static_cast<const uint8_t*>(ctx->libretro.get_memory_data(lib_id));
     size_t sz = ctx->libretro.get_memory_size(lib_id);
@@ -1673,6 +1955,7 @@ STORM_DREAM_API int storm_dream_mem_search_get_results(const StormDreamContext* 
     if (ctx->is_vmu_standalone) {
         return ctx->mem_search.get_results(out_addrs, out_vals, max_count, ctx->vmu_core.flashData(), storm::vmu::StormVmuCore::kFlashSize);
     }
+    if (ctx->is_hikaru_bridge) return 0;
     unsigned lib_id = (ctx->mem_search.region() == STORM_MEM_SAVE_RAM) ? RETRO_MEMORY_SAVE_RAM : RETRO_MEMORY_SYSTEM_RAM;
     const uint8_t* mem = static_cast<const uint8_t*>(ctx->libretro.get_memory_data(lib_id));
     size_t sz = ctx->libretro.get_memory_size(lib_id);
@@ -1868,7 +2151,7 @@ uint32_t ra_peek_core_memory(const StormDreamContext* ctx, uint32_t address, uin
         std::memcpy(buffer, fl + off, n);
         return n;
     }
-    if (!ctx->libretro.lib.is_loaded()) return 0;
+    if (ctx->is_hikaru_bridge || !ctx->libretro.lib.is_loaded()) return 0;
     const uint8_t* ram = static_cast<const uint8_t*>(ctx->libretro.get_memory_data(RETRO_MEMORY_SYSTEM_RAM));
     const size_t ram_sz = ctx->libretro.get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
     if (!ram || ram_sz == 0) return 0;

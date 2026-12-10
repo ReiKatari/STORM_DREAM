@@ -140,7 +140,7 @@ public class RomInspectorPane : Border
                     [
                         new FilePickerFileType(GbcaLoc.T("DialogRomFilterName"))
                         {
-                            Patterns = ["*.nes", "*.fds", "*.unif", "*.unf", "*.dendy", "*.zip", "*.7z"]
+                            Patterns = ["*.chd", "*.cdi", "*.gdi", "*.cue", "*.m3u", "*.vms", "*.vmu", "*.dci", "*.lst", "*.zip", "*.7z"]
                         },
                         FilePickerFileTypes.All
                     ]
@@ -405,7 +405,7 @@ public class RomInspectorPane : Border
         }
         if (s.ShowRaBadge)
         {
-            _badgesRow.Children.Add(BentoRomCard.CreateTagBadge("RetroAchievements", Color.Parse("#F59E0B"), true));
+            _badgesRow.Children.Add(BentoRomCard.CreateTagBadge("RA", Color.Parse("#F59E0B"), true));
         }
         _badgesRow.IsVisible = _badgesRow.Children.Count > 0;
 

@@ -219,7 +219,7 @@ public sealed class GbcaAppSettings
     public bool ShowTranslateButton { get; set; } = false; // Hidden by default
 
     // Badges & Covers
-    public bool ShowLibretroCovers { get; set; } = false;
+    public bool ShowLibretroCovers { get; set; } = true;
     public bool ShowRaCovers { get; set; } = false;
     public bool ShowPlatformBadge { get; set; } = true;
     public bool ShowRegionBadge { get; set; } = true;
@@ -232,11 +232,11 @@ public sealed class GbcaAppSettings
     public bool EnableStormCompiler { get; set; } = true;
     public int StormCompilerMode { get; set; } = (int)StormDream.Core.Native.StormCompilerMode.Auto; // 0..5
 
-    // NES / Famicom / FDS / Dendy Hardware & Peripherals
+    // Dreamcast / VMU / Naomi / Atomiswave / Hikaru / System SP Hardware & Peripherals
     public StormDreamRegion RegionMode { get; set; } = StormDreamRegion.Auto;
     public bool WidescreenHack { get; set; } = false;
-    public bool PerPixelAlpha { get; set; } = true;
-    public StormDreamCableType CableType { get; set; } = StormDreamCableType.Vga;
+    public bool PerPixelAlpha { get; set; } = false;
+    public StormDreamCableType CableType { get; set; } = StormDreamCableType.Rgb;
     public StormDreamVmuPalette VmuPalette { get; set; } = StormDreamVmuPalette.ClassicGreen;
     public bool EnableVmuAudio { get; set; } = true;
     public bool ShowVmuPip { get; set; } = true;
@@ -357,10 +357,12 @@ public sealed class GbcaAppSettings
         ["R"] = "E",
         ["C"] = "D",
         ["Z"] = "W",
-        ["DiscNext"] = "F6",
+        ["DiscNext"] = "F7",
         ["Coin"] = "C",
-        ["VmuMode"] = "M",
-        ["VmuSleep"] = "N",
+        ["Test"] = "F10",
+        ["Service"] = "F11",
+        ["VmuMode"] = "O",
+        ["VmuSleep"] = "P",
         ["Power"] = "Enter",
         ["FastForward"] = "Space",
         ["HoldFastForward"] = "Tab",
@@ -587,8 +589,21 @@ public static class GbcaSettingsStore
 
     private static void Normalize(GbcaAppSettings s)
     {
-        string dcDefault = Path.Combine(AppContext.BaseDirectory, "assets", "bios", "dc");
-        if (string.IsNullOrWhiteSpace(s.BiosDcDir) && Directory.Exists(dcDefault)) s.BiosDcDir = dcDefault;
+        string biosRootDefault = Path.Combine(AppContext.BaseDirectory, "assets", "bios");
+        string trimmedBios = s.BiosDcDir.TrimEnd('\\', '/');
+        if (string.IsNullOrWhiteSpace(trimmedBios) ||
+            trimmedBios.EndsWith(Path.DirectorySeparatorChar + "dc", StringComparison.OrdinalIgnoreCase) ||
+            trimmedBios.EndsWith("/dc", StringComparison.OrdinalIgnoreCase))
+        {
+            if (Directory.Exists(biosRootDefault))
+            {
+                s.BiosDcDir = biosRootDefault;
+            }
+            else if (!string.IsNullOrWhiteSpace(trimmedBios) && trimmedBios.Length > 3)
+            {
+                s.BiosDcDir = trimmedBios[..^3];
+            }
+        }
         string vmuDefault = Path.Combine(AppContext.BaseDirectory, "assets", "bios", "vmu_bios.bin");
         if (string.IsNullOrWhiteSpace(s.VmuBiosPath) && File.Exists(vmuDefault)) s.VmuBiosPath = vmuDefault;
         if (s.ChannelVolumes == null || s.ChannelVolumes.Length != 6)
@@ -619,7 +634,15 @@ public static class GbcaSettingsStore
         s.KeyBindings.TryAdd("L", "Q");
         s.KeyBindings.TryAdd("R", "E");
         s.KeyBindings.TryAdd("X", "A");
+        s.KeyBindings.TryAdd("Y", "S");
+        s.KeyBindings.TryAdd("C", "D");
+        s.KeyBindings.TryAdd("Z", "W");
+        s.KeyBindings.TryAdd("DiscNext", "F7");
         s.KeyBindings.TryAdd("Coin", "C");
+        s.KeyBindings.TryAdd("Test", "F10");
+        s.KeyBindings.TryAdd("Service", "F11");
+        s.KeyBindings.TryAdd("VmuMode", "O");
+        s.KeyBindings.TryAdd("VmuSleep", "P");
         s.KeyBindings.TryAdd("Power", "Enter");
         s.KeyBindings.TryAdd("TurboA", "V");
         s.KeyBindings.TryAdd("TurboB", "B");

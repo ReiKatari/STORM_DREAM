@@ -216,7 +216,7 @@ public class StormDreamMainView : Grid
         };
         var brandStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         _stormTitleText = new TextBlock { Text = "STORM", FontSize = 18, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.Accent, VerticalAlignment = VerticalAlignment.Center };
-        _gbcaTitleText = new TextBlock { Text = "NES", FontSize = 18, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center };
+        _gbcaTitleText = new TextBlock { Text = "DREAM", FontSize = 18, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center };
         _subTitleText = new TextBlock { Text = "- " + GbcaLoc.T("AppSubtitle"), FontSize = 12, Foreground = StormThemeBrushes.SecondaryText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
         brandStack.Children.Add(_stormTitleText);
         brandStack.Children.Add(_gbcaTitleText);
@@ -439,7 +439,7 @@ public class StormDreamMainView : Grid
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType(GbcaLoc.T("DialogRomFilterName")) { Patterns = ["*.nes", "*.fds", "*.unif", "*.unf", "*.dendy", "*.zip", "*.7z"] },
+                new FilePickerFileType(GbcaLoc.T("DialogRomFilterName")) { Patterns = ["*.chd", "*.cdi", "*.gdi", "*.cue", "*.m3u", "*.vms", "*.vmu", "*.dci", "*.lst", "*.zip", "*.7z"] },
                 FilePickerFileTypes.All
             ]
         });

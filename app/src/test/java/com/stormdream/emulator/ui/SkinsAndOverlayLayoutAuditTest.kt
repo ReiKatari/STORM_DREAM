@@ -75,19 +75,40 @@ class SkinsAndOverlayLayoutAuditTest {
         fun pillBox(cx: Float, cy: Float, w: Float, h: Float): Rect =
             Rect(cx - w * 0.5f, cy - h * 0.5f, cx + w * 0.5f, cy + h * 0.5f)
 
+        val isArcade = system == ConsoleSystem.NAOMI ||
+            system == ConsoleSystem.NAOMI2 ||
+            system == ConsoleSystem.ATOMISWAVE ||
+            system == ConsoleSystem.HIKARU ||
+            system == ConsoleSystem.SYSTEM_SP
+        val isDreamcast = system == ConsoleSystem.DREAMCAST
+        val isVmu = system == ConsoleSystem.VMU
+
         if (profile.showDpad) {
             out += "DPAD" to circleBox(r.dpadCenter.x, r.dpadCenter.y, r.dpadRadius)
+            if (isDreamcast && profile.useAnalogStick && r.dpadAuxRadius > 0f) {
+                out += "DPAD_AUX" to circleBox(r.dpadAuxCenter.x, r.dpadAuxCenter.y, r.dpadAuxRadius)
+            }
         }
         if (profile.showABButtons) {
             out += "A" to circleBox(r.btnACenter.x, r.btnACenter.y, r.btnARadius)
             out += "B" to circleBox(r.btnBCenter.x, r.btnBCenter.y, r.btnBRadius)
+            if ((isDreamcast || isArcade) && r.btnXRadius > 0f) {
+                out += "X" to circleBox(r.btnXCenter.x, r.btnXCenter.y, r.btnXRadius)
+                out += "Y" to circleBox(r.btnYCenter.x, r.btnYCenter.y, r.btnYRadius)
+            }
+            if (isArcade && r.btnCRadius > 0f) {
+                out += "C" to circleBox(r.btnCCenter.x, r.btnCCenter.y, r.btnCRadius)
+                out += "Z" to circleBox(r.btnZCenter.x, r.btnZCenter.y, r.btnZRadius)
+            }
         }
         if (profile.showTurboButtons) {
             out += "TA" to circleBox(r.turboACenter.x, r.turboACenter.y, r.turboARadius)
             out += "TB" to circleBox(r.turboBCenter.x, r.turboBCenter.y, r.turboBRadius)
         }
-        if (profile.showStartSelect) {
-            out += "SELECT" to pillBox(r.selectCenter.x, r.selectCenter.y, r.selectW, r.selectH)
+        if (profile.showStartSelect && !isVmu) {
+            if (isDreamcast) {
+                out += "DISC" to pillBox(r.selectCenter.x, r.selectCenter.y, r.selectW, r.selectH)
+            }
             out += "START" to pillBox(r.startCenter.x, r.startCenter.y, r.startW, r.startH)
         }
         val showPlatAct = profile.showPlatformActions || profile.showShoulders
@@ -97,9 +118,14 @@ class SkinsAndOverlayLayoutAuditTest {
                     out += "MODE" to pillBox(r.shoulderLCenter.x, r.shoulderLCenter.y, r.shoulderLW, r.shoulderLH)
                     out += "SLEEP" to pillBox(r.shoulderRCenter.x, r.shoulderRCenter.y, r.shoulderRW, r.shoulderRH)
                 }
-                else -> {
-                    out += "ACTL" to pillBox(r.shoulderLCenter.x, r.shoulderLCenter.y, r.shoulderLW, r.shoulderLH)
+                ConsoleSystem.DREAMCAST -> {
+                    out += "L" to pillBox(r.shoulderLCenter.x, r.shoulderLCenter.y, r.shoulderLW, r.shoulderLH)
                     out += "R" to pillBox(r.shoulderRCenter.x, r.shoulderRCenter.y, r.shoulderRW, r.shoulderRH)
+                }
+                else -> {
+                    out += "COIN" to pillBox(r.shoulderLCenter.x, r.shoulderLCenter.y, r.shoulderLW, r.shoulderLH)
+                    if (r.testW > 0f) out += "TEST" to pillBox(r.testCenter.x, r.testCenter.y, r.testW, r.testH)
+                    if (r.serviceW > 0f) out += "SERV" to pillBox(r.serviceCenter.x, r.serviceCenter.y, r.serviceW, r.serviceH)
                 }
             }
         }

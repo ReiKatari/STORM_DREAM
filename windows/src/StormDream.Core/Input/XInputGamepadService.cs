@@ -12,7 +12,9 @@ public readonly record struct GamepadPollResult(
     float LeftThumbX,
     float LeftThumbY,
     float RightThumbX,
-    float RightThumbY);
+    float RightThumbY,
+    byte LeftTrigger = 0,
+    byte RightTrigger = 0);
 
 /// <summary>
 /// NativeAOT-compatible XInput gamepad reader and force-feedback driver mapping Xbox / XInput
@@ -122,31 +124,54 @@ public sealed unsafe class XInputGamepadService
         uint mask = 0;
         uint turboMask = 0;
 
-        // Nintendo layout: Xbox B -> A, Xbox A -> B; X/Y -> Turbo A/B (or alt A/B if xyAsTurbo == false)
-        if ((b & XINPUT_GAMEPAD_B) != 0) mask |= (uint)StormKeyMask.A;
-        if ((b & XINPUT_GAMEPAD_A) != 0) mask |= (uint)StormKeyMask.B;
+        bool isArcade = CurrentPlatform is StormPlatform.Naomi or StormPlatform.Naomi2
+            or StormPlatform.Atomiswave or StormPlatform.Hikaru or StormPlatform.SystemSp;
+
+        // Dreamcast / 6-button Arcade layout: A, B, X, Y + LB/RB (C/Z on Arcade, L/R on DC) + LT/RT (L/R)
+        if ((b & XINPUT_GAMEPAD_A) != 0) mask |= (uint)StormKeyMask.A;
+        if ((b & XINPUT_GAMEPAD_B) != 0) mask |= (uint)StormKeyMask.B;
         if ((b & XINPUT_GAMEPAD_X) != 0)
         {
             if (xyAsTurbo) turboMask |= (uint)StormKeyMask.A;
-            else mask |= (uint)StormKeyMask.A;
+            else mask |= (uint)StormKeyMask.X;
         }
         if ((b & XINPUT_GAMEPAD_Y) != 0)
         {
             if (xyAsTurbo) turboMask |= (uint)StormKeyMask.B;
-            else mask |= (uint)StormKeyMask.B;
+            else mask |= (uint)StormKeyMask.Y;
         }
-        if ((b & XINPUT_GAMEPAD_BACK) != 0) mask |= (uint)StormKeyMask.Coin;
+        if ((b & XINPUT_GAMEPAD_BACK) != 0)
+        {
+            mask |= (uint)(CurrentPlatform == StormPlatform.Dreamcast ? StormKeyMask.DiscNext : StormKeyMask.Coin);
+        }
+        if ((b & XINPUT_GAMEPAD_LEFT_THUMB) != 0) mask |= (uint)StormKeyMask.Test;
+        if ((b & XINPUT_GAMEPAD_RIGHT_THUMB) != 0) mask |= (uint)StormKeyMask.Service;
 
-        if ((b & XINPUT_GAMEPAD_DPAD_RIGHT) != 0 || state.Gamepad.sThumbLX > Deadzone) mask |= (uint)StormKeyMask.Right;
-        if ((b & XINPUT_GAMEPAD_DPAD_LEFT) != 0 || state.Gamepad.sThumbLX < -Deadzone) mask |= (uint)StormKeyMask.Left;
-        if ((b & XINPUT_GAMEPAD_DPAD_UP) != 0 || state.Gamepad.sThumbLY > Deadzone) mask |= (uint)StormKeyMask.Up;
-        if ((b & XINPUT_GAMEPAD_DPAD_DOWN) != 0 || state.Gamepad.sThumbLY < -Deadzone) mask |= (uint)StormKeyMask.Down;
+        if ((b & XINPUT_GAMEPAD_DPAD_RIGHT) != 0 || (CurrentPlatform != StormPlatform.Dreamcast && state.Gamepad.sThumbLX > Deadzone)) mask |= (uint)StormKeyMask.Right;
+        if ((b & XINPUT_GAMEPAD_DPAD_LEFT) != 0 || (CurrentPlatform != StormPlatform.Dreamcast && state.Gamepad.sThumbLX < -Deadzone)) mask |= (uint)StormKeyMask.Left;
+        if ((b & XINPUT_GAMEPAD_DPAD_UP) != 0 || (CurrentPlatform != StormPlatform.Dreamcast && state.Gamepad.sThumbLY > Deadzone)) mask |= (uint)StormKeyMask.Up;
+        if ((b & XINPUT_GAMEPAD_DPAD_DOWN) != 0 || (CurrentPlatform != StormPlatform.Dreamcast && state.Gamepad.sThumbLY < -Deadzone)) mask |= (uint)StormKeyMask.Down;
 
         if ((b & XINPUT_GAMEPAD_START) != 0) mask |= (uint)StormKeyMask.Start;
-        if ((b & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0 || state.Gamepad.bLeftTrigger > 80) mask |= (uint)StormKeyMask.L;
-        if ((b & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0 || state.Gamepad.bRightTrigger > 80) mask |= (uint)StormKeyMask.R;
+        if (isArcade)
+        {
+            if ((b & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0) mask |= (uint)StormKeyMask.C;
+            if ((b & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0) mask |= (uint)StormKeyMask.Z;
+            if (state.Gamepad.bLeftTrigger > 80) mask |= (uint)StormKeyMask.L;
+            if (state.Gamepad.bRightTrigger > 80) mask |= (uint)StormKeyMask.R;
+        }
+        else if (CurrentPlatform == StormPlatform.Vmu)
+        {
+            if ((b & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0 || state.Gamepad.bLeftTrigger > 80) mask |= (uint)StormKeyMask.VmuMode;
+            if ((b & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0 || state.Gamepad.bRightTrigger > 80) mask |= (uint)StormKeyMask.VmuSleep;
+        }
+        else
+        {
+            if ((b & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0 || state.Gamepad.bLeftTrigger > 80) mask |= (uint)StormKeyMask.L;
+            if ((b & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0 || state.Gamepad.bRightTrigger > 80) mask |= (uint)StormKeyMask.R;
+        }
 
-        return new GamepadPollResult(mask, turboMask, lx, ly, rx, ry);
+        return new GamepadPollResult(mask, turboMask, lx, ly, rx, ry, state.Gamepad.bLeftTrigger, state.Gamepad.bRightTrigger);
     }
 
     /// <summary>

@@ -213,7 +213,7 @@ object StormUpdateMirrorClient {
                     out.add(
                         UpdateReleaseInfo(
                             version = tag,
-                            title = optCleanString(obj, "name").ifBlank { "STORM NES $tag" },
+                            title = optCleanString(obj, "name").ifBlank { "STORM DREAM $tag" },
                             changelogMd = optCleanString(obj, "body"),
                             publishedAt = optCleanString(obj, "published_at"),
                             releasePageUrl = optCleanString(obj, "html_url").ifBlank { GITHUB_RELEASES_HTML },

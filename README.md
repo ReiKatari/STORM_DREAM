@@ -1,6 +1,6 @@
 # STORM DREAM
 
-Version: **1.0.0**
+Version: **1.0.1**
 
 Cross-platform Sega Dreamcast, VMU, and NAOMI-family arcade emulator for **Windows (x64)** and **Android (ARM64)** powered by `Flycast`.
 

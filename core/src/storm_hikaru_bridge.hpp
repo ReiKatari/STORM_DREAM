@@ -132,4 +132,10 @@ private:
     uint8_t nodeAddr_ = 0xFFu;
 };
 
+// Renders a 640x480 interactive SH-4 / BIOS / IC ROM / JVS cabinet telemetry frame
+void renderHikaruTelemetryFrame(const HikaruBootDescriptor& desc,
+                                const JvsInputMapper& jvs,
+                                uint64_t frameCounter,
+                                uint32_t* outRgba640x480);
+
 } // namespace storm::hikaru

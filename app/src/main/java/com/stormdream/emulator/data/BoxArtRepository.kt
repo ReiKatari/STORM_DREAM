@@ -41,12 +41,14 @@ import java.util.concurrent.TimeUnit
  */
 object BoxArtRepository {
     private const val TAG = "BoxArtRepository"
-    private const val USER_AGENT = "STORM-NES/1.0.2 (Android)"
+    private const val USER_AGENT = "STORM-DREAM/1.0.1 (Android)"
     private const val FUZZY_MATCH_THRESHOLD = 0.58
 
     private const val REPO_DC = "Sega_-_Dreamcast"
     private const val REPO_NAOMI = "Sega_-_Naomi"
-    private const val REPO_AW = "Sammy_-_Atomiswave"
+    private const val REPO_NAOMI2 = "Sega_-_Naomi_2"
+    private const val REPO_AW = "Atomiswave"
+    private const val REPO_MAME = "MAME"
 
     private data class IndexEntry(
         val fileName: String,
@@ -97,25 +99,36 @@ object BoxArtRepository {
     }
 
     private fun repoNameFor(system: ConsoleSystem): String = when (system) {
-        ConsoleSystem.NAOMI, ConsoleSystem.NAOMI2, ConsoleSystem.HIKARU, ConsoleSystem.SYSTEM_SP -> REPO_NAOMI
+        ConsoleSystem.NAOMI -> REPO_NAOMI
+        ConsoleSystem.NAOMI2 -> REPO_NAOMI2
         ConsoleSystem.ATOMISWAVE -> REPO_AW
+        ConsoleSystem.HIKARU, ConsoleSystem.SYSTEM_SP -> REPO_MAME
         else -> REPO_DC
     }
+
+    private fun branchNameFor(system: ConsoleSystem): String = when (system) {
+        ConsoleSystem.NAOMI, ConsoleSystem.NAOMI2 -> "main"
+        else -> "master"
+    }
+
     private fun assetNameFor(system: ConsoleSystem): String = when (system) {
-        ConsoleSystem.NAOMI, ConsoleSystem.NAOMI2 -> "boxart_index/naomi.txt"
+        ConsoleSystem.NAOMI -> "boxart_index/naomi.txt"
+        ConsoleSystem.NAOMI2 -> "boxart_index/naomi2.txt"
         ConsoleSystem.ATOMISWAVE -> "boxart_index/atomiswave.txt"
+        ConsoleSystem.HIKARU, ConsoleSystem.SYSTEM_SP -> "boxart_index/mame.txt"
         else -> "boxart_index/dreamcast.txt"
     }
 
     private fun buildImageUrls(system: ConsoleSystem, fileName: String, folder: String = "Named_Boxarts"): List<String> {
         val repo = repoNameFor(system)
+        val branch = branchNameFor(system)
         val libretroDir = encodePathSegment(repo.replace('_', ' '))
         val encoded = encodePathSegment(fileName)
         return listOf(
-            "https://cdn.jsdelivr.net/gh/libretro-thumbnails/$repo@master/$folder/$encoded",
-            "https://fastly.jsdelivr.net/gh/libretro-thumbnails/$repo@master/$folder/$encoded",
+            "https://raw.githubusercontent.com/libretro-thumbnails/$repo/$branch/$folder/$encoded",
             "https://thumbnails.libretro.com/$libretroDir/$folder/$encoded",
-            "https://raw.githubusercontent.com/libretro-thumbnails/$repo/master/$folder/$encoded",
+            "https://cdn.jsdelivr.net/gh/libretro-thumbnails/$repo@$branch/$folder/$encoded",
+            "https://fastly.jsdelivr.net/gh/libretro-thumbnails/$repo@$branch/$folder/$encoded",
         )
     }
 
@@ -254,8 +267,10 @@ object BoxArtRepository {
     }
 
     private fun systemsWithFallback(platform: ConsoleSystem): List<ConsoleSystem> = when (platform) {
-        ConsoleSystem.NAOMI, ConsoleSystem.NAOMI2 -> listOf(ConsoleSystem.NAOMI, ConsoleSystem.NAOMI2, ConsoleSystem.DREAMCAST)
-        ConsoleSystem.ATOMISWAVE -> listOf(ConsoleSystem.ATOMISWAVE, ConsoleSystem.NAOMI)
+        ConsoleSystem.NAOMI -> listOf(ConsoleSystem.NAOMI, ConsoleSystem.DREAMCAST, ConsoleSystem.HIKARU)
+        ConsoleSystem.NAOMI2 -> listOf(ConsoleSystem.NAOMI2, ConsoleSystem.NAOMI, ConsoleSystem.HIKARU, ConsoleSystem.DREAMCAST)
+        ConsoleSystem.ATOMISWAVE -> listOf(ConsoleSystem.ATOMISWAVE, ConsoleSystem.NAOMI, ConsoleSystem.HIKARU)
+        ConsoleSystem.HIKARU, ConsoleSystem.SYSTEM_SP -> listOf(platform, ConsoleSystem.NAOMI)
         else -> listOf(ConsoleSystem.DREAMCAST, ConsoleSystem.NAOMI)
     }
 
@@ -499,7 +514,8 @@ object BoxArtRepository {
 
     private fun fetchGithubTreeIndex(system: ConsoleSystem): String? {
         val repo = repoNameFor(system)
-        val url = "https://api.github.com/repos/libretro-thumbnails/$repo/git/trees/master?recursive=1"
+        val branch = branchNameFor(system)
+        val url = "https://api.github.com/repos/libretro-thumbnails/$repo/git/trees/$branch?recursive=1"
         return runCatching {
             val req = Request.Builder()
                 .url(url)
@@ -518,7 +534,7 @@ object BoxArtRepository {
                         names.add(p.removePrefix("Named_Boxarts/"))
                     }
                 }
-                val minCount = 50
+                val minCount = 5
                 if (names.size < minCount) null else names.sorted().joinToString("\n")
             }
         }.onFailure { Log.w(TAG, "GitHub tree fetch failed for $system: ${it.message}") }.getOrNull()
@@ -749,6 +765,54 @@ object BoxArtRepository {
         return isPng || isJpg || isWebp
     }
 
+    private val arcadeShortNameAliases: Map<String, String> = mapOf(
+        "mvsc2" to "Marvel vs. Capcom 2",
+        "ggx" to "Guilty Gear X",
+        "kingrt66" to "The King of Route 66",
+        "vstrik3c" to "Virtua Striker 3",
+        "mslug6" to "Metal Slug 6",
+        "kofxi" to "The King of Fighters XI",
+        "kof11" to "The King of Fighters XI",
+        "kofnw" to "The King of Fighters Neowave",
+        "dinoking" to "Dinosaur King",
+        "airtrix" to "Air Trix",
+        "cvs2" to "Capcom vs. SNK 2",
+        "ikaruga" to "Ikaruga",
+        "crazytax" to "Crazy Taxi",
+        "hotd2" to "The House of the Dead 2",
+        "doa2" to "Dead or Alive 2",
+        "pstone" to "Power Stone",
+        "pstone2" to "Power Stone 2",
+        "vf4" to "Virtua Fighter 4",
+        "vf4evo" to "Virtua Fighter 4 Evolution",
+        "vtennis" to "Virtua Tennis",
+        "vtennis2" to "Virtua Tennis 2",
+        "monkeyba" to "Super Monkey Ball",
+        "zerogun2" to "Zero Gunner 2",
+        "underdef" to "Under Defeat",
+        "fotns" to "Hokuto no Ken",
+        "demofist" to "Demolish Fist",
+        "dolphin" to "Dolphin Blue",
+        "ggisuka" to "Guilty Gear Isuka",
+        "ngbc" to "NeoGeo Battle Coliseum",
+        "rumblef" to "The Rumble Fish",
+        "samsptk" to "Samurai Shodown VI",
+        "sfz3ugd" to "Street Fighter Zero 3 Upper",
+        "cspike" to "Cannon Spike",
+        "spawn" to "Spawn: In the Demon's Hand",
+        "18wheelr" to "18 Wheeler: American Pro Trucker",
+        "f355" to "Ferrari F355 Challenge",
+        "jambo" to "Jambo! Safari",
+        "shaktamb" to "Samba de Amigo",
+        "gwing2" to "Giga Wing 2",
+        "radirgy" to "Radirgy",
+        "karous" to "Karous",
+        "trigzeal" to "Trizeal",
+        "planet" to "Planet Harriers",
+        "brvblade" to "Brave Firefighters",
+        "phklad" to "Pharrier",
+    )
+
     private val japanRomajiAliases: Map<String, List<String>> = mapOf(
         "golden sun" to listOf("ougon no taiyou hirakareshi fuuin"),
         "golden sun the lost age" to listOf("ougon no taiyou ushinawareshi toki"),
@@ -840,7 +904,11 @@ object BoxArtRepository {
         preferredRegions: List<String> = emptyList(),
     ): List<String> {
         val raw = rom.fileName.substringBeforeLast('.')
-        val res = LinkedHashSet<String>(buildSgwTitleVariants(raw, preferredRegions))
+        val res = LinkedHashSet<String>()
+        arcadeShortNameAliases[raw.trim().lowercase(Locale.ROOT)]?.let { alias ->
+            res.addAll(buildSgwTitleVariants(alias, preferredRegions))
+        }
+        res.addAll(buildSgwTitleVariants(raw, preferredRegions))
         if (rom.internalTitle.isNotBlank() && rom.internalTitle.length >= 3) {
             res.add(rom.internalTitle.trim())
         }

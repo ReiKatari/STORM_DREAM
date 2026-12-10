@@ -421,12 +421,24 @@ fun PauseMenuOverlay(
                     onResume()
                 },
             )
-        } else if ((system == ConsoleSystem.NAOMI || system == ConsoleSystem.HIKARU) && onInsertCoin != null) {
+        } else if ((system == ConsoleSystem.NAOMI || system == ConsoleSystem.NAOMI2 ||
+                    system == ConsoleSystem.ATOMISWAVE || system == ConsoleSystem.HIKARU ||
+                    system == ConsoleSystem.SYSTEM_SP) && onInsertCoin != null) {
             arrayOf(
                 PauseTileItem("coin", stringResource(R.string.action_coin), Icons.Filled.MonetizationOn) {
                     onInsertCoin()
                     onResume()
                 },
+                *(if (onFdsEjectInsert != null) {
+                    arrayOf(
+                        PauseTileItem("fds_eject", stringResource(R.string.action_jvs_test), Icons.Filled.Eject) {
+                            onFdsEjectInsert()
+                            onResume()
+                        },
+                    )
+                } else {
+                    emptyArray()
+                }),
             )
         } else {
             emptyArray()

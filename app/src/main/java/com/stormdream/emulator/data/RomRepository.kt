@@ -23,8 +23,17 @@ import java.util.zip.ZipInputStream
 object RomRepository {
     private val ROM_EXTENSIONS = setOf("cdi", "chd", "gdi", "cue", "m3u", "vms", "vmu", "dci", "lst", "bin")
     private val ARCHIVE_EXTENSIONS = setOf("zip", "7z")
+    private val DISC_SHEET_EXTENSIONS = setOf("gdi", "cue", "m3u")
+    private val SINGLE_DISC_EXTENSIONS = setOf("cdi", "chd")
+    private val VMU_EXTENSIONS = setOf("vms", "vmu", "dci")
     private val AUTO_DISCOVERY_SUBDIRS = listOf(
         "CONSOLES/Sega Dreamcast",
+        "HANDHELDS/Sega VMU",
+        "ARCADES/Sega Naomi",
+        "ARCADES/Sega Naomi 2",
+        "ARCADES/Sammy Atomiswave",
+        "ARCADES/Sega Hikaru",
+        "ARCADES/Sega System SP",
         "CONSOLES/Sega VMU",
         "CONSOLES/Sega Naomi",
         "CONSOLES/Sega Naomi 2",
@@ -34,8 +43,10 @@ object RomRepository {
         "Dreamcast",
         "VMU",
         "Naomi",
+        "Naomi 2",
         "Atomiswave",
         "Hikaru",
+        "System SP",
     )
     private val VALID_PLATFORMS = setOf(
         NativeCore.PLATFORM_DREAMCAST,
@@ -300,7 +311,14 @@ object RomRepository {
         val uri = Uri.parse(rom.uriString)
         if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
             val localFile = File(uri.path!!)
-            if (localFile.isFile && localFile.canRead()) return@withContext localFile
+            if (localFile.isFile && localFile.canRead()) {
+                val localExt = localFile.extension.lowercase()
+                if (localExt in ARCHIVE_EXTENSIONS && rom.platform == NativeCore.PLATFORM_DREAMCAST) {
+                    val unpacked = unpackDreamcastArchiveToDir(context, Uri.fromFile(localFile), localFile.name, localExt)
+                    if (unpacked != null) return@withContext unpacked
+                }
+                return@withContext localFile
+            }
         }
         val ext = rom.fileName.substringAfterLast('.', "").lowercase()
         val cacheDir = File(context.cacheDir, "active_roms").apply { mkdirs() }
@@ -312,6 +330,25 @@ object RomRepository {
             } ?: return@withContext null
             return@withContext outFile
         }
+        // Arcade platforms (Naomi, Naomi 2, Atomiswave, Hikaru, System SP) use full multi-ROM .zip/.7z intact
+        val isArcade = rom.platform in setOf(
+            NativeCore.PLATFORM_NAOMI,
+            NativeCore.PLATFORM_NAOMI2,
+            NativeCore.PLATFORM_ATOMISWAVE,
+            NativeCore.PLATFORM_HIKARU,
+            NativeCore.PLATFORM_SYSTEM_SP,
+        )
+        if (isArcade) {
+            val outFile = File(cacheDir, safeBase)
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(outFile).use { output -> input.copyTo(output) }
+            } ?: return@withContext null
+            return@withContext outFile
+        }
+        if (rom.platform == NativeCore.PLATFORM_DREAMCAST) {
+            val unpacked = unpackDreamcastArchiveToDir(context, uri, rom.fileName, ext)
+            if (unpacked != null) return@withContext unpacked
+        }
         val pair = runCatching { extractRomBytes(context, uri, rom.fileName, ext) }.getOrNull() ?: return@withContext null
         val (bytes, innerName) = pair
         val safeName = innerName.replace(Regex("[^A-Za-z0-9._-]"), "_")
@@ -319,6 +356,97 @@ object RomRepository {
         FileOutputStream(outFile).use { it.write(bytes) }
         outFile
     }
+
+    private fun unpackDreamcastArchiveToDir(
+        context: Context,
+        uri: Uri,
+        archiveName: String,
+        ext: String,
+    ): File? = runCatching {
+        val stem = archiveName.substringBeforeLast('.').replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val unpackDir = File(File(context.cacheDir, "active_roms"), stem).apply { mkdirs() }
+        var primaryFile: File? = null
+        var fallbackDisc: File? = null
+
+        fun considerCandidate(outFile: File) {
+            val e = outFile.extension.lowercase()
+            if (e in DISC_SHEET_EXTENSIONS && primaryFile == null) {
+                primaryFile = outFile
+            } else if (e in SINGLE_DISC_EXTENSIONS && fallbackDisc == null) {
+                fallbackDisc = outFile
+            }
+        }
+
+        if (ext == "zip") {
+            var hasDiscEntry = false
+            context.contentResolver.openInputStream(uri)?.use { s ->
+                ZipInputStream(s).use { zis ->
+                    while (true) {
+                        val entry = zis.nextEntry ?: break
+                        if (entry.isDirectory) continue
+                        val eExt = entry.name.substringAfterLast('.', "").lowercase()
+                        if (eExt in DISC_SHEET_EXTENSIONS || eExt in SINGLE_DISC_EXTENSIONS) {
+                            hasDiscEntry = true
+                            break
+                        }
+                    }
+                }
+            }
+            if (!hasDiscEntry) return@runCatching null
+            context.contentResolver.openInputStream(uri)?.use { s ->
+                ZipInputStream(s).use { zis ->
+                    while (true) {
+                        val entry = zis.nextEntry ?: break
+                        if (entry.isDirectory) continue
+                        val cleanName = File(entry.name).name
+                        if (cleanName.isBlank()) continue
+                        val outFile = File(unpackDir, cleanName)
+                        FileOutputStream(outFile).use { zis.copyTo(it) }
+                        considerCandidate(outFile)
+                    }
+                }
+            }
+            return@runCatching primaryFile ?: fallbackDisc
+        }
+
+        if (ext == "7z") {
+            val tmpArchive = File.createTempFile("storm_dream_dc_", ".7z", context.cacheDir)
+            try {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(tmpArchive).use { output -> input.copyTo(output) }
+                } ?: return@runCatching null
+                SevenZFile.builder().setFile(tmpArchive).get().use { sz ->
+                    val entries = sz.entries.toList()
+                    val hasDiscEntry = entries.any { !it.isDirectory && it.name.substringAfterLast('.', "").lowercase() in (DISC_SHEET_EXTENSIONS + SINGLE_DISC_EXTENSIONS) }
+                    if (!hasDiscEntry) return@runCatching null
+                }
+                SevenZFile.builder().setFile(tmpArchive).get().use { sz ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val entry = sz.nextEntry ?: break
+                        if (entry.isDirectory) continue
+                        val cleanName = File(entry.name).name
+                        if (cleanName.isBlank()) continue
+                        val outFile = File(unpackDir, cleanName)
+                        FileOutputStream(outFile).use { fos ->
+                            var rem = entry.size
+                            while (rem > 0) {
+                                val rd = sz.read(buf, 0, minOf(buf.size.toLong(), rem).toInt())
+                                if (rd <= 0) break
+                                fos.write(buf, 0, rd)
+                                rem -= rd
+                            }
+                        }
+                        considerCandidate(outFile)
+                    }
+                }
+                return@runCatching primaryFile ?: fallbackDisc
+            } finally {
+                tmpArchive.delete()
+            }
+        }
+        null
+    }.getOrNull()
 
     suspend fun materializeUriToCache(context: Context, uri: Uri, prefix: String): File? = withContext(Dispatchers.IO) {
         val name = resolveFileName(context, uri).replace(Regex("[^A-Za-z0-9._-]"), "_")
@@ -336,16 +464,31 @@ object RomRepository {
         if (ext == "zip") {
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 ZipInputStream(stream).use { zis ->
+                    var entryCount = 0
+                    var singleBinBytes: ByteArray? = null
+                    var singleBinName: String? = null
                     while (true) {
                         val entry = zis.nextEntry ?: break
                         if (entry.isDirectory) continue
+                        entryCount++
                         val eExt = entry.name.substringAfterLast('.', "").lowercase()
-                        if (eExt in ROM_EXTENSIONS) {
-                            return zis.readBytes() to entry.name.substringAfterLast('/')
+                        val innerBase = entry.name.substringAfterLast('/')
+                        if (eExt in VMU_EXTENSIONS || eExt in SINGLE_DISC_EXTENSIONS || eExt in DISC_SHEET_EXTENSIONS) {
+                            return zis.readBytes() to innerBase
                         }
+                        if (entryCount == 1 && eExt == "bin" && entry.size in 1..(256 * 1024)) {
+                            singleBinBytes = zis.readBytes()
+                            singleBinName = innerBase
+                        }
+                    }
+                    if (entryCount == 1 && singleBinBytes != null && singleBinName != null &&
+                        !singleBinName.lowercase().contains("dc_")
+                    ) {
+                        return singleBinBytes to singleBinName
                     }
                 }
             }
+            // Arcade multi-ROM zip (Naomi / Naomi 2 / Atomiswave / Hikaru / System SP): return full zip intact
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 return stream.readBytes() to name
             }
@@ -359,11 +502,16 @@ object RomRepository {
                     FileOutputStream(tmpArchive).use { output -> input.copyTo(output) }
                 } ?: return null
                 SevenZFile.builder().setFile(tmpArchive).get().use { sz ->
+                    var entryCount = 0
+                    var singleBinBytes: ByteArray? = null
+                    var singleBinName: String? = null
                     while (true) {
                         val entry = sz.nextEntry ?: break
                         if (entry.isDirectory) continue
+                        entryCount++
                         val eExt = entry.name.substringAfterLast('.', "").lowercase()
-                        if (eExt in ROM_EXTENSIONS) {
+                        val innerBase = entry.name.substringAfterLast('/')
+                        if (eExt in VMU_EXTENSIONS || eExt in SINGLE_DISC_EXTENSIONS || eExt in DISC_SHEET_EXTENSIONS) {
                             val bytes = ByteArray(entry.size.toInt())
                             var offset = 0
                             while (offset < bytes.size) {
@@ -371,14 +519,31 @@ object RomRepository {
                                 if (rd <= 0) break
                                 offset += rd
                             }
-                            return bytes to entry.name.substringAfterLast('/')
+                            return bytes to innerBase
+                        }
+                        if (entryCount == 1 && eExt == "bin" && entry.size in 1..(256 * 1024)) {
+                            val bytes = ByteArray(entry.size.toInt())
+                            var offset = 0
+                            while (offset < bytes.size) {
+                                val rd = sz.read(bytes, offset, bytes.size - offset)
+                                if (rd <= 0) break
+                                offset += rd
+                            }
+                            singleBinBytes = bytes
+                            singleBinName = innerBase
                         }
                     }
+                    if (entryCount == 1 && singleBinBytes != null && singleBinName != null &&
+                        !singleBinName.lowercase().contains("dc_")
+                    ) {
+                        return singleBinBytes to singleBinName
+                    }
                 }
+                // Arcade multi-ROM .7z fallback: return full archive intact
+                return tmpArchive.readBytes() to name
             } finally {
                 tmpArchive.delete()
             }
-            return null
         }
 
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null

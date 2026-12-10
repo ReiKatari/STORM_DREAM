@@ -124,12 +124,22 @@ private enum class QuickActionId {
 data class ResolvedControlRects(
     val dpadCenter: Offset,
     val dpadRadius: Float,
+    val dpadAuxCenter: Offset = Offset.Zero,
+    val dpadAuxRadius: Float = 0f,
     val rightStickCenter: Offset,
     val rightStickRadius: Float,
     val btnACenter: Offset,
     val btnARadius: Float,
     val btnBCenter: Offset,
     val btnBRadius: Float,
+    val btnXCenter: Offset = Offset.Zero,
+    val btnXRadius: Float = 0f,
+    val btnYCenter: Offset = Offset.Zero,
+    val btnYRadius: Float = 0f,
+    val btnCCenter: Offset = Offset.Zero,
+    val btnCRadius: Float = 0f,
+    val btnZCenter: Offset = Offset.Zero,
+    val btnZRadius: Float = 0f,
     val turboACenter: Offset,
     val turboARadius: Float,
     val turboBCenter: Offset,
@@ -146,6 +156,12 @@ data class ResolvedControlRects(
     val shoulderRCenter: Offset,
     val shoulderRW: Float,
     val shoulderRH: Float,
+    val testCenter: Offset = Offset.Zero,
+    val testW: Float = 0f,
+    val testH: Float = 0f,
+    val serviceCenter: Offset = Offset.Zero,
+    val serviceW: Float = 0f,
+    val serviceH: Float = 0f,
     val menuCenter: Offset,
     val menuRadius: Float,
     val rewindCenter: Offset,
@@ -184,23 +200,36 @@ fun computeOverlayControlRects(
     fun dpPx(v: Float): Float = v * densityPx.coerceIn(1.5f, 4.5f)
     fun ctrlScale(s: Float): Float = s.coerceIn(0.60f, 1.60f)
     val minDim = minOf(w, h)
-    val dpadR = (minDim * (if (isLandscape) 0.152f else 0.155f) * baseScale * ctrlScale(activeControls.dpadPos.scale)).coerceIn(dpPx(48f), dpPx(86f))
-    val rStickR = (minDim * 0.132f * baseScale * ctrlScale(activeControls.rightStickPos.scale)).coerceIn(dpPx(42f), dpPx(78f))
-    val baseAbR = (minDim * (if (isLandscape) 0.078f else 0.080f) * baseScale).coerceIn(dpPx(24f), dpPx(34f))
+    val isArcade = system == ConsoleSystem.NAOMI ||
+        system == ConsoleSystem.NAOMI2 ||
+        system == ConsoleSystem.ATOMISWAVE ||
+        system == ConsoleSystem.HIKARU ||
+        system == ConsoleSystem.SYSTEM_SP
+    val isDreamcast = system == ConsoleSystem.DREAMCAST
+    val isVmu = system == ConsoleSystem.VMU
+
+    val dpadR = (minDim * (if (isLandscape) 0.132f else 0.145f) * baseScale * ctrlScale(activeControls.dpadPos.scale)).coerceIn(dpPx(42f), dpPx(78f))
+    val rStickR = (minDim * 0.120f * baseScale * ctrlScale(activeControls.rightStickPos.scale)).coerceIn(dpPx(38f), dpPx(72f))
+    val baseAbR = (minDim * (if (isLandscape) 0.072f else 0.076f) * baseScale).coerceIn(dpPx(22f), dpPx(32f))
     val abClusterScale = ctrlScale(activeControls.abPos.scale)
-    val btnAR = (baseAbR * if (profile.separateABButtons) ctrlScale(activeControls.btnAPos.scale) else abClusterScale).coerceIn(dpPx(18f), dpPx(48f))
-    val btnBR = (baseAbR * if (profile.separateABButtons) ctrlScale(activeControls.btnBPos.scale) else abClusterScale).coerceIn(dpPx(18f), dpPx(48f))
-    val basePillW = (minDim * 0.150f * baseScale).coerceIn(dpPx(48f), dpPx(64f))
-    val selectW = (basePillW * ctrlScale(activeControls.selectPos.scale)).coerceIn(dpPx(34f), dpPx(88f))
-    val selectH = selectW * 0.39f
-    val startW = (basePillW * ctrlScale(activeControls.startPos.scale)).coerceIn(dpPx(34f), dpPx(88f))
-    val startH = startW * 0.39f
-    val baseShW = (minDim * 0.215f * baseScale).coerceIn(dpPx(64f), dpPx(84f))
-    val shLW = (baseShW * ctrlScale(activeControls.lPos.scale)).coerceIn(dpPx(44f), dpPx(116f))
-    val shLH = shLW * 0.40f
-    val shRW = (baseShW * ctrlScale(activeControls.rPos.scale)).coerceIn(dpPx(44f), dpPx(116f))
-    val shRH = shRW * 0.40f
-    val baseQBtnR = (minDim * 0.046f * baseScale).coerceIn(dpPx(16f), dpPx(22f))
+    val faceScaleFactor = when {
+        isArcade -> 0.64f
+        isDreamcast -> 0.72f
+        else -> 1.0f
+    }
+    val btnAR = (baseAbR * faceScaleFactor * if (profile.separateABButtons) ctrlScale(activeControls.btnAPos.scale) else abClusterScale).coerceIn(dpPx(15f), dpPx(44f))
+    val btnBR = (baseAbR * faceScaleFactor * if (profile.separateABButtons) ctrlScale(activeControls.btnBPos.scale) else abClusterScale).coerceIn(dpPx(15f), dpPx(44f))
+    val basePillW = (minDim * (if (isLandscape) 0.122f else 0.142f) * baseScale).coerceIn(dpPx(40f), dpPx(58f))
+    val selectW = (basePillW * ctrlScale(activeControls.selectPos.scale)).coerceIn(dpPx(32f), dpPx(78f))
+    val selectH = selectW * 0.42f
+    val startW = (basePillW * ctrlScale(activeControls.startPos.scale)).coerceIn(dpPx(32f), dpPx(78f))
+    val startH = startW * 0.42f
+    val baseShW = (minDim * (if (isLandscape) 0.125f else 0.185f) * baseScale).coerceIn(dpPx(42f), dpPx(72f))
+    val shLW = (baseShW * ctrlScale(activeControls.lPos.scale)).coerceIn(dpPx(38f), dpPx(92f))
+    val shLH = shLW * 0.44f
+    val shRW = (baseShW * ctrlScale(activeControls.rPos.scale)).coerceIn(dpPx(38f), dpPx(92f))
+    val shRH = shRW * 0.44f
+    val baseQBtnR = (minDim * 0.044f * baseScale).coerceIn(dpPx(15f), dpPx(21f))
 
     val dpadC: Offset
     val abBase: Offset
@@ -209,44 +238,132 @@ fun computeOverlayControlRects(
     val lC: Offset
     val rC: Offset
 
-    when (preset) {
-        OverlayLayoutPreset.CUSTOM, OverlayLayoutPreset.CLASSIC_HANDHELD -> {
-            dpadC = Offset(safeLeftPx + safeW * activeControls.dpadPos.xFraction, safeTopPx + safeH * activeControls.dpadPos.yFraction)
-            abBase = Offset(safeLeftPx + safeW * activeControls.abPos.xFraction, safeTopPx + safeH * activeControls.abPos.yFraction)
-            selectC = Offset(safeLeftPx + safeW * activeControls.selectPos.xFraction, safeTopPx + safeH * activeControls.selectPos.yFraction)
-            startC = Offset(safeLeftPx + safeW * activeControls.startPos.xFraction, safeTopPx + safeH * activeControls.startPos.yFraction)
-            lC = Offset(safeLeftPx + safeW * activeControls.lPos.xFraction, safeTopPx + safeH * activeControls.lPos.yFraction)
-            rC = Offset(safeLeftPx + safeW * activeControls.rPos.xFraction, safeTopPx + safeH * activeControls.rPos.yFraction)
-        }
-        OverlayLayoutPreset.WIDE_GRIP -> {
-            dpadC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.095f else 0.170f), safeTopPx + safeH * (if (isLandscape) 0.640f else 0.740f))
-            abBase = Offset(safeLeftPx + safeW * (if (isLandscape) 0.905f else 0.830f), safeTopPx + safeH * (if (isLandscape) 0.700f else 0.740f))
-            selectC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.095f else 0.330f), safeTopPx + safeH * (if (isLandscape) 0.910f else 0.922f))
-            startC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.905f else 0.670f), safeTopPx + safeH * (if (isLandscape) 0.910f else 0.922f))
-            lC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.095f else 0.170f), safeTopPx + safeH * (if (isLandscape) 0.275f else 0.560f))
-            rC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.905f else 0.830f), safeTopPx + safeH * (if (isLandscape) 0.275f else 0.560f))
-        }
-        OverlayLayoutPreset.COMPACT_MINIMAL -> {
-            dpadC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.105f else 0.185f), safeTopPx + safeH * (if (isLandscape) 0.650f else 0.760f))
-            abBase = Offset(safeLeftPx + safeW * (if (isLandscape) 0.895f else 0.815f), safeTopPx + safeH * (if (isLandscape) 0.710f else 0.760f))
-            selectC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.105f else 0.340f), safeTopPx + safeH * (if (isLandscape) 0.915f else 0.930f))
-            startC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.895f else 0.660f), safeTopPx + safeH * (if (isLandscape) 0.915f else 0.930f))
-            lC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.105f else 0.185f), safeTopPx + safeH * (if (isLandscape) 0.285f else 0.580f))
-            rC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.895f else 0.815f), safeTopPx + safeH * (if (isLandscape) 0.285f else 0.580f))
-        }
-        OverlayLayoutPreset.FLOATING_GLASS -> {
-            dpadC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.110f else 0.190f), safeTopPx + safeH * (if (isLandscape) 0.640f else 0.745f))
-            abBase = Offset(safeLeftPx + safeW * (if (isLandscape) 0.890f else 0.810f), safeTopPx + safeH * (if (isLandscape) 0.700f else 0.745f))
-            selectC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.110f else 0.335f), safeTopPx + safeH * (if (isLandscape) 0.905f else 0.920f))
-            startC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.890f else 0.665f), safeTopPx + safeH * (if (isLandscape) 0.905f else 0.920f))
-            lC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.110f else 0.190f), safeTopPx + safeH * (if (isLandscape) 0.275f else 0.565f))
-            rC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.890f else 0.810f), safeTopPx + safeH * (if (isLandscape) 0.275f else 0.565f))
+    if (isDreamcast && preset != OverlayLayoutPreset.CUSTOM) {
+        dpadC = Offset(
+            safeLeftPx + safeW * (if (isLandscape) 0.075f else 0.175f),
+            safeTopPx + safeH * (if (isLandscape) 0.515f else 0.720f),
+        )
+        abBase = Offset(
+            safeLeftPx + safeW * (if (isLandscape) 0.905f else 0.790f),
+            safeTopPx + safeH * (if (isLandscape) 0.655f else 0.775f),
+        )
+        lC = Offset(
+            safeLeftPx + safeW * (if (isLandscape) 0.036f else 0.170f),
+            safeTopPx + safeH * (if (isLandscape) 0.255f else 0.575f),
+        )
+        selectC = Offset(
+            safeLeftPx + safeW * (if (isLandscape) 0.118f else 0.175f),
+            safeTopPx + safeH * (if (isLandscape) 0.255f else 0.935f),
+        )
+        rC = Offset(
+            safeLeftPx + safeW * (if (isLandscape) 0.905f else 0.830f),
+            safeTopPx + safeH * (if (isLandscape) 0.255f else 0.575f),
+        )
+        startC = Offset(
+            safeLeftPx + safeW * (if (isLandscape) 0.905f else 0.650f),
+            safeTopPx + safeH * (if (isLandscape) 0.920f else 0.935f),
+        )
+    } else if (isArcade && preset != OverlayLayoutPreset.CUSTOM) {
+        dpadC = Offset(
+            safeLeftPx + safeW * (if (isLandscape) 0.075f else 0.180f),
+            safeTopPx + safeH * (if (isLandscape) 0.555f else 0.755f),
+        )
+        abBase = Offset(
+            safeLeftPx + safeW * (if (isLandscape) 0.905f else 0.735f),
+            safeTopPx + safeH * (if (isLandscape) 0.675f else 0.765f),
+        )
+        lC = Offset(
+            safeLeftPx + safeW * (if (isLandscape) 0.036f else 0.170f),
+            safeTopPx + safeH * (if (isLandscape) 0.255f else 0.575f),
+        )
+        selectC = Offset(
+            safeLeftPx + safeW * (if (isLandscape) 0.118f else 0.340f),
+            safeTopPx + safeH * (if (isLandscape) 0.895f else 0.935f),
+        )
+        rC = Offset(
+            safeLeftPx + safeW * (if (isLandscape) 0.905f else 0.830f),
+            safeTopPx + safeH * (if (isLandscape) 0.255f else 0.575f),
+        )
+        startC = Offset(
+            safeLeftPx + safeW * (if (isLandscape) 0.118f else 0.660f),
+            safeTopPx + safeH * (if (isLandscape) 0.895f else 0.935f),
+        )
+    } else {
+        when (preset) {
+            OverlayLayoutPreset.CUSTOM, OverlayLayoutPreset.CLASSIC_HANDHELD -> {
+                dpadC = Offset(safeLeftPx + safeW * activeControls.dpadPos.xFraction, safeTopPx + safeH * activeControls.dpadPos.yFraction)
+                abBase = Offset(safeLeftPx + safeW * activeControls.abPos.xFraction, safeTopPx + safeH * activeControls.abPos.yFraction)
+                selectC = Offset(safeLeftPx + safeW * activeControls.selectPos.xFraction, safeTopPx + safeH * activeControls.selectPos.yFraction)
+                startC = Offset(safeLeftPx + safeW * activeControls.startPos.xFraction, safeTopPx + safeH * activeControls.startPos.yFraction)
+                lC = Offset(safeLeftPx + safeW * activeControls.lPos.xFraction, safeTopPx + safeH * activeControls.lPos.yFraction)
+                rC = Offset(safeLeftPx + safeW * activeControls.rPos.xFraction, safeTopPx + safeH * activeControls.rPos.yFraction)
+            }
+            OverlayLayoutPreset.WIDE_GRIP -> {
+                dpadC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.085f else 0.170f), safeTopPx + safeH * (if (isLandscape) 0.640f else 0.740f))
+                abBase = Offset(safeLeftPx + safeW * (if (isLandscape) 0.905f else 0.830f), safeTopPx + safeH * (if (isLandscape) 0.700f else 0.740f))
+                selectC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.085f else 0.330f), safeTopPx + safeH * (if (isLandscape) 0.910f else 0.922f))
+                startC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.905f else 0.670f), safeTopPx + safeH * (if (isLandscape) 0.910f else 0.922f))
+                lC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.085f else 0.170f), safeTopPx + safeH * (if (isLandscape) 0.275f else 0.560f))
+                rC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.905f else 0.830f), safeTopPx + safeH * (if (isLandscape) 0.275f else 0.560f))
+            }
+            OverlayLayoutPreset.COMPACT_MINIMAL -> {
+                dpadC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.095f else 0.185f), safeTopPx + safeH * (if (isLandscape) 0.650f else 0.760f))
+                abBase = Offset(safeLeftPx + safeW * (if (isLandscape) 0.895f else 0.815f), safeTopPx + safeH * (if (isLandscape) 0.710f else 0.760f))
+                selectC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.095f else 0.340f), safeTopPx + safeH * (if (isLandscape) 0.915f else 0.930f))
+                startC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.895f else 0.660f), safeTopPx + safeH * (if (isLandscape) 0.915f else 0.930f))
+                lC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.095f else 0.185f), safeTopPx + safeH * (if (isLandscape) 0.285f else 0.580f))
+                rC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.895f else 0.815f), safeTopPx + safeH * (if (isLandscape) 0.285f else 0.580f))
+            }
+            OverlayLayoutPreset.FLOATING_GLASS -> {
+                dpadC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.098f else 0.190f), safeTopPx + safeH * (if (isLandscape) 0.640f else 0.745f))
+                abBase = Offset(safeLeftPx + safeW * (if (isLandscape) 0.892f else 0.810f), safeTopPx + safeH * (if (isLandscape) 0.700f else 0.745f))
+                selectC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.098f else 0.335f), safeTopPx + safeH * (if (isLandscape) 0.905f else 0.920f))
+                startC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.892f else 0.665f), safeTopPx + safeH * (if (isLandscape) 0.905f else 0.920f))
+                lC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.098f else 0.190f), safeTopPx + safeH * (if (isLandscape) 0.275f else 0.565f))
+                rC = Offset(safeLeftPx + safeW * (if (isLandscape) 0.892f else 0.810f), safeTopPx + safeH * (if (isLandscape) 0.275f else 0.565f))
+            }
         }
     }
 
     val btnA: Offset
     val btnB: Offset
-    if (profile.separateABButtons) {
+    var btnX = Offset.Zero
+    var btnY = Offset.Zero
+    var btnC = Offset.Zero
+    var btnZ = Offset.Zero
+    val faceR = minOf(btnAR, btnBR)
+
+    if (isDreamcast) {
+        val dx = faceR * 2.15f
+        val dy = faceR * 2.00f
+        val minCenterX = safeLeftPx + faceR + dx + 8f
+        val maxCenterX = (w - safeRightPx - faceR - dx - 8f).coerceAtLeast(minCenterX)
+        val cx = abBase.x.coerceIn(minCenterX, maxCenterX)
+        val minCenterY = safeTopPx + faceR + dy + 8f
+        val maxCenterY = (h - safeBottomPx - faceR - dy - 8f).coerceAtLeast(minCenterY)
+        val cy = abBase.y.coerceIn(minCenterY, maxCenterY)
+        btnA = Offset(cx, cy + dy)
+        btnB = Offset(cx + dx, cy)
+        btnX = Offset(cx - dx, cy)
+        btnY = Offset(cx, cy - dy)
+    } else if (isArcade) {
+        val colStep = faceR * 2.24f
+        val rowStep = faceR * 2.38f
+        val minCenterX = safeLeftPx + faceR + colStep + 8f
+        val maxCenterX = (w - safeRightPx - faceR - colStep - 8f).coerceAtLeast(minCenterX)
+        val cx = abBase.x.coerceIn(minCenterX, maxCenterX)
+        val minCenterY = safeTopPx + faceR + rowStep * 0.5f + 8f
+        val maxCenterY = (h - safeBottomPx - faceR - rowStep * 0.5f - 8f).coerceAtLeast(minCenterY)
+        val cy = abBase.y.coerceIn(minCenterY, maxCenterY)
+        val topY = cy - rowStep * 0.5f
+        val botY = cy + rowStep * 0.5f
+        btnX = Offset(cx - colStep, topY)
+        btnY = Offset(cx, topY)
+        btnZ = Offset(cx + colStep, topY)
+        btnA = Offset(cx - colStep, botY)
+        btnB = Offset(cx, botY)
+        btnC = Offset(cx + colStep, botY)
+    } else if (profile.separateABButtons) {
         btnA = Offset(
             (safeLeftPx + safeW * activeControls.btnAPos.xFraction).coerceIn(safeLeftPx + btnAR + 8f, (w - safeRightPx - btnAR - 8f).coerceAtLeast(safeLeftPx + btnAR + 8f)),
             (safeTopPx + safeH * activeControls.btnAPos.yFraction).coerceIn(safeTopPx + btnAR + 8f, (h - safeBottomPx - btnAR - 8f).coerceAtLeast(safeTopPx + btnAR + 8f)),
@@ -303,18 +420,20 @@ fun computeOverlayControlRects(
         }
     }
 
-    val baseTurboR = (baseAbR * 0.72f).coerceIn(32f, 64f)
-    val turboAR = (baseTurboR * ctrlScale(activeControls.turboAPos.scale)).coerceIn(22f, 96f)
-    val turboBR = (baseTurboR * ctrlScale(activeControls.turboBPos.scale)).coerceIn(22f, 96f)
-    val rawTurboA = if (preset == OverlayLayoutPreset.CUSTOM) {
-        Offset(safeLeftPx + safeW * activeControls.turboAPos.xFraction, safeTopPx + safeH * activeControls.turboAPos.yFraction)
-    } else {
-        Offset(btnA.x, btnA.y - btnAR - turboAR - 18f)
+    val baseTurboR = (baseAbR * 0.56f).coerceIn(dpPx(12f), dpPx(18f))
+    val turboAR = (baseTurboR * ctrlScale(activeControls.turboAPos.scale)).coerceIn(dpPx(12f), dpPx(24f))
+    val turboBR = (baseTurboR * ctrlScale(activeControls.turboBPos.scale)).coerceIn(dpPx(12f), dpPx(24f))
+    val rawTurboA = when {
+        preset == OverlayLayoutPreset.CUSTOM -> Offset(safeLeftPx + safeW * activeControls.turboAPos.xFraction, safeTopPx + safeH * activeControls.turboAPos.yFraction)
+        isDreamcast -> Offset(btnB.x - faceR * 0.25f, btnY.y - faceR - turboAR - 12f)
+        isArcade -> Offset(btnZ.x, btnZ.y - faceR - turboAR - 14f)
+        else -> Offset(btnA.x, btnA.y - btnAR - turboAR - 18f)
     }
-    val rawTurboB = if (preset == OverlayLayoutPreset.CUSTOM) {
-        Offset(safeLeftPx + safeW * activeControls.turboBPos.xFraction, safeTopPx + safeH * activeControls.turboBPos.yFraction)
-    } else {
-        Offset(btnB.x, btnB.y - btnBR - turboBR - 18f)
+    val rawTurboB = when {
+        preset == OverlayLayoutPreset.CUSTOM -> Offset(safeLeftPx + safeW * activeControls.turboBPos.xFraction, safeTopPx + safeH * activeControls.turboBPos.yFraction)
+        isDreamcast -> Offset(btnX.x + faceR * 0.25f, btnY.y - faceR - turboBR - 12f)
+        isArcade -> Offset(btnX.x, btnX.y - faceR - turboBR - 14f)
+        else -> Offset(btnB.x, btnB.y - btnBR - turboBR - 18f)
     }
     val shLCenter = Offset(
         lC.x.coerceIn(safeLeftPx + shLW * 0.5f + 8f, (w - safeRightPx - shLW * 0.5f - 8f).coerceAtLeast(safeLeftPx + shLW * 0.5f + 8f)),
@@ -325,17 +444,57 @@ fun computeOverlayControlRects(
         rC.y.coerceIn(safeTopPx + shRH * 0.5f + 8f, (h - safeBottomPx - shRH * 0.5f - 8f).coerceAtLeast(safeTopPx + shRH * 0.5f + 8f)),
     )
 
-    // Ensure Turbo A does not collide with right-side platform action (e.g. FDS DISK) in landscape/portrait
-    val hasRightAction = (system == ConsoleSystem.DREAMCAST) && (profile.showPlatformActions || profile.showShoulders)
-    val minTurboAY = if (hasRightAction) shRCenter.y + shRH * 0.5f + turboAR + 10f else safeTopPx + turboAR + 8f
+    val hasRightAction = (isDreamcast || isArcade || isVmu) && (profile.showPlatformActions || profile.showShoulders)
+    val minTurboAY = if (hasRightAction && !isArcade) shRCenter.y + shRH * 0.5f + turboAR + 8f else safeTopPx + turboAR + 8f
     val turboA = Offset(
         rawTurboA.x.coerceIn(safeLeftPx + turboAR + 8f, (w - safeRightPx - turboAR - 8f).coerceAtLeast(safeLeftPx + turboAR + 8f)),
         rawTurboA.y.coerceIn(minTurboAY, (h - safeBottomPx - turboAR - 8f).coerceAtLeast(minTurboAY)),
     )
     val turboB = Offset(
         rawTurboB.x.coerceIn(safeLeftPx + turboBR + 8f, (w - safeRightPx - turboBR - 8f).coerceAtLeast(safeLeftPx + turboBR + 8f)),
-        rawTurboB.y.coerceIn(safeTopPx + turboBR + 8f, (h - safeBottomPx - turboBR - 8f).coerceAtLeast(safeTopPx + turboBR + 8f)),
+        rawTurboB.y.coerceIn(minTurboAY, (h - safeBottomPx - turboBR - 8f).coerceAtLeast(minTurboAY)),
     )
+
+    val dpadAuxR = if (isDreamcast && profile.useAnalogStick) (dpadR * 0.56f).coerceIn(dpPx(24f), dpPx(38f)) else 0f
+    val dpadAuxC = if (dpadAuxR > 0f) {
+        val rawAux = if (isLandscape) {
+            Offset(safeLeftPx + safeW * 0.075f, safeTopPx + safeH * 0.835f)
+        } else {
+            Offset(safeLeftPx + safeW * 0.365f, safeTopPx + safeH * 0.835f)
+        }
+        Offset(
+            rawAux.x.coerceIn(safeLeftPx + dpadAuxR + 8f, (w - safeRightPx - dpadAuxR - 8f).coerceAtLeast(safeLeftPx + dpadAuxR + 8f)),
+            rawAux.y.coerceIn(safeTopPx + dpadAuxR + 8f, (h - safeBottomPx - dpadAuxR - 8f).coerceAtLeast(safeTopPx + dpadAuxR + 8f)),
+        )
+    } else Offset.Zero
+
+    val testW = if (isArcade) shLW else 0f
+    val testH = if (isArcade) shLH else 0f
+    val testC = if (isArcade) {
+        val rawT = if (isLandscape) {
+            Offset(safeLeftPx + safeW * 0.118f, safeTopPx + safeH * 0.255f)
+        } else {
+            Offset(safeLeftPx + safeW * 0.420f, safeTopPx + safeH * 0.575f)
+        }
+        Offset(
+            rawT.x.coerceIn(safeLeftPx + testW * 0.5f + 6f, (w - safeRightPx - testW * 0.5f - 6f).coerceAtLeast(safeLeftPx + testW * 0.5f + 6f)),
+            rawT.y.coerceIn(safeTopPx + testH * 0.5f + 6f, (h - safeBottomPx - testH * 0.5f - 6f).coerceAtLeast(safeTopPx + testH * 0.5f + 6f)),
+        )
+    } else Offset.Zero
+
+    val serviceW = if (isArcade) shLW else 0f
+    val serviceH = if (isArcade) shLH else 0f
+    val serviceC = if (isArcade) {
+        val rawS = if (isLandscape) {
+            Offset(safeLeftPx + safeW * 0.036f, safeTopPx + safeH * 0.895f)
+        } else {
+            Offset(safeLeftPx + safeW * 0.670f, safeTopPx + safeH * 0.575f)
+        }
+        Offset(
+            rawS.x.coerceIn(safeLeftPx + serviceW * 0.5f + 6f, (w - safeRightPx - serviceW * 0.5f - 6f).coerceAtLeast(safeLeftPx + serviceW * 0.5f + 6f)),
+            rawS.y.coerceIn(safeTopPx + serviceH * 0.5f + 6f, (h - safeBottomPx - serviceH * 0.5f - 6f).coerceAtLeast(safeTopPx + serviceH * 0.5f + 6f)),
+        )
+    } else Offset.Zero
 
     return ResolvedControlRects(
         dpadCenter = Offset(
@@ -343,6 +502,8 @@ fun computeOverlayControlRects(
             dpadC.y.coerceIn(safeTopPx + dpadR + 8f, (h - safeBottomPx - dpadR - 8f).coerceAtLeast(safeTopPx + dpadR + 8f)),
         ),
         dpadRadius = dpadR,
+        dpadAuxCenter = dpadAuxC,
+        dpadAuxRadius = dpadAuxR,
         rightStickCenter = Offset(
             (safeLeftPx + safeW * activeControls.rightStickPos.xFraction).coerceIn(safeLeftPx + rStickR + 8f, (w - safeRightPx - rStickR - 8f).coerceAtLeast(safeLeftPx + rStickR + 8f)),
             (safeTopPx + safeH * activeControls.rightStickPos.yFraction).coerceIn(safeTopPx + rStickR + 8f, (h - safeBottomPx - rStickR - 8f).coerceAtLeast(safeTopPx + rStickR + 8f)),
@@ -352,6 +513,14 @@ fun computeOverlayControlRects(
         btnARadius = btnAR,
         btnBCenter = btnB,
         btnBRadius = btnBR,
+        btnXCenter = btnX,
+        btnXRadius = if (isDreamcast || isArcade) faceR else 0f,
+        btnYCenter = btnY,
+        btnYRadius = if (isDreamcast || isArcade) faceR else 0f,
+        btnCCenter = btnC,
+        btnCRadius = if (isArcade) faceR else 0f,
+        btnZCenter = btnZ,
+        btnZRadius = if (isArcade) faceR else 0f,
         turboACenter = turboA,
         turboARadius = turboAR,
         turboBCenter = turboB,
@@ -374,6 +543,12 @@ fun computeOverlayControlRects(
         shoulderRCenter = shRCenter,
         shoulderRW = shRW,
         shoulderRH = shRH,
+        testCenter = testC,
+        testW = testW,
+        testH = testH,
+        serviceCenter = serviceC,
+        serviceW = serviceW,
+        serviceH = serviceH,
         menuCenter = menuC,
         menuRadius = menuR,
         rewindCenter = rewC,
@@ -414,7 +589,13 @@ fun VirtualGamepadOverlay(
     val baseScale = (profile.scalePercent.coerceIn(70, 140) / 100f)
     val preset = OverlayLayoutPreset.fromKey(profile.layoutPreset)
     val showPlatActions = profile.showPlatformActions || profile.showShoulders
-    val hasFaceXY = system != ConsoleSystem.VMU
+    val isArcadeSystem = system == ConsoleSystem.NAOMI ||
+        system == ConsoleSystem.NAOMI2 ||
+        system == ConsoleSystem.ATOMISWAVE ||
+        system == ConsoleSystem.HIKARU ||
+        system == ConsoleSystem.SYSTEM_SP
+    val isDreamcast = system == ConsoleSystem.DREAMCAST
+    val isVmu = system == ConsoleSystem.VMU
     val leftActionBit = when (system) {
         ConsoleSystem.VMU -> NativeCore.KEY_VMU_MODE
         ConsoleSystem.NAOMI, ConsoleSystem.NAOMI2, ConsoleSystem.ATOMISWAVE, ConsoleSystem.HIKARU, ConsoleSystem.SYSTEM_SP -> NativeCore.KEY_COIN
@@ -425,13 +606,15 @@ fun VirtualGamepadOverlay(
         ConsoleSystem.NAOMI, ConsoleSystem.NAOMI2, ConsoleSystem.ATOMISWAVE, ConsoleSystem.HIKARU, ConsoleSystem.SYSTEM_SP -> "COIN"
         else -> "L"
     }
-    val rightActionBit = when (system) {
-        ConsoleSystem.VMU -> NativeCore.KEY_VMU_SLEEP
-        else -> NativeCore.KEY_R
+    val rightActionBit = when {
+        isVmu -> NativeCore.KEY_VMU_SLEEP
+        isDreamcast -> NativeCore.KEY_R
+        else -> 0
     }
-    val rightActionLabel = when (system) {
-        ConsoleSystem.VMU -> "SLEEP"
-        else -> "R"
+    val rightActionLabel = when {
+        isVmu -> "SLEEP"
+        isDreamcast -> "R"
+        else -> ""
     }
     val rightStickMapping = remember(profile.rightStickMapping) { RightStickMapping.fromKey(profile.rightStickMapping) }
 
@@ -448,6 +631,7 @@ fun VirtualGamepadOverlay(
     var stickDx by remember { mutableFloatStateOf(0f) }
     var stickDy by remember { mutableFloatStateOf(0f) }
     var stickPointerId by remember { mutableIntStateOf(-1) }
+    var auxDpadPointerId by remember { mutableIntStateOf(-1) }
     val stickDxProvider = remember { { stickDx } }
     val stickDyProvider = remember { { stickDy } }
 
@@ -491,24 +675,20 @@ fun VirtualGamepadOverlay(
         }
 
         fun resolveDirectionalMask(dx: Float, dy: Float): Int {
-            val dist = hypot(dx, dy)
-            if (profile.useAnalogStick) {
-                val deadzone = rects.dpadRadius * 0.14f
-                if (dist < deadzone) return 0
-                var angle = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble()))
-                if (angle < 0.0) angle += 360.0
-                return when {
-                    angle >= 337.5 || angle < 22.5 -> NativeCore.KEY_RIGHT
-                    angle < 67.5 -> NativeCore.KEY_RIGHT or NativeCore.KEY_DOWN
-                    angle < 112.5 -> NativeCore.KEY_DOWN
-                    angle < 157.5 -> NativeCore.KEY_DOWN or NativeCore.KEY_LEFT
-                    angle < 202.5 -> NativeCore.KEY_LEFT
-                    angle < 247.5 -> NativeCore.KEY_LEFT or NativeCore.KEY_UP
-                    angle < 292.5 -> NativeCore.KEY_UP
-                    else -> NativeCore.KEY_UP or NativeCore.KEY_RIGHT
-                }
-            }
+            // Pure analog mode: stick emits analog axes via onAnalogStickChanged, not digital D-Pad bits
+            if (profile.useAnalogStick) return 0
             val dead = rects.dpadRadius * 0.22f
+            var mask = 0
+            if (dx < -dead) mask = mask or NativeCore.KEY_LEFT
+            if (dx > dead) mask = mask or NativeCore.KEY_RIGHT
+            if (dy < -dead) mask = mask or NativeCore.KEY_UP
+            if (dy > dead) mask = mask or NativeCore.KEY_DOWN
+            return mask
+        }
+
+        fun resolveAuxDpadMask(dx: Float, dy: Float): Int {
+            if (rects.dpadAuxRadius <= 0f) return 0
+            val dead = rects.dpadAuxRadius * 0.22f
             var mask = 0
             if (dx < -dead) mask = mask or NativeCore.KEY_LEFT
             if (dx > dead) mask = mask or NativeCore.KEY_RIGHT
@@ -635,26 +815,43 @@ fun VirtualGamepadOverlay(
                 return cx * cx + cy * cy
             }
             if (profile.showABButtons) {
-                val hitR2A = (rects.btnARadius * 1.16f) * (rects.btnARadius * 1.16f)
-                val hitR2B = (rects.btnBRadius * 1.16f) * (rects.btnBRadius * 1.16f)
-                val dA = distSqTo(rects.btnACenter)
-                val dB = distSqTo(rects.btnBCenter)
-                if (dA <= hitR2A && dB <= hitR2B) {
-                    return if (dA <= dB) NativeCore.KEY_A else NativeCore.KEY_B
+                var bestBit = 0
+                var bestDist = Float.MAX_VALUE
+                fun checkCircle(center: Offset, rad: Float, bit: Int) {
+                    if (rad <= 0f) return
+                    val hitR = rad * 1.16f
+                    val d = distSqTo(center)
+                    if (d <= hitR * hitR && d < bestDist) {
+                        bestDist = d
+                        bestBit = bit
+                    }
                 }
-                if (dA <= hitR2A) return NativeCore.KEY_A
-                if (dB <= hitR2B) return NativeCore.KEY_B
+                checkCircle(rects.btnACenter, rects.btnARadius, NativeCore.KEY_A)
+                checkCircle(rects.btnBCenter, rects.btnBRadius, NativeCore.KEY_B)
+                if (isDreamcast || isArcadeSystem) {
+                    checkCircle(rects.btnXCenter, rects.btnXRadius, NativeCore.KEY_X)
+                    checkCircle(rects.btnYCenter, rects.btnYRadius, NativeCore.KEY_Y)
+                }
+                if (isArcadeSystem) {
+                    checkCircle(rects.btnCCenter, rects.btnCRadius, NativeCore.KEY_C)
+                    checkCircle(rects.btnZCenter, rects.btnZRadius, NativeCore.KEY_Z)
+                }
+                if (bestBit != 0) return bestBit
             }
 
             fun insideRect(c: Offset, rw: Float, rh: Float): Boolean {
-                return abs(pt.x - c.x) <= rw * 0.60f && abs(pt.y - c.y) <= rh * 0.85f
+                return rw > 0f && rh > 0f && abs(pt.x - c.x) <= rw * 0.60f && abs(pt.y - c.y) <= rh * 0.85f
             }
-            if (profile.showStartSelect) {
-                if (insideRect(rects.selectCenter, rects.selectW, rects.selectH)) return if (system == ConsoleSystem.DREAMCAST || system == ConsoleSystem.VMU) NativeCore.KEY_X else NativeCore.KEY_C
+            if (profile.showStartSelect && !isVmu) {
+                if (isDreamcast && insideRect(rects.selectCenter, rects.selectW, rects.selectH)) return NativeCore.KEY_DISC_NEXT
                 if (insideRect(rects.startCenter, rects.startW, rects.startH)) return NativeCore.KEY_START
             }
             if (showPlatActions && leftActionBit != 0 && insideRect(rects.shoulderLCenter, rects.shoulderLW, rects.shoulderLH)) return leftActionBit
             if (showPlatActions && rightActionBit != 0 && insideRect(rects.shoulderRCenter, rects.shoulderRW, rects.shoulderRH)) return rightActionBit
+            if (showPlatActions && isArcadeSystem) {
+                if (insideRect(rects.testCenter, rects.testW, rects.testH)) return NativeCore.KEY_TEST
+                if (insideRect(rects.serviceCenter, rects.serviceW, rects.serviceH)) return NativeCore.KEY_SERVICE
+            }
             return 0
         }
 
@@ -677,6 +874,14 @@ fun VirtualGamepadOverlay(
             val dx = pt.x - rects.dpadCenter.x
             val dy = pt.y - rects.dpadCenter.y
             val hitR = rects.dpadRadius * radiusMultiplier
+            return dx * dx + dy * dy <= hitR * hitR
+        }
+
+        fun isInsideAuxDpadArea(pt: Offset, radiusMultiplier: Float = 1.25f): Boolean {
+            if (!profile.showDpad || rects.dpadAuxRadius <= 0f) return false
+            val dx = pt.x - rects.dpadAuxCenter.x
+            val dy = pt.y - rects.dpadAuxCenter.y
+            val hitR = rects.dpadAuxRadius * radiusMultiplier
             return dx * dx + dy * dy <= hitR * hitR
         }
 
@@ -720,7 +925,16 @@ fun VirtualGamepadOverlay(
                                     val dx = pt.x - rects.dpadCenter.x
                                     val dy = pt.y - rects.dpadCenter.y
                                     updateStickDisplacement(dx, dy)
-                                    pointerButtons[pid] = resolveDirectionalMask(dx, dy)
+                                    val dMask = resolveDirectionalMask(dx, dy)
+                                    if (dMask != 0) {
+                                        pointerButtons[pid] = dMask
+                                        changed = true
+                                    }
+                                } else if (auxDpadPointerId == -1 && isInsideAuxDpadArea(pt, 1.25f)) {
+                                    auxDpadPointerId = pid
+                                    val dx = pt.x - rects.dpadAuxCenter.x
+                                    val dy = pt.y - rects.dpadAuxCenter.y
+                                    pointerButtons[pid] = resolveAuxDpadMask(dx, dy)
                                     changed = true
                                 } else if (rightStickPointerId == -1 && isInsideRightStickArea(pt, 1.25f)) {
                                     rightStickPointerId = pid
@@ -759,19 +973,34 @@ fun VirtualGamepadOverlay(
                                         val mask = resolveDirectionalMask(dx, dy)
                                         val prev = pointerButtons[pid] ?: 0
                                         if (mask != prev) {
-                                            pointerButtons[pid] = mask
+                                            if (mask == 0) pointerButtons.remove(pid) else pointerButtons[pid] = mask
                                             changed = true
                                         }
                                     } else {
                                         stickPointerId = -1
                                         stickDx = 0f
                                         stickDy = 0f
+                                        onAnalogStickChanged(0f, 0f)
                                         val mask = resolveNonDpadMaskAt(pt)
                                         val prev = pointerButtons[pid] ?: 0
                                         if (mask != prev) {
                                             if (mask == 0) pointerButtons.remove(pid) else pointerButtons[pid] = mask
                                             changed = true
                                         }
+                                    }
+                                } else if (pid == auxDpadPointerId) {
+                                    val dx = pt.x - rects.dpadAuxCenter.x
+                                    val dy = pt.y - rects.dpadAuxCenter.y
+                                    if (isInsideAuxDpadArea(pt, 1.32f)) {
+                                        val mask = resolveAuxDpadMask(dx, dy)
+                                        val prev = pointerButtons[pid] ?: 0
+                                        if (mask != prev) {
+                                            if (mask == 0) pointerButtons.remove(pid) else pointerButtons[pid] = mask
+                                            changed = true
+                                        }
+                                    } else {
+                                        auxDpadPointerId = -1
+                                        if (pointerButtons.remove(pid) != null) changed = true
                                     }
                                 } else if (pid == rightStickPointerId) {
                                     val dx = pt.x - rects.rightStickCenter.x
@@ -822,6 +1051,10 @@ fun VirtualGamepadOverlay(
                                 stickPointerId = -1
                                 stickDx = 0f
                                 stickDy = 0f
+                                onAnalogStickChanged(0f, 0f)
+                            }
+                            if (pid == auxDpadPointerId) {
+                                auxDpadPointerId = -1
                             }
                             if (pid == rightStickPointerId) {
                                 rightStickPointerId = -1
@@ -837,6 +1070,8 @@ fun VirtualGamepadOverlay(
                             stickPointerId = -1
                             stickDx = 0f
                             stickDy = 0f
+                            onAnalogStickChanged(0f, 0f)
+                            auxDpadPointerId = -1
                             rightStickPointerId = -1
                             rightStickDx = 0f
                             rightStickDy = 0f
@@ -873,7 +1108,7 @@ fun VirtualGamepadOverlay(
                             onTurboMaskChanged(combinedTurbo)
                         }
                     }
-                    pointerButtons.isNotEmpty() || pointerTurboButtons.isNotEmpty() || stickPointerId != -1 || rightStickPointerId != -1 || pointerQuickButtons.isNotEmpty()
+                    pointerButtons.isNotEmpty() || pointerTurboButtons.isNotEmpty() || stickPointerId != -1 || auxDpadPointerId != -1 || rightStickPointerId != -1 || pointerQuickButtons.isNotEmpty()
                 },
         ) {
             val gameplayAlpha by animateFloatAsState(
@@ -893,6 +1128,14 @@ fun VirtualGamepadOverlay(
                         style = style,
                         touchMaskProvider = touchMaskProvider,
                     )
+                    if (rects.dpadAuxRadius > 0f) {
+                        Modern3DDpad(
+                            center = rects.dpadAuxCenter,
+                            radius = rects.dpadAuxRadius,
+                            style = style,
+                            touchMaskProvider = touchMaskProvider,
+                        )
+                    }
                 } else {
                     Modern3DDpad(
                         center = rects.dpadCenter,
@@ -944,6 +1187,54 @@ fun VirtualGamepadOverlay(
                     keyBit = NativeCore.KEY_A,
                     touchMaskProvider = touchMaskProvider,
                 )
+                if ((isDreamcast || isArcadeSystem) && rects.btnXRadius > 0f) {
+                    ConcaveCircleButton(
+                        label = "X",
+                        center = rects.btnXCenter,
+                        radius = rects.btnXRadius,
+                        topColor = style.shoulderTop,
+                        bottomColor = style.shoulderBottom,
+                        borderGlow = style.glow,
+                        textColor = style.labelColor,
+                        keyBit = NativeCore.KEY_X,
+                        touchMaskProvider = touchMaskProvider,
+                    )
+                    ConcaveCircleButton(
+                        label = "Y",
+                        center = rects.btnYCenter,
+                        radius = rects.btnYRadius,
+                        topColor = style.btnATop.copy(alpha = 0.92f),
+                        bottomColor = style.btnABottom.copy(alpha = 0.92f),
+                        borderGlow = style.glow,
+                        textColor = style.labelColor,
+                        keyBit = NativeCore.KEY_Y,
+                        touchMaskProvider = touchMaskProvider,
+                    )
+                }
+                if (isArcadeSystem && rects.btnCRadius > 0f) {
+                    ConcaveCircleButton(
+                        label = "C",
+                        center = rects.btnCCenter,
+                        radius = rects.btnCRadius,
+                        topColor = style.btnBTop.copy(alpha = 0.92f),
+                        bottomColor = style.btnBBottom.copy(alpha = 0.92f),
+                        borderGlow = style.glow,
+                        textColor = style.labelColor,
+                        keyBit = NativeCore.KEY_C,
+                        touchMaskProvider = touchMaskProvider,
+                    )
+                    ConcaveCircleButton(
+                        label = "Z",
+                        center = rects.btnZCenter,
+                        radius = rects.btnZRadius,
+                        topColor = style.shoulderTop.copy(alpha = 0.92f),
+                        bottomColor = style.shoulderBottom.copy(alpha = 0.92f),
+                        borderGlow = style.glow,
+                        textColor = style.labelColor,
+                        keyBit = NativeCore.KEY_Z,
+                        touchMaskProvider = touchMaskProvider,
+                    )
+                }
             }
 
             if (profile.showTurboButtons) {
@@ -971,21 +1262,23 @@ fun VirtualGamepadOverlay(
                 )
             }
 
-            if (profile.showStartSelect) {
+            if (profile.showStartSelect && !isVmu) {
+                if (isDreamcast) {
+                    PillButton(
+                        label = "DISC",
+                        center = rects.selectCenter,
+                        widthPx = rects.selectW,
+                        heightPx = rects.selectH,
+                        bgColor = style.pillBg,
+                        borderColor = style.dpadBorder,
+                        glowColor = style.glow,
+                        textColor = style.labelColor,
+                        keyBit = NativeCore.KEY_DISC_NEXT,
+                        touchMaskProvider = touchMaskProvider,
+                    )
+                }
                 PillButton(
-                    label = if (system == ConsoleSystem.DREAMCAST || system == ConsoleSystem.VMU) "X" else "C",
-                    center = rects.selectCenter,
-                    widthPx = rects.selectW,
-                    heightPx = rects.selectH,
-                    bgColor = style.pillBg,
-                    borderColor = style.dpadBorder,
-                    glowColor = style.glow,
-                    textColor = style.labelColor,
-                    keyBit = if (system == ConsoleSystem.DREAMCAST || system == ConsoleSystem.VMU) NativeCore.KEY_X else NativeCore.KEY_C,
-                    touchMaskProvider = touchMaskProvider,
-                )
-                PillButton(
-                    label = if ((system == ConsoleSystem.NAOMI || system == ConsoleSystem.NAOMI2 || system == ConsoleSystem.ATOMISWAVE || system == ConsoleSystem.HIKARU || system == ConsoleSystem.SYSTEM_SP)) "1P" else "START",
+                    label = if (isArcadeSystem) "1P" else "START",
                     center = rects.startCenter,
                     widthPx = rects.startW,
                     heightPx = rects.startH,
@@ -1025,6 +1318,34 @@ fun VirtualGamepadOverlay(
                     borderGlow = style.glow,
                     textColor = style.labelColor,
                     keyBit = rightActionBit,
+                    touchMaskProvider = touchMaskProvider,
+                )
+            }
+            if (showPlatActions && isArcadeSystem && rects.testW > 0f) {
+                ShoulderButton(
+                    label = "TEST",
+                    isLeft = true,
+                    center = rects.testCenter,
+                    widthPx = rects.testW,
+                    heightPx = rects.testH,
+                    topColor = style.shoulderTop,
+                    bottomColor = style.shoulderBottom,
+                    borderGlow = style.glow,
+                    textColor = style.labelColor,
+                    keyBit = NativeCore.KEY_TEST,
+                    touchMaskProvider = touchMaskProvider,
+                )
+                ShoulderButton(
+                    label = "SERV",
+                    isLeft = false,
+                    center = rects.serviceCenter,
+                    widthPx = rects.serviceW,
+                    heightPx = rects.serviceH,
+                    topColor = style.shoulderTop,
+                    bottomColor = style.shoulderBottom,
+                    borderGlow = style.glow,
+                    textColor = style.labelColor,
+                    keyBit = NativeCore.KEY_SERVICE,
                     touchMaskProvider = touchMaskProvider,
                 )
             }

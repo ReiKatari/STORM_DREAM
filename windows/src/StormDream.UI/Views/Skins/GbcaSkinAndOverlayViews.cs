@@ -153,10 +153,13 @@ public class GbcaSkinAndOverlayViews : Grid
         _subtitleText.Foreground = StormThemeBrushes.SecondaryText;
         Color[] tabColors =
         [
-            Color.Parse("#8BAC0F"),
-            Color.Parse("#7B42F6"),
-            Color.Parse("#4F46E5"),
-            Color.Parse("#3B82F6")
+            Color.Parse("#EA580C"),
+            Color.Parse("#10B981"),
+            Color.Parse("#2563EB"),
+            Color.Parse("#7C3AED"),
+            Color.Parse("#0284C7"),
+            Color.Parse("#D97706"),
+            Color.Parse("#059669"),
         ];
         for (int i = 0; i < _tabsRow.Children.Count; i++)
         {

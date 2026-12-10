@@ -18,7 +18,7 @@ namespace StormDream.UI.Views.Sections;
 
 public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
 {
-    private readonly StormInternetRelayClient _relay = new("NES");
+    private readonly StormInternetRelayClient _relay = new("DREAM");
     private readonly TextBlock _titleBlock;
     private readonly TextBlock _statusBlock;
     private readonly TextBlock _descBlock;
@@ -74,7 +74,7 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
         stack.Children.Add(_modeCombo);
         stack.Children.Add(_descBlock);
 
-        _roomNameBox = new TextBox { Text = "STORM-NES", Width = 280, HorizontalAlignment = HorizontalAlignment.Right };
+        _roomNameBox = new TextBox { Text = "STORM-DREAM", Width = 280, HorizontalAlignment = HorizontalAlignment.Right };
         _playerNameBox = new TextBox { Text = "Player 1", Width = 280, HorizontalAlignment = HorizontalAlignment.Right };
         _roomCodeBox = new TextBox { Text = string.Empty, Width = 280, HorizontalAlignment = HorizontalAlignment.Right };
         _hostIpBox = new TextBox { Text = "192.168.1.100", Width = 280, HorizontalAlignment = HorizontalAlignment.Right };
@@ -208,7 +208,7 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
     {
         _relay.StopRelayLoop();
         ushort port = ushort.TryParse(_portBox.Text, out ushort p) ? p : (ushort)55435;
-        string room = string.IsNullOrWhiteSpace(_roomNameBox.Text) ? "STORM-NES" : _roomNameBox.Text.Trim();
+        string room = string.IsNullOrWhiteSpace(_roomNameBox.Text) ? "STORM-DREAM" : _roomNameBox.Text.Trim();
         nint ctx = GetNativeCtx();
         if (ctx != nint.Zero) NativeCoreBindings.NetplayStartLanHost(ctx, GetGameTitle(), room, port);
         _localRelayConnected = true;
@@ -259,7 +259,7 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
         string hostName = string.IsNullOrWhiteSpace(_playerNameBox.Text) ? "Player 1" : _playerNameBox.Text.Trim();
         string? customCode = string.IsNullOrWhiteSpace(_roomCodeBox.Text) ? null : _roomCodeBox.Text.Trim();
 
-        var (ok, session, err) = await _relay.CreateRoomAsync(gameTitle, hostName, localTunnel, "NES", customCode);
+        var (ok, session, err) = await _relay.CreateRoomAsync(gameTitle, hostName, localTunnel, "DREAM", customCode);
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (!ok)
@@ -322,7 +322,7 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
 
     private async void RefreshInternetRoomsAsync()
     {
-        var (ok, rooms, err) = await _relay.ListRoomsAsync("NES");
+        var (ok, rooms, err) = await _relay.ListRoomsAsync("DREAM");
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             _roomsStack.Children.Clear();

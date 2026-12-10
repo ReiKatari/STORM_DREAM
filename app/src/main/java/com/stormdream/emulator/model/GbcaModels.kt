@@ -153,7 +153,7 @@ data class OrientationControlsLayout(
                 screenshotBtnPos = CustomControlPos(0.910f, qy, 1.0f),
                 turboAPos = CustomControlPos(0.900f, 0.635f, 1.0f),
                 turboBPos = CustomControlPos(0.730f, 0.690f, 1.0f),
-                rightStickPos = CustomControlPos(0.640f, 0.840f, 1.0f),
+                rightStickPos = CustomControlPos(0.500f, 0.785f, 0.82f),
             )
         }
 
@@ -175,7 +175,7 @@ data class OrientationControlsLayout(
                 screenshotBtnPos = CustomControlPos(0.972f, 0.105f, 1.0f),
                 turboAPos = CustomControlPos(0.942f, 0.525f, 0.94f),
                 turboBPos = CustomControlPos(0.862f, 0.605f, 0.94f),
-                rightStickPos = CustomControlPos(0.880f, 0.420f, 0.90f),
+                rightStickPos = CustomControlPos(0.082f, 0.420f, 0.76f),
             )
         }
     }
@@ -323,8 +323,8 @@ data class GbcaCoreConfig(
     val enableStormCompiler: Boolean = true,
     val regionMode: Int = NativeCore.REGION_AUTO,
     val widescreenHack: Boolean = false,
-    val perPixelAlpha: Boolean = true,
-    val cableType: Int = NativeCore.CABLE_VGA,
+    val perPixelAlpha: Boolean = false,
+    val cableType: Int = NativeCore.CABLE_RGB,
     val vmuPalette: Int = NativeCore.VMU_PALETTE_CLASSIC_GREEN,
     val enableVmuAudio: Boolean = true,
     val showVmuPip: Boolean = true,
@@ -347,7 +347,7 @@ data class GbcaCoreConfig(
     val fastForwardMultiplier: Float = 2.0f,
     val showBootSplash: Boolean = false,
     val showTranslateButton: Boolean = false,
-    val showLibretroCovers: Boolean = false,
+    val showLibretroCovers: Boolean = true,
     val showRaCovers: Boolean = false,
     val showPlatformBadge: Boolean = true,
     val showRegionBadge: Boolean = true,

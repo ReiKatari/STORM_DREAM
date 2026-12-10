@@ -394,7 +394,7 @@ public static unsafe class NativeCoreBindings
                 Path.Combine(baseDir, "storm_dream_core.dll"),
                 Path.Combine(baseDir, "native", "storm_dream_core.dll"),
                 Path.Combine(baseDir, "runtimes", "win-x64", "native", "storm_dream_core.dll"),
-                @"F:\STORM DREAM\coreuild_win\storm_dream_core.dll"
+                @"F:\STORM DREAM\core\build_win\storm_dream_core.dll"
             ];
             foreach (string candidate in candidates)
             {

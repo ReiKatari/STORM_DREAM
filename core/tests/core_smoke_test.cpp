@@ -43,9 +43,13 @@ void test_dream_platform_inspection() {
     TEST_CHECK(std::strcmp(info.region, "USA") == 0);
     TEST_CHECK(std::strcmp(info.active_core, STORM_CORE_BRAND_NAME) == 0);
 
-    TEST_CHECK(storm_dream_inspect_rom_buffer(dummy.data(), 1024, "Chao Adventure.vms", &info) == 0);
+    TEST_CHECK(storm_dream_inspect_rom_buffer(dummy.data(), 1024, "Chao Adventure.VMS", &info) == 0);
     TEST_CHECK(info.platform == STORM_PLATFORM_VMU);
     TEST_CHECK((info.hw_flags & STORM_HW_VMU) != 0);
+
+    auto vmuZip = storm::hikaru::buildStoreZip({{"TEST_GAME.VMS", build_test_vms_rom()}});
+    TEST_CHECK(storm_dream_inspect_rom_buffer(vmuZip.data(), vmuZip.size(), "Chao_Pack.zip", &info) == 0);
+    TEST_CHECK(info.platform == STORM_PLATFORM_VMU);
 
     TEST_CHECK(storm_dream_inspect_rom_buffer(dummy.data(), dummy.size(), "Marvel vs. Capcom 2 (Naomi).zip", &info) == 0);
     TEST_CHECK(info.platform == STORM_PLATFORM_NAOMI);
@@ -70,7 +74,7 @@ void test_vmu_core_execution() {
     auto vms = build_test_vms_rom();
     StormDreamContext* ctx = storm_dream_create();
     TEST_CHECK(ctx != nullptr);
-    TEST_CHECK(std::strcmp(storm_dream_version(), "1.0.0") == 0);
+    TEST_CHECK(std::strcmp(storm_dream_version(), "1.0.1") == 0);
 
     StormDreamConfig cfg{};
     storm_dream_get_default_config(&cfg);
@@ -117,8 +121,16 @@ void test_vmu_core_execution() {
     TEST_CHECK(storm_dream_rewind_step(ctx) == 0);
 
     storm_dream_unload_rom(ctx);
+
+    // Also test loading VMU ROM inside a .zip archive
+    auto vmuZip = storm::hikaru::buildStoreZip({{"CHAO_ADV.VMS", vms}});
+    TEST_CHECK(storm_dream_load_rom_buffer(ctx, vmuZip.data(), vmuZip.size(), "Chao_Archive.zip") == 0);
+    TEST_CHECK(storm_dream_get_rom_info(ctx, &info) == 0);
+    TEST_CHECK(info.platform == STORM_PLATFORM_VMU);
+    TEST_CHECK(storm_dream_run_frame(ctx) == 0);
+    storm_dream_unload_rom(ctx);
     storm_dream_destroy(ctx);
-    std::printf("[PASS] Integrated StormVmuCore (.vms load, 480x320/48x32 LCD, audio=%d frames, state=%zu B)\n",
+    std::printf("[PASS] Integrated StormVmuCore (.vms/.VMS/.zip load, 480x320/48x32 LCD, audio=%d frames, state=%zu B)\n",
                 got_audio, st_sz);
 }
 
@@ -136,11 +148,11 @@ void test_hikaru_bridge_and_flycast_bios() {
     auto sw = jvs.encodeSwitchReport(2, 2);
     TEST_CHECK(!sw.empty());
 
-    // Boot real flycast_libretro.dll with bundled Dreamcast BIOS
+    // Boot real flycast_libretro.dll with bundled Dreamcast BIOS (including defensive /dc suffix handling)
     StormDreamContext* ctx = storm_dream_create();
     StormDreamConfig cfg{};
     storm_dream_get_default_config(&cfg);
-    std::snprintf(cfg.bios_dc_dir, sizeof(cfg.bios_dc_dir), "%s", "F:/STORM DREAM/windows/assets/bios");
+    std::snprintf(cfg.bios_dc_dir, sizeof(cfg.bios_dc_dir), "%s", "F:/STORM DREAM/windows/assets/bios/dc");
     TEST_CHECK(storm_dream_set_config(ctx, &cfg) == 0);
 
     int rc = storm_dream_load_rom_file(ctx, "");
@@ -159,10 +171,40 @@ void test_hikaru_bridge_and_flycast_bios() {
     size_t st_sz = 0;
     storm_dream_save_state_buffer(ctx, nullptr, 0, &st_sz);
     TEST_CHECK(st_sz > 0);
+    storm_dream_unload_rom(ctx);
+
+    // Boot Sega Hikaru via StormHikaruBridge interactive SH-4/BIOS/JVS preview
+    std::snprintf(cfg.bios_dc_dir, sizeof(cfg.bios_dc_dir), "%s", "F:/STORM DREAM/windows/assets/bios");
+    cfg.rewind_interval = 1;
+    TEST_CHECK(storm_dream_set_config(ctx, &cfg) == 0);
+    std::vector<uint8_t> dummyProg(65536, 0x5Au);
+    auto hikaruRomZip = storm::hikaru::buildStoreZip({{"mpr-22200.ic1", dummyProg}});
+    TEST_CHECK(storm_dream_load_rom_buffer(ctx, hikaruRomZip.data(), hikaruRomZip.size(), "airtrix_hikaru.zip") == 0);
+    StormDreamRomInfo hinfo{};
+    TEST_CHECK(storm_dream_get_rom_info(ctx, &hinfo) == 0);
+    TEST_CHECK(hinfo.platform == STORM_PLATFORM_HIKARU);
+    storm_dream_insert_coin(ctx, 0);
+    storm_dream_set_keys(ctx, STORM_KEY_A | STORM_KEY_C | STORM_KEY_Z | STORM_KEY_START);
+    storm_dream_set_jvs_service(ctx, 1, 0);
+    for (int i = 0; i < 8; ++i) {
+        TEST_CHECK(storm_dream_run_frame(ctx) == 0);
+    }
+    int hw = 0, hh = 0;
+    float hfps = 0.0f;
+    TEST_CHECK(storm_dream_get_video_info(ctx, &hw, &hh, &hfps) == 0);
+    TEST_CHECK(hw == 640 && hh == 480);
+    std::vector<uint32_t> hframe(static_cast<size_t>(hw) * static_cast<size_t>(hh), 0);
+    TEST_CHECK(storm_dream_copy_frame(ctx, hframe.data(), hw, STORM_PIXEL_FORMAT_RGBA8888) == 0);
+    TEST_CHECK(hframe[0] != 0);
+    size_t hst = 0;
+    TEST_CHECK(storm_dream_save_state_buffer(ctx, nullptr, 0, &hst) == -1 && hst > 0);
+    std::vector<uint8_t> hst_buf(hst);
+    TEST_CHECK(storm_dream_save_state_buffer(ctx, hst_buf.data(), hst_buf.size(), &hst) == 0);
+    TEST_CHECK(storm_dream_load_state_buffer(ctx, hst_buf.data(), hst) == 0);
 
     storm_dream_unload_rom(ctx);
     storm_dream_destroy(ctx);
-    std::printf("[PASS] StormHikaruBridge + real flycast_libretro.dll DC BIOS boot (%dx%d, state=%zu B)\n",
+    std::printf("[PASS] StormHikaruBridge (640x480 JVS) + real flycast_libretro.dll DC BIOS boot (%dx%d, state=%zu B)\n",
                 w, h, st_sz);
 }
 
@@ -206,13 +248,15 @@ void test_b2_optimizations_and_netplay() {
         prod_done.store(true, std::memory_order_release);
     });
     uint64_t prev = 0;
-    TestFrame* fptr = nullptr;
-    while (!prod_done.load(std::memory_order_acquire) || tb.try_acquire_read(&fptr)) {
+    while (true) {
+        bool done = prod_done.load(std::memory_order_acquire);
         TestFrame* f = nullptr;
         if (tb.try_acquire_read(&f) && f) {
             TEST_CHECK(f->seq >= prev && f->tag == static_cast<uint32_t>(f->seq ^ 0x5A5A5A5Au));
             prev = f->seq;
             reads.fetch_add(1, std::memory_order_relaxed);
+        } else if (done) {
+            break;
         } else {
             std::this_thread::yield();
         }

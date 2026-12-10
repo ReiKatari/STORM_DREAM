@@ -130,11 +130,11 @@ object RetroAchievementsClient {
 
     /**
      * RetroAchievements Section C compliant 3-segment User-Agent:
-     * STORM-NES/<version> (Android <release>) <core>/<coreVersion>
+     * STORM-DREAM/<version> (Android <release>) <core>/<coreVersion>
      */
     fun buildUserAgent(@Suppress("UNUSED_PARAMETER") activeCoreName: String? = currentCoreName): String {
         val cleanVersion = BuildConfig.VERSION_NAME.trim().removePrefix("v").removePrefix("V")
-        return "STORM-NES/$cleanVersion (Android ${Build.VERSION.RELEASE}) storm-nes/$cleanVersion"
+        return "STORM-DREAM/$cleanVersion (Android ${Build.VERSION.RELEASE}) storm-nes/$cleanVersion"
     }
 
     fun isLoggedIn(): Boolean =

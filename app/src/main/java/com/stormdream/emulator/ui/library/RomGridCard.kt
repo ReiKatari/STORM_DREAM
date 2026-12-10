@@ -229,7 +229,7 @@ fun RaTrophyBadge(
             )
             Spacer(Modifier.width(2.dp))
             Text(
-                text = "RetroAchievements",
+                text = "RA",
                 color = WatermelonColors.gold,
                 fontSize = fontSize,
                 fontWeight = FontWeight.ExtraBold,
@@ -310,16 +310,14 @@ fun RomGridCard(
     }
     val showLegacyRus = isTranslated && modLabel == null
     val batteryLabel = stringResource(R.string.hw_battery)
-    val fdsLabel = stringResource(R.string.hw_fds)
-    val zapperLabel = stringResource(R.string.hw_zapper)
-    val expAudioLabel = stringResource(R.string.hw_exp_audio)
-    val hwTags = remember(rom.hwFlags, batteryLabel, fdsLabel, zapperLabel, expAudioLabel) {
+    val hwTags = remember(rom.hwFlags, batteryLabel) {
         buildList {
             if (rom.hasBattery) add(batteryLabel)
             if (rom.hasVmu) add("VMU")
             if (rom.hasMultiDisc) add("Multi-Disc")
             if (rom.hasArcadeJvs) add("JVS")
-            if (rom.hasMultiDisc) add(expAudioLabel)
+            if (rom.hasVgaBox) add("VGA")
+            if (rom.hasHikaru) add("Hikaru")
         }
     }
 
@@ -662,16 +660,14 @@ fun RomListRow(
         RomModTagExtractor.primaryModTag(rom)
     }
     val batteryLabel = stringResource(R.string.hw_battery)
-    val fdsLabel = stringResource(R.string.hw_fds)
-    val zapperLabel = stringResource(R.string.hw_zapper)
-    val expAudioLabel = stringResource(R.string.hw_exp_audio)
-    val hwTags = remember(rom.hwFlags, batteryLabel, fdsLabel, zapperLabel, expAudioLabel) {
+    val hwTags = remember(rom.hwFlags, batteryLabel) {
         buildList {
             if (rom.hasBattery) add(batteryLabel)
             if (rom.hasVmu) add("VMU")
             if (rom.hasMultiDisc) add("Multi-Disc")
             if (rom.hasArcadeJvs) add("JVS")
-            if (rom.hasMultiDisc) add(expAudioLabel)
+            if (rom.hasVgaBox) add("VGA")
+            if (rom.hasHikaru) add("Hikaru")
         }
     }
 
@@ -766,11 +762,13 @@ fun RomListRow(
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
+                    val initials = title.split(' ', '-', ':', '_').filter { it.isNotBlank() }.take(2)
+                        .joinToString("") { it.take(1).uppercase() }.ifBlank { rom.platformLabel.take(2) }
                     Text(
-                        text = rom.platformLabel,
-                        color = Color.White,
-                        fontFamily = WatermelonMono,
-                        fontSize = 11.sp,
+                        text = initials,
+                        color = Color.White.copy(alpha = 0.22f),
+                        fontFamily = SpaceGrotesk,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -788,9 +786,6 @@ fun RomListRow(
                             text = rom.platformLabel,
                             accent = platformCoverPillColor(rom.platform),
                         )
-                    }
-                    if (cfg.showHardwareBadges && hwTags.isNotEmpty()) {
-                        CoverHardwareChip(hwTags.first())
                     }
                 }
 

@@ -178,8 +178,6 @@ bool StormHwGlHost::init(uint32_t hw_context_type, unsigned major, unsigned mino
 
 #elif defined(__ANDROID__)
     (void)hw_context_type;
-    (void)major;
-    (void)minor;
     impl_->display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (impl_->display == EGL_NO_DISPLAY || !eglInitialize(impl_->display, nullptr, nullptr)) {
         destroy();
@@ -204,9 +202,52 @@ bool StormHwGlHost::init(uint32_t hw_context_type, unsigned major, unsigned mino
     }
     const EGLint pb_attribs[] = { EGL_WIDTH, 16, EGL_HEIGHT, 16, EGL_NONE };
     impl_->surface = eglCreatePbufferSurface(impl_->display, cfg, pb_attribs);
-    const EGLint ctx_attribs[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
-    impl_->context = eglCreateContext(impl_->display, cfg, EGL_NO_CONTEXT, ctx_attribs);
-    if (impl_->surface == EGL_NO_SURFACE || impl_->context == EGL_NO_CONTEXT ||
+    if (impl_->surface == EGL_NO_SURFACE) {
+        destroy();
+        return false;
+    }
+
+    // Try OpenGL ES 3.2 -> 3.1 -> 3.0 fallback (Naomi 2 requires ES 3.0+)
+    static constexpr EGLint kEglCtxMajor = 0x3098;
+    static constexpr EGLint kEglCtxMinor = 0x30FB;
+    struct EsAttempt { unsigned maj; unsigned min; };
+    EsAttempt attempts[4];
+    int n_attempts = 0;
+    if (major == 3 && minor >= 2) {
+        attempts[n_attempts++] = {3, 2};
+        attempts[n_attempts++] = {3, 1};
+        attempts[n_attempts++] = {3, 0};
+    } else if (major == 3 && minor == 1) {
+        attempts[n_attempts++] = {3, 1};
+        attempts[n_attempts++] = {3, 0};
+    } else {
+        attempts[n_attempts++] = {3, 2};
+        attempts[n_attempts++] = {3, 1};
+        attempts[n_attempts++] = {3, 0};
+    }
+
+    impl_->context = EGL_NO_CONTEXT;
+    for (int i = 0; i < n_attempts; ++i) {
+        const EGLint ctx_attribs[] = {
+            kEglCtxMajor, static_cast<EGLint>(attempts[i].maj),
+            kEglCtxMinor, static_cast<EGLint>(attempts[i].min),
+            EGL_NONE
+        };
+        EGLContext candidate = eglCreateContext(impl_->display, cfg, EGL_NO_CONTEXT, ctx_attribs);
+        if (candidate != EGL_NO_CONTEXT) {
+            impl_->context = candidate;
+            gles_major_ = attempts[i].maj;
+            gles_minor_ = attempts[i].min;
+            break;
+        }
+    }
+    if (impl_->context == EGL_NO_CONTEXT) {
+        const EGLint fallback_attribs[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
+        impl_->context = eglCreateContext(impl_->display, cfg, EGL_NO_CONTEXT, fallback_attribs);
+        gles_major_ = 3;
+        gles_minor_ = 0;
+    }
+    if (impl_->context == EGL_NO_CONTEXT ||
         !eglMakeCurrent(impl_->display, impl_->surface, impl_->surface, impl_->context)) {
         destroy();
         return false;
@@ -241,6 +282,13 @@ void StormHwGlHost::clear_current() {
         eglMakeCurrent(impl_->display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     }
 #endif
+}
+
+bool StormHwGlHost::ensure_fbo_scaled(uint32_t base_width, uint32_t base_height, int resolution_scale) {
+    uint32_t scale = static_cast<uint32_t>(std::clamp(resolution_scale, 1, 4));
+    uint32_t w = std::max(base_width, 640u * scale);
+    uint32_t h = std::max(base_height, 480u * scale);
+    return ensure_fbo(w, h);
 }
 
 bool StormHwGlHost::ensure_fbo(uint32_t width, uint32_t height) {

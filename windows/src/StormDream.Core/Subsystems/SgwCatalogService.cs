@@ -179,8 +179,8 @@ internal partial class SgwCatalogJsonContext : JsonSerializerContext
 }
 
 /// <summary>
-/// Fetches and caches the STORM GAMES WORLD catalog and /translations feed for all 7 NES platforms
-/// (NES, Famicom, FDS, Dendy, Vs. System, PlayChoice-10, NESmaker),
+/// Fetches and caches the STORM GAMES WORLD catalog and /translations feed for all 7 Dreamcast / Arcade platforms
+/// (Dreamcast, VMU, Naomi, Naomi 2, Atomiswave, Hikaru, System SP),
 /// matches local ROMs for version/translation updates, and performs resilient HTTP/1.1 downloads
 /// with Smart DNS failover (87.255.6.63), multi-URL fallback, Range resume, and 100% save migration.
 /// </summary>
@@ -189,7 +189,7 @@ public sealed class SgwCatalogService
     public const string PrimaryHost = "https://stormgamesworld.ru";
     public const string SgwHostname = "stormgamesworld.ru";
     public const string SgwFallbackIp = "87.255.6.63";
-    public const string UserAgentHeader = "STORM-DREAM/1.0.0 (Windows)";
+    public const string UserAgentHeader = "STORM-DREAM/1.0.1 (Windows)";
     public const int FallbackDreamcastId = 226;
     public const int FallbackVmuId = 650;
     public const int FallbackNaomiId = 239;
@@ -1753,7 +1753,7 @@ public sealed class SgwCatalogService
             {
                 finalRomFileName = SanitizeFileName(baseFileName);
                 string ext = Path.GetExtension(finalRomFileName).ToLowerInvariant();
-                if (ext is not (".nes" or ".fds" or ".unif" or ".unf" or ".dendy"))
+                if (ext is not (".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst" or ".bin" or ".zip" or ".7z"))
                 {
                     finalRomFileName = Path.GetFileNameWithoutExtension(finalRomFileName) + preferredExt;
                 }
@@ -2313,7 +2313,7 @@ public sealed class SgwCatalogService
                         .FirstOrDefault(f =>
                         {
                             string ext = Path.GetExtension(f).ToLowerInvariant();
-                            return ext is ".nes" or ".fds" or ".unif" or ".unf" or ".dendy" && new FileInfo(f).Length > 512;
+                            return ext is ".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst" or ".bin" && new FileInfo(f).Length > 128;
                         });
                     if (!string.IsNullOrWhiteSpace(foundRom))
                     {
@@ -2353,7 +2353,7 @@ public sealed class SgwCatalogService
         {
             if (string.IsNullOrWhiteSpace(entry.Name) || entry.Length <= 0 || entry.Length > maxRomBytes) continue;
             string ext = Path.GetExtension(entry.Name).ToLowerInvariant();
-            if (ext is ".nes" or ".fds" or ".unif" or ".unf" or ".dendy")
+            if (ext is ".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst")
             {
                 match = entry;
                 break;

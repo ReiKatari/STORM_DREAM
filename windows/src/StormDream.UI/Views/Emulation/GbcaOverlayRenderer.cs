@@ -26,7 +26,7 @@ public readonly record struct OverlayHitbox(StormKeyMask Key, Rect Bounds, bool 
 
 /// <summary>
 /// Per-System Overlay & Interactive Button Deck renderer using SkiaSharp.
-/// Renders selectable bezel/deck styles and authentic NES/Famicom/FDS/Dendy/Arcade action controls.
+/// Renders selectable bezel/deck styles and authentic Dreamcast / 6-button Arcade / VMU action controls.
 /// </summary>
 public static class GbcaOverlayRenderer
 {
@@ -57,11 +57,11 @@ public static class GbcaOverlayRenderer
         if (!profile.ShowControlsDeck || width < 120 || height < 120) return boxes;
 
         double s = Math.Clamp(profile.Scale, 0.5, 2.0);
-        double deckH = Math.Clamp(height * 0.19 * s, 72, 155);
-        double cy = height - deckH * 0.54;
+        double deckH = Math.Clamp(height * 0.22 * s, 82, 175);
+        double cy = height - deckH * 0.52;
 
         // D-Pad on left
-        double dpadR = Math.Clamp(deckH * 0.34, 24, 50);
+        double dpadR = Math.Clamp(deckH * 0.32, 24, 48);
         double dpadCx = Math.Clamp(width * 0.085, dpadR + 14, 128);
         double arm = dpadR * 0.72;
         boxes.Add(new(StormKeyMask.Up, new Rect(dpadCx - arm * 0.5, cy - dpadR, arm, arm)));
@@ -69,51 +69,97 @@ public static class GbcaOverlayRenderer
         boxes.Add(new(StormKeyMask.Left, new Rect(dpadCx - dpadR, cy - arm * 0.5, arm, arm)));
         boxes.Add(new(StormKeyMask.Right, new Rect(dpadCx + dpadR - arm, cy - arm * 0.5, arm, arm)));
 
-        // A & B on right + TB/TA directly above B/A (classic quad layout, zero overlap)
-        double btnR = Math.Clamp(deckH * 0.19, 15, 30);
-        double spacingFactor = Math.Clamp(profile.AbSpacingPercent, 95, 200) / 100.0;
-        double distX = btnR * (profile.SeparateABButtons ? 2.55 : 2.30) * spacingFactor;
-        double abBaseX = width - Math.Clamp(width * 0.100, btnR * 2.8 + 16, 150);
-        double bCx = abBaseX - distX * 0.55;
-        double aCx = abBaseX + distX * 0.45;
-        double bCy = profile.SeparateABButtons ? cy + btnR * 0.34 : cy + btnR * 0.38;
-        double aCy = profile.SeparateABButtons ? cy - btnR * 0.42 : cy - btnR * 0.34;
-        boxes.Add(new(StormKeyMask.B, new Rect(bCx - btnR, bCy - btnR, btnR * 2, btnR * 2)));
-        boxes.Add(new(StormKeyMask.A, new Rect(aCx - btnR, aCy - btnR, btnR * 2, btnR * 2)));
+        bool isArcade = platform is StormPlatform.Naomi or StormPlatform.Naomi2
+            or StormPlatform.Atomiswave or StormPlatform.Hikaru or StormPlatform.SystemSp;
+        bool isVmu = platform == StormPlatform.Vmu;
 
-        double topRowY = Math.Min(bCy, aCy) - btnR;
-        if (profile.ShowTurboButtons)
+        double abBaseX = width - Math.Clamp(width * 0.125, 118, 195);
+        double topRowY = cy - dpadR;
+
+        if (isVmu)
         {
-            double tR = Math.Clamp(btnR * 0.68, 12, 21);
-            double gapY = btnR + tR + Math.Clamp(btnR * 0.25, 4, 8);
-            double tbCy = Math.Max(8 + tR, bCy - gapY);
-            double taCy = Math.Max(8 + tR, aCy - gapY);
-            boxes.Add(new(StormKeyMask.B, new Rect(bCx - tR, tbCy - tR, tR * 2, tR * 2), IsTurbo: true));
-            boxes.Add(new(StormKeyMask.A, new Rect(aCx - tR, taCy - tR, tR * 2, tR * 2), IsTurbo: true));
-            topRowY = Math.Min(tbCy, taCy) - tR;
+            double btnR = Math.Clamp(deckH * 0.19, 15, 28);
+            double spacingFactor = Math.Clamp(profile.AbSpacingPercent, 95, 200) / 100.0;
+            double distX = btnR * (profile.SeparateABButtons ? 2.55 : 2.30) * spacingFactor;
+            double bCx = abBaseX - distX * 0.55;
+            double aCx = abBaseX + distX * 0.45;
+            double bCy = cy + btnR * 0.34;
+            double aCy = cy - btnR * 0.34;
+            boxes.Add(new(StormKeyMask.B, new Rect(bCx - btnR, bCy - btnR, btnR * 2, btnR * 2)));
+            boxes.Add(new(StormKeyMask.A, new Rect(aCx - btnR, aCy - btnR, btnR * 2, btnR * 2)));
+            topRowY = Math.Min(bCy, aCy) - btnR;
+
+            double auxW = Math.Clamp(64 * s, 48, 88);
+            double auxH = Math.Clamp(22 * s, 18, 28);
+            double auxY = Math.Max(8, Math.Min(topRowY - auxH - 8, cy - dpadR - auxH - 8));
+            boxes.Add(new(StormKeyMask.VmuMode, new Rect(18, auxY, auxW, auxH)));
+            boxes.Add(new(StormKeyMask.VmuSleep, new Rect(width - auxW - 18, auxY, auxW, auxH)));
+        }
+        else if (isArcade)
+        {
+            double btnR = Math.Clamp(deckH * 0.145, 13, 23);
+            double colStep = btnR * 2.30;
+            double rowStep = btnR * 2.25;
+            double topY = cy - rowStep * 0.5;
+            double botY = cy + rowStep * 0.5;
+            double c0 = abBaseX - colStep;
+            double c1 = abBaseX;
+            double c2 = abBaseX + colStep;
+            boxes.Add(new(StormKeyMask.X, new Rect(c0 - btnR, topY - btnR, btnR * 2, btnR * 2)));
+            boxes.Add(new(StormKeyMask.Y, new Rect(c1 - btnR, topY - btnR, btnR * 2, btnR * 2)));
+            boxes.Add(new(StormKeyMask.Z, new Rect(c2 - btnR, topY - btnR, btnR * 2, btnR * 2)));
+            boxes.Add(new(StormKeyMask.A, new Rect(c0 - btnR, botY - btnR, btnR * 2, btnR * 2)));
+            boxes.Add(new(StormKeyMask.B, new Rect(c1 - btnR, botY - btnR, btnR * 2, btnR * 2)));
+            boxes.Add(new(StormKeyMask.C, new Rect(c2 - btnR, botY - btnR, btnR * 2, btnR * 2)));
+            topRowY = topY - btnR;
+
+            if (profile.ShowTurboButtons)
+            {
+                double tR = Math.Clamp(btnR * 0.72, 10, 17);
+                double ty = Math.Max(8 + tR, topRowY - tR - 6);
+                boxes.Add(new(StormKeyMask.A, new Rect(c0 - tR, ty - tR, tR * 2, tR * 2), IsTurbo: true));
+                boxes.Add(new(StormKeyMask.B, new Rect(c1 - tR, ty - tR, tR * 2, tR * 2), IsTurbo: true));
+                topRowY = ty - tR;
+            }
+
+            double pillW = Math.Clamp(52 * s, 42, 74);
+            double pillH = Math.Clamp(18 * s, 15, 24);
+            double auxY = Math.Max(8, Math.Min(topRowY - pillH - 8, cy - dpadR - pillH - 8));
+            boxes.Add(new(StormKeyMask.Coin, new Rect(18, auxY, pillW, pillH)));
+            boxes.Add(new(StormKeyMask.Start, new Rect(18 + pillW + 8, auxY, pillW, pillH)));
+            boxes.Add(new(StormKeyMask.Test, new Rect(width - pillW * 2 - 26, auxY, pillW, pillH)));
+            boxes.Add(new(StormKeyMask.Service, new Rect(width - pillW - 18, auxY, pillW, pillH)));
+        }
+        else
+        {
+            // Dreamcast 4-button diamond (Y top, X left, B right, A bottom) + L, R, START, DISC
+            double btnR = Math.Clamp(deckH * 0.155, 13, 24);
+            double dx = btnR * 2.15;
+            double dy = btnR * 1.95;
+            boxes.Add(new(StormKeyMask.Y, new Rect(abBaseX - btnR, cy - dy - btnR, btnR * 2, btnR * 2)));
+            boxes.Add(new(StormKeyMask.X, new Rect(abBaseX - dx - btnR, cy - btnR, btnR * 2, btnR * 2)));
+            boxes.Add(new(StormKeyMask.B, new Rect(abBaseX + dx - btnR, cy - btnR, btnR * 2, btnR * 2)));
+            boxes.Add(new(StormKeyMask.A, new Rect(abBaseX - btnR, cy + dy - btnR, btnR * 2, btnR * 2)));
+            topRowY = cy - dy - btnR;
+
+            if (profile.ShowTurboButtons)
+            {
+                double tR = Math.Clamp(btnR * 0.72, 10, 17);
+                double ty = Math.Max(8 + tR, topRowY - tR - 6);
+                boxes.Add(new(StormKeyMask.B, new Rect(abBaseX - tR - tR * 1.4, ty - tR, tR * 2, tR * 2), IsTurbo: true));
+                boxes.Add(new(StormKeyMask.A, new Rect(abBaseX + tR * 0.4, ty - tR, tR * 2, tR * 2), IsTurbo: true));
+                topRowY = ty - tR;
+            }
+
+            double pillW = Math.Clamp(54 * s, 42, 76);
+            double pillH = Math.Clamp(19 * s, 15, 25);
+            double auxY = Math.Max(8, Math.Min(topRowY - pillH - 8, cy - dpadR - pillH - 8));
+            boxes.Add(new(StormKeyMask.L, new Rect(18, auxY, pillW, pillH)));
+            boxes.Add(new(StormKeyMask.DiscNext, new Rect(18 + pillW + 8, auxY, pillW, pillH)));
+            boxes.Add(new(StormKeyMask.R, new Rect(width - pillW - 18, auxY, pillW, pillH)));
+            boxes.Add(new(StormKeyMask.Start, new Rect(Math.Min(width - pillW - 14, abBaseX - pillW * 0.5), height - pillH - 8, pillW, pillH)));
         }
 
-        // Select & Start in center-bottom
-        double pillW = Math.Clamp(52 * s, 40, 78);
-        double pillH = Math.Clamp(18 * s, 14, 24);
-        double pillY = height - pillH - 10;
-
-        boxes.Add(new(StormKeyMask.X, new Rect(Math.Max(14, dpadCx - pillW * 0.5), pillY, pillW, pillH)));
-        boxes.Add(new(StormKeyMask.Start, new Rect(Math.Min(width - pillW - 14, abBaseX - pillW * 0.5), pillY, pillW, pillH)));
-
-        double auxW = Math.Clamp(68 * s, 50, 96);
-        double auxH = Math.Clamp(22 * s, 18, 28);
-        double auxY = Math.Max(8, Math.Min(topRowY - auxH - 8, cy - dpadR - auxH - 8));
-
-        if (platform == StormPlatform.Dreamcast)
-        {
-            boxes.Add(new(StormKeyMask.DiscNext, new Rect(18, auxY, auxW, auxH)));
-        }
-        else if (platform is StormPlatform.Naomi or StormPlatform.Naomi2 or StormPlatform.Atomiswave or StormPlatform.Hikaru or StormPlatform.SystemSp)
-        {
-            boxes.Add(new(StormKeyMask.Coin, new Rect(18, auxY, auxW, auxH)));
-            boxes.Add(new(StormKeyMask.Test, new Rect(width - auxW - 18, auxY, auxW, auxH)));
-        }
         return boxes;
     }
 
@@ -144,7 +190,7 @@ public static class GbcaOverlayRenderer
         DrawBezelOverlay(canvas, screenRect, profile.OverlayLayout, pal, alpha);
 
         // 2. Interactive / Live Status Button Deck
-        if (profile.ShowControlsDeck)
+        if (!hideControlsDeck && profile.ShowControlsDeck)
         {
             var hitboxes = ComputeHitboxes(w, h, profile, platform);
             DrawButtonDeck(canvas, w, h, profile, pal, hitboxes, pressedMask, alpha, platform, pressedTurboMask);
@@ -275,27 +321,46 @@ public static class GbcaOverlayRenderer
 
             bool pressed = (pressedMask & (uint)box.Key) != 0;
 
-            if (box.Key is StormKeyMask.A or StormKeyMask.B)
+            if (box.Key is StormKeyMask.A or StormKeyMask.B or StormKeyMask.X or StormKeyMask.Y or StormKeyMask.C or StormKeyMask.Z)
             {
-                SKColor fill = box.Key == StormKeyMask.A ? pal.ButtonAFill : pal.ButtonBFill;
+                SKColor fill = box.Key switch
+                {
+                    StormKeyMask.A => pal.ButtonAFill,
+                    StormKeyMask.B => pal.ButtonBFill,
+                    StormKeyMask.X or StormKeyMask.Z => pal.TriggerFill,
+                    _ => pal.StartSelectFill,
+                };
                 if (pressed) fill = pal.GlowColor;
-                string label = box.Key == StormKeyMask.A ? "A" : "B";
+                string label = box.Key switch
+                {
+                    StormKeyMask.A => "A",
+                    StormKeyMask.B => "B",
+                    StormKeyMask.X => "X",
+                    StormKeyMask.Y => "Y",
+                    StormKeyMask.C => "C",
+                    _ => "Z",
+                };
                 DrawRoundButton(canvas, r.MidX, r.MidY, r.Width * 0.46f, fill.WithAlpha(alpha), pal.GlyphColor.WithAlpha(alpha), label, pressed, pal.GlowColor);
             }
             else if (box.Key is StormKeyMask.Start or StormKeyMask.Power)
             {
                 SKColor fill = pressed ? pal.GlowColor : pal.StartSelectFill;
-                string label = box.Key == StormKeyMask.Power ? "PWR" : "START";
+                bool isArc = platform is StormPlatform.Naomi or StormPlatform.Naomi2 or StormPlatform.Atomiswave or StormPlatform.Hikaru or StormPlatform.SystemSp;
+                string label = box.Key == StormKeyMask.Power ? "PWR" : (isArc ? "1P" : "START");
                 DrawPillButton(canvas, r, fill.WithAlpha(alpha), pal.GlyphColor.WithAlpha(alpha), label, pressed, pal.GlowColor);
             }
-            else if (box.Key is StormKeyMask.Coin or StormKeyMask.Test or StormKeyMask.Service or StormKeyMask.DiscNext)
+            else if (box.Key is StormKeyMask.L or StormKeyMask.R or StormKeyMask.Coin or StormKeyMask.Test or StormKeyMask.Service or StormKeyMask.DiscNext or StormKeyMask.VmuMode or StormKeyMask.VmuSleep)
             {
                 SKColor fill = pressed ? pal.GlowColor : pal.TriggerFill;
                 string label = box.Key switch
                 {
+                    StormKeyMask.L => "L",
+                    StormKeyMask.R => "R",
                     StormKeyMask.Test => "TEST",
                     StormKeyMask.Service => "SVC",
                     StormKeyMask.DiscNext => "DISC",
+                    StormKeyMask.VmuMode => "MODE",
+                    StormKeyMask.VmuSleep => "SLEEP",
                     _ => "COIN",
                 };
                 DrawPillButton(canvas, r, fill.WithAlpha(alpha), pal.GlyphColor.WithAlpha(alpha), label, pressed, pal.GlowColor);

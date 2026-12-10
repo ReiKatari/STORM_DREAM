@@ -13,13 +13,13 @@
     <RootNamespace>StormDream.Installer</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.1</Version>
+    <AssemblyVersion>1.0.1.0</AssemblyVersion>
+    <FileVersion>1.0.1.0</FileVersion>
     <Product>STORM DREAM</Product>
     <Company>STORM TEAM</Company>
     <Copyright>Copyright (c) 2026 STORM TEAM. All rights reserved.</Copyright>
-    <Description>STORM DREAM - NES, Famicom, FDS, Dendy, Vs. System, PlayChoice-10 and NESmaker Emulator</Description>
+    <Description>STORM DREAM - Sega Dreamcast, VMU, Naomi, Naomi 2, Atomiswave, Hikaru and System SP Emulator</Description>
     <NoWarn>$(NoWarn);WFO1000;SYSLIB0057</NoWarn>
   </PropertyGroup>
 

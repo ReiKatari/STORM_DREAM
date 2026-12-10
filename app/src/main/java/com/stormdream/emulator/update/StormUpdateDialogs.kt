@@ -384,16 +384,16 @@ fun StormUpdateDialog(
     }
     val parsedBlocks = remember(activeRelease.changelogMd, cleanNew, activeLocale) {
         val localized = selectLocalizedReleaseNotes(
-            raw = activeRelease.changelogMd.ifBlank { "STORM NES $cleanNew" },
+            raw = activeRelease.changelogMd.ifBlank { "STORM DREAM $cleanNew" },
             locale = activeLocale,
-        ).ifBlank { "STORM NES $cleanNew" }
+        ).ifBlank { "STORM DREAM $cleanNew" }
         parseReleaseNotes(localized)
     }
 
     StormUpdateDialogCardShell(
         onDismiss = onDismiss,
         title = stringResource(R.string.update_dialog_title),
-        subtitle = "STORM NES",
+        subtitle = "STORM DREAM",
         icon = Icons.Filled.SystemUpdate,
         iconTint = colors.green,
         maxWidth = 560.dp,

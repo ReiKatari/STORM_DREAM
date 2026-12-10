@@ -15,7 +15,7 @@ import com.stormdream.emulator.R
 import com.stormdream.emulator.StormDreamApplication
 
 /**
- * Android OS notification helper for STORM NES application updates.
+ * Android OS notification helper for STORM DREAM application updates.
  * Matches STORM DS / STORM 3DS UpdateNotificationHelper behavior.
  */
 class UpdateNotificationHelper(private val context: Context) {

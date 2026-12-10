@@ -131,7 +131,7 @@ import androidx.compose.animation.core.tween
 class EmulatorActivity : AppCompatActivity(), SensorEventListener {
     companion object {
         const val EXTRA_ROM_JSON = "extra_rom_json"
-        private const val FRAME_DURATION_NS = 16_639_267L // 60.0988 Hz exact NTSC NES refresh
+        private const val FRAME_DURATION_NS = 16_666_667L // 60.0 Hz Dreamcast/Arcade refresh
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -487,7 +487,14 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                         },
                         onAnalogStickChanged = { ax, ay ->
                             if (nativeHandle != 0L) {
-                                NativeCore.nativeSetPlayerAnalog(nativeHandle, 0, (ax * 127f).toInt(), (ay * 127f).toInt(), 0, 0)
+                                NativeCore.nativeSetPlayerAnalog(
+                                    nativeHandle,
+                                    0,
+                                    (ax * 32767f).roundToInt().coerceIn(-32768, 32767),
+                                    (ay * 32767f).roundToInt().coerceIn(-32768, 32767),
+                                    0,
+                                    0,
+                                )
                             }
                         },
                         onQuickSave = { saveStateSlot(0) },
@@ -1657,7 +1664,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                 }
                 val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 bmp.setPixels(px, 0, w, 0, 0, w, h)
-                val dir = java.io.File(getExternalFilesDir(Environment.DIRECTORY_PICTURES), "STORM_NES").apply { mkdirs() }
+                val dir = java.io.File(getExternalFilesDir(Environment.DIRECTORY_PICTURES), "STORM_DREAM").apply { mkdirs() }
                 val safeTitle = rom.displayTitle.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(32).ifBlank { "shot" }
                 val outFile = java.io.File(dir, "${safeTitle}_${System.currentTimeMillis()}.png")
                 val saved = runCatching {
@@ -1790,9 +1797,19 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
         }
     }
 
+    private var lastDiscNextPressed = false
+
     private fun pushCombinedKeys() {
         val combined = touchKeyMask.get() or physicalKeyMask.get() or sensorKeyMask.get() or axisKeyMask.get()
         if (nativeHandle != 0L) {
+            val discPressed = (combined and NativeCore.KEY_DISC_NEXT) != 0
+            if (discPressed && !lastDiscNextPressed) {
+                val rc = NativeCore.nativeDiscSwap(nativeHandle, -1)
+                if (rc == 0) {
+                    showToast(getString(R.string.action_disc_next))
+                }
+            }
+            lastDiscNextPressed = discPressed
             NativeCore.nativeSetKeys(nativeHandle, combined)
         }
     }
@@ -2180,6 +2197,13 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
             val hatY = if (MotionEvent.AXIS_HAT_Y in boundAxes) 0f else event.getAxisValue(MotionEvent.AXIS_HAT_Y)
             val stickX = if (MotionEvent.AXIS_X in boundAxes) 0f else event.getAxisValue(MotionEvent.AXIS_X)
             val stickY = if (MotionEvent.AXIS_Y in boundAxes) 0f else event.getAxisValue(MotionEvent.AXIS_Y)
+            if (nativeHandle != 0L) {
+                val sx = if (kotlin.math.abs(stickX) > 0.08f) (stickX * 32767f).roundToInt().coerceIn(-32768, 32767) else 0
+                val sy = if (kotlin.math.abs(stickY) > 0.08f) (stickY * 32767f).roundToInt().coerceIn(-32768, 32767) else 0
+                val lTrig = (event.getAxisValue(MotionEvent.AXIS_LTRIGGER).coerceAtLeast(event.getAxisValue(MotionEvent.AXIS_BRAKE)) * 255f).roundToInt().coerceIn(0, 255)
+                val rTrig = (event.getAxisValue(MotionEvent.AXIS_RTRIGGER).coerceAtLeast(event.getAxisValue(MotionEvent.AXIS_GAS)) * 255f).roundToInt().coerceIn(0, 255)
+                NativeCore.nativeSetPlayerAnalog(nativeHandle, 0, sx, sy, lTrig, rTrig)
+            }
             val ax = if (kotlin.math.abs(hatX) > 0.3f) hatX else stickX
             val ay = if (kotlin.math.abs(hatY) > 0.3f) hatY else stickY
 

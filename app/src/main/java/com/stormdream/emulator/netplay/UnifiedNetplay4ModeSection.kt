@@ -70,13 +70,13 @@ fun UnifiedNetplay4ModeSection(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val relayClient = remember { StormInternetRelayClient(defaultEmulator = "NES") }
+    val relayClient = remember { StormInternetRelayClient(defaultEmulator = "DREAM") }
     DisposableEffect(Unit) {
         onDispose { relayClient.stopRelayLoop() }
     }
 
     var selectedMode by remember { mutableStateOf(UnifiedMultiplayerMode.LOCAL) }
-    var roomName by remember { mutableStateOf("STORM-NES") }
+    var roomName by remember { mutableStateOf("STORM-DREAM") }
     var playerName by remember { mutableStateOf("Player 1") }
     var roomCode by remember { mutableStateOf("") }
     var hostIp by remember { mutableStateOf("192.168.1.100") }

@@ -152,7 +152,16 @@ public sealed unsafe class GbcaEmulatorSession : IDisposable
         cfg.enable_vmu_audio = settings.EnableVmuAudio ? 1 : 0;
         cfg.fsr_mode = settings.VideoFilter == StormVideoFilter.Fsr3 ? 2 : (settings.VideoFilter == StormVideoFilter.Fsr1 ? 1 : 0);
         cfg.fsr_quality = Math.Clamp(settings.FsrQualityMode, 0, 5);
-        if (Directory.Exists(settings.BiosDcDir)) cfg.SetBiosDcDir(settings.BiosDcDir);
+        if (!string.IsNullOrWhiteSpace(settings.BiosDcDir))
+        {
+            string trimmedBios = settings.BiosDcDir.TrimEnd('\\', '/');
+            if (trimmedBios.EndsWith(Path.DirectorySeparatorChar + "dc", StringComparison.OrdinalIgnoreCase) ||
+                trimmedBios.EndsWith("/dc", StringComparison.OrdinalIgnoreCase))
+            {
+                trimmedBios = trimmedBios.Length > 3 ? trimmedBios[..^3] : ".";
+            }
+            if (Directory.Exists(trimmedBios)) cfg.SetBiosDcDir(trimmedBios);
+        }
         if (File.Exists(settings.VmuBiosPath)) cfg.SetVmuBiosPath(settings.VmuBiosPath);
         cfg.color_correction_mode = (int)settings.ColorCorrectionMode;
         cfg.video_filter = (int)settings.VideoFilter;
@@ -222,12 +231,20 @@ public sealed unsafe class GbcaEmulatorSession : IDisposable
 
             if (isZip)
             {
-                bool okArch = is7z ? GbcaRomLibrary.TryExtractRomFrom7z(rom.FilePath, out byte[] zipRomBytes, out string innerEntryName) : GbcaRomLibrary.TryExtractRomFromZip(rom.FilePath, out zipRomBytes, out innerEntryName);
-                if (!okArch)
+                // First pass the archive directly so Flycast / StormVmuCore / Hikaru can load multi-ROM .zip/.7z intact
+                rc = NativeCoreBindings.storm_dream_load_rom_file(_ctx, rom.FilePath);
+                if (rc != 0)
                 {
-                    return false;
+                    bool okArch = is7z
+                        ? GbcaRomLibrary.TryExtractRomFrom7z(rom.FilePath, out byte[] zipRomBytes, out string innerEntryName)
+                        : GbcaRomLibrary.TryExtractRomFromZip(rom.FilePath, out zipRomBytes, out innerEntryName);
+                    if (!okArch) return false;
+                    fixed (byte* p = zipRomBytes)
+                    {
+                        rc = NativeCoreBindings.storm_dream_load_rom_buffer(_ctx, p, (nuint)zipRomBytes.Length, innerEntryName);
+                    }
                 }
-}
+            }
             else
             {
                 rc = NativeCoreBindings.storm_dream_load_rom_file(_ctx, rom.FilePath);
@@ -675,9 +692,16 @@ public sealed unsafe class GbcaEmulatorSession : IDisposable
             case "B": rsKeyMask |= (uint)StormKeyMask.B; break;
             case "X": rsKeyMask |= (uint)StormKeyMask.X; break;
             case "Y": rsKeyMask |= (uint)StormKeyMask.Y; break;
+            case "C": rsKeyMask |= (uint)StormKeyMask.C; break;
+            case "Z": rsKeyMask |= (uint)StormKeyMask.Z; break;
             case "L": rsKeyMask |= (uint)StormKeyMask.L; break;
             case "R": rsKeyMask |= (uint)StormKeyMask.R; break;
             case "Coin": rsKeyMask |= (uint)StormKeyMask.Coin; break;
+            case "Test": rsKeyMask |= (uint)StormKeyMask.Test; break;
+            case "Service": rsKeyMask |= (uint)StormKeyMask.Service; break;
+            case "VmuMode": rsKeyMask |= (uint)StormKeyMask.VmuMode; break;
+            case "VmuSleep": rsKeyMask |= (uint)StormKeyMask.VmuSleep; break;
+            case "DiscNext": rsKeyMask |= (uint)StormKeyMask.DiscNext; break;
             case "Start": rsKeyMask |= (uint)StormKeyMask.Start; break;
         }
     }
@@ -775,6 +799,9 @@ public sealed unsafe class GbcaEmulatorSession : IDisposable
                         NativeCoreBindings.storm_dream_set_rewind_active(_ctx, 0);
                     }
                     NativeCoreBindings.storm_dream_set_keys(_ctx, combinedMask);
+                    short ax = (short)Math.Clamp((int)Math.Round(stickX * 32767f), -32768, 32767);
+                    short ay = (short)Math.Clamp((int)Math.Round(-stickY * 32767f), -32768, 32767);
+                    NativeCoreBindings.storm_dream_set_player_analog(_ctx, 0, ax, ay, gp.LeftTrigger, gp.RightTrigger);
 
                     for (int s = 0; s < steps; s++)
                     {

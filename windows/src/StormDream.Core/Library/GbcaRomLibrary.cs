@@ -91,7 +91,7 @@ public sealed partial class GbcaRomLibrary
 
     public GbcaRomLibrary()
     {
-        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("STORM-NES/1.0.0 (Windows)");
+        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("STORM-DREAM/1.0.1 (Windows)");
         try
         {
             var initial = GbcaSettingsStore.Load();
@@ -317,30 +317,47 @@ public sealed partial class GbcaRomLibrary
 
         if (isZip)
         {
-            bool extOk = Path.GetExtension(filePath).Equals(".7z", StringComparison.OrdinalIgnoreCase) ? TryExtractRomFrom7z(filePath, out byte[] romBytes, out string innerName) : TryExtractRomFromZip(filePath, out romBytes, out innerName);
-            if (!extOk) return null;
+            bool extOk = Path.GetExtension(filePath).Equals(".7z", StringComparison.OrdinalIgnoreCase)
+                ? TryExtractRomFrom7z(filePath, out byte[] romBytes, out string innerName)
+                : TryExtractRomFromZip(filePath, out romBytes, out innerName);
 
-            bool ok = false;
-            if (NativeCoreBindings.IsAvailable)
+            if (extOk)
             {
-                fixed (byte* p = romBytes)
+                bool ok = false;
+                if (NativeCoreBindings.IsAvailable)
                 {
-                    int rc = NativeCoreBindings.storm_dream_inspect_rom_buffer(p, (nuint)romBytes.Length, $"{filePath}/{innerName}", &info);
-                    ok = rc == 0 && info.platform != (int)StormPlatform.None;
-                    if (ok)
+                    fixed (byte* p = romBytes)
                     {
-                        byte* hbuf = stackalloc byte[33];
-                        if (NativeCoreBindings.storm_dream_compute_ra_hash_buffer(p, (nuint)romBytes.Length, info.platform, hbuf) == 0)
+                        int rc = NativeCoreBindings.storm_dream_inspect_rom_buffer(p, (nuint)romBytes.Length, $"{filePath}/{innerName}", &info);
+                        ok = rc == 0 && info.platform != (int)StormPlatform.None;
+                        if (ok)
                         {
-                            raHashFromZip = StormDreamRomInfo.ReadFixedUtf8(hbuf, 33);
+                            byte* hbuf = stackalloc byte[33];
+                            if (NativeCoreBindings.storm_dream_compute_ra_hash_buffer(p, (nuint)romBytes.Length, info.platform, hbuf) == 0)
+                            {
+                                raHashFromZip = StormDreamRomInfo.ReadFixedUtf8(hbuf, 33);
+                            }
                         }
                     }
                 }
+                if (!ok && !TryInspectHeaderFallback(romBytes, $"{filePath}/{innerName}", out info))
+                {
+                    return null;
+                }
             }
-
-            if (!ok && !TryInspectHeaderFallback(romBytes, $"{filePath}/{innerName}", out info))
+            else
             {
-                return null;
+                // Multi-ROM arcade .zip/.7z (Naomi, Naomi 2, Atomiswave, Hikaru, System SP)
+                bool inspected = false;
+                if (NativeCoreBindings.IsAvailable)
+                {
+                    inspected = NativeCoreBindings.storm_dream_inspect_rom_file(filePath, &info) == 0
+                        && info.platform != (int)StormPlatform.None;
+                }
+                if (!inspected && !TryInspectHeaderFallback([], filePath, out info))
+                {
+                    return null;
+                }
             }
         }
         else
@@ -721,8 +738,10 @@ public sealed partial class GbcaRomLibrary
         {
             var systemsToTry = rom.Platform switch
             {
-                StormPlatform.Naomi or StormPlatform.Naomi2 => new[] { "naomi", "dreamcast" },
-                StormPlatform.Atomiswave => new[] { "atomiswave", "naomi" },
+                StormPlatform.Naomi => new[] { "naomi", "dreamcast", "mame" },
+                StormPlatform.Naomi2 => new[] { "naomi2", "naomi", "mame", "dreamcast" },
+                StormPlatform.Atomiswave => new[] { "atomiswave", "naomi", "mame" },
+                StormPlatform.Hikaru or StormPlatform.SystemSp => new[] { "mame", "naomi", "dreamcast" },
                 _ => new[] { "dreamcast", "naomi" },
             };
 
@@ -733,6 +752,14 @@ public sealed partial class GbcaRomLibrary
             if (!string.IsNullOrWhiteSpace(baseClean)) titleCandidates.Add(baseClean);
             if (!string.IsNullOrWhiteSpace(rawName)) titleCandidates.Add(rawName);
             if (!string.IsNullOrWhiteSpace(rom.Title) && rom.Title.Length >= 3) titleCandidates.Add(rom.Title);
+            if (titleCandidates.Count > 0)
+            {
+                string stem = Path.GetFileNameWithoutExtension(titleCandidates[0]).Trim();
+                if (s_arcadeShortNameAliases.TryGetValue(stem, out string? fullTitle))
+                {
+                    titleCandidates.Insert(0, fullTitle);
+                }
+            }
             AppendJapanRomajiAliases(titleCandidates, preferredRegions);
 
             foreach (string sysKey in systemsToTry)
@@ -914,19 +941,28 @@ public sealed partial class GbcaRomLibrary
     private static string RepoNameForKey(string sysKey) => sysKey switch
     {
         "naomi" => "Sega_-_Naomi",
-        "atomiswave" => "Sammy_-_Atomiswave",
+        "naomi2" => "Sega_-_Naomi_2",
+        "atomiswave" => "Atomiswave",
+        "mame" => "MAME",
         _ => "Sega_-_Dreamcast",
+    };
+
+    private static string BranchNameForKey(string sysKey) => sysKey switch
+    {
+        "naomi" or "naomi2" => "main",
+        _ => "master",
     };
 
     private static string[] BuildLibretroImageUrls(string sysKey, string fileName, string folder = "Named_Boxarts")
     {
         string repo = RepoNameForKey(sysKey);
+        string branch = BranchNameForKey(sysKey);
         string encoded = Uri.EscapeDataString(fileName);
         return
         [
-            $"https://cdn.jsdelivr.net/gh/libretro-thumbnails/{repo}@master/{folder}/{encoded}",
-            $"https://fastly.jsdelivr.net/gh/libretro-thumbnails/{repo}@master/{folder}/{encoded}",
-            $"https://raw.githubusercontent.com/libretro-thumbnails/{repo}/master/{folder}/{encoded}",
+            $"https://raw.githubusercontent.com/libretro-thumbnails/{repo}/{branch}/{folder}/{encoded}",
+            $"https://cdn.jsdelivr.net/gh/libretro-thumbnails/{repo}@{branch}/{folder}/{encoded}",
+            $"https://fastly.jsdelivr.net/gh/libretro-thumbnails/{repo}@{branch}/{folder}/{encoded}"
         ];
     }
 
@@ -982,6 +1018,14 @@ public sealed partial class GbcaRomLibrary
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         if (cleanCandidates.Count == 0) return [];
+        if (cleanCandidates.Count > 0)
+        {
+            string stem = Path.GetFileNameWithoutExtension(cleanCandidates[0]).Trim();
+            if (s_arcadeShortNameAliases.TryGetValue(stem, out string? fullTitle))
+            {
+                cleanCandidates.Insert(0, fullTitle);
+            }
+        }
         AppendJapanRomajiAliases(cleanCandidates, normPreferred);
 
         var urls = new List<string>();
@@ -1043,6 +1087,55 @@ public sealed partial class GbcaRomLibrary
         }
         return aliases;
     }
+
+    private static readonly Dictionary<string, string> s_arcadeShortNameAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["mvsc2"] = "Marvel vs. Capcom 2",
+        ["ggx"] = "Guilty Gear X",
+        ["kingrt66"] = "The King of Route 66",
+        ["vstrik3c"] = "Virtua Striker 3",
+        ["mslug6"] = "Metal Slug 6",
+        ["kofxi"] = "The King of Fighters XI",
+        ["kof11"] = "The King of Fighters XI",
+        ["kofnw"] = "The King of Fighters Neowave",
+        ["dinoking"] = "Dinosaur King",
+        ["airtrix"] = "Air Trix",
+        ["cvs2"] = "Capcom vs. SNK 2",
+        ["ikaruga"] = "Ikaruga",
+        ["crazytax"] = "Crazy Taxi",
+        ["hotd2"] = "The House of the Dead 2",
+        ["doa2"] = "Dead or Alive 2",
+        ["pstone"] = "Power Stone",
+        ["pstone2"] = "Power Stone 2",
+        ["vf4"] = "Virtua Fighter 4",
+        ["vf4evo"] = "Virtua Fighter 4 Evolution",
+        ["vtennis"] = "Virtua Tennis",
+        ["vtennis2"] = "Virtua Tennis 2",
+        ["monkeyba"] = "Super Monkey Ball",
+        ["zerogun2"] = "Zero Gunner 2",
+        ["underdef"] = "Under Defeat",
+        ["fotns"] = "Hokuto no Ken",
+        ["demofist"] = "Demolish Fist",
+        ["dolphin"] = "Dolphin Blue",
+        ["ggisuka"] = "Guilty Gear Isuka",
+        ["ngbc"] = "NeoGeo Battle Coliseum",
+        ["rumblef"] = "The Rumble Fish",
+        ["samsptk"] = "Samurai Shodown VI",
+        ["sfz3ugd"] = "Street Fighter Zero 3 Upper",
+        ["cspike"] = "Cannon Spike",
+        ["spawn"] = "Spawn: In the Demon's Hand",
+        ["18wheelr"] = "18 Wheeler: American Pro Trucker",
+        ["f355"] = "Ferrari F355 Challenge",
+        ["jambo"] = "Jambo! Safari",
+        ["shaktamb"] = "Samba de Amigo",
+        ["gwing2"] = "Giga Wing 2",
+        ["radirgy"] = "Radirgy",
+        ["karous"] = "Karous",
+        ["trigzeal"] = "Trizeal",
+        ["planet"] = "Planet Harriers",
+        ["brvblade"] = "Brave Firefighters",
+        ["phklad"] = "Pharrier",
+    };
 
     private static void AppendJapanRomajiAliases(List<string> candidates, IReadOnlyList<string> preferredRegions)
     {
@@ -1155,7 +1248,7 @@ public sealed partial class GbcaRomLibrary
                         var readLines = (await File.ReadAllLinesAsync(path, ct).ConfigureAwait(false))
                             .Where(l => l.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
                             .ToList();
-                        if (readLines.Count > 50)
+                        if (readLines.Count >= 5)
                         {
                             lines = readLines;
                             _indexCache[sysKey] = lines;
@@ -1168,7 +1261,8 @@ public sealed partial class GbcaRomLibrary
             if (lines == null)
             {
                 string repo = RepoNameForKey(sysKey);
-                string apiUrl = $"https://api.github.com/repos/libretro-thumbnails/{repo}/git/trees/master?recursive=1";
+                string branch = BranchNameForKey(sysKey);
+                string apiUrl = $"https://api.github.com/repos/libretro-thumbnails/{repo}/git/trees/{branch}?recursive=1";
                 try
                 {
                     string json = await _httpClient.GetStringAsync(apiUrl, ct).ConfigureAwait(false);
@@ -1189,7 +1283,7 @@ public sealed partial class GbcaRomLibrary
                             }
                         }
                     }
-                    if (names.Count > 50)
+                    if (names.Count >= 5)
                     {
                         Directory.CreateDirectory(StormDreamPaths.CacheDirectory);
                         string cacheFile = Path.Combine(StormDreamPaths.CacheDirectory, $"gh_idx_{sysKey}_v2.txt");

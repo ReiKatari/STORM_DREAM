@@ -661,11 +661,11 @@ class StormDsParityAndUpdaterTest {
         val repoRoot = resolveRepoRoot()
 
         val gradle = File(repoRoot, "app/build.gradle.kts").readText(Charsets.UTF_8)
-        assertTrue(gradle.contains("versionCode = 100"))
-        assertTrue(gradle.contains("versionName = \"1.0.0\""))
+        assertTrue(gradle.contains("versionCode = 101"))
+        assertTrue(gradle.contains("versionName = \"1.0.1\""))
 
         val coreHeader = File(repoRoot, "core/include/storm_dream_core.h").readText(Charsets.UTF_8)
-        assertTrue(coreHeader.contains("#define STORM_DREAM_VERSION_STRING \"1.0.0\""))
+        assertTrue(coreHeader.contains("#define STORM_DREAM_VERSION_STRING \"1.0.1\""))
 
         val installerPs1 = File(repoRoot, "windows/Build_Installer.ps1").readText(Charsets.UTF_8)
         assertTrue(Regex("\\\$appVersion\\s*=\\s*\"\\d+\\.\\d+\\.\\d+\"").containsMatchIn(installerPs1))
@@ -860,11 +860,11 @@ class StormDsParityAndUpdaterTest {
     fun storm_dream_single_core_and_vulkan_portability_contracts_hold() {
         val repoRoot = resolveRepoRoot()
         val gradleText = File(repoRoot, "app/build.gradle.kts").readText(Charsets.UTF_8)
-        assertTrue(gradleText.contains("versionName = \"1.0.0\""))
+        assertTrue(gradleText.contains("versionName = \"1.0.1\""))
         assertTrue(gradleText.contains("targets(\"storm_dream_core\")"))
 
         val headerText = File(repoRoot, "core/include/storm_dream_core.h").readText(Charsets.UTF_8)
-        assertTrue(headerText.contains("STORM_DREAM_VERSION_STRING \"1.0.0\""))
+        assertTrue(headerText.contains("STORM_DREAM_VERSION_STRING \"1.0.1\""))
 
         val compilerHpp = File(repoRoot, "core/src/storm_compiler.hpp").readText(Charsets.UTF_8)
         assertTrue(compilerHpp.contains("FASTMEM_SLOT_COUNT = 16"))
