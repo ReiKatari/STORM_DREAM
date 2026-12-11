@@ -74,7 +74,7 @@ void test_vmu_core_execution() {
     auto vms = build_test_vms_rom();
     StormDreamContext* ctx = storm_dream_create();
     TEST_CHECK(ctx != nullptr);
-    TEST_CHECK(std::strcmp(storm_dream_version(), "1.1.0") == 0);
+    TEST_CHECK(std::strcmp(storm_dream_version(), "1.2.0") == 0);
 
     StormDreamConfig cfg{};
     storm_dream_get_default_config(&cfg);

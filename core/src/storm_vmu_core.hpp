@@ -125,6 +125,7 @@ private:
     bool hasBios_ = false;
 
     std::array<uint8_t, kRamSize> ram_{};
+    std::array<uint8_t, 256> ramBank1_{};
     std::array<std::array<uint8_t, kXramBankSize>, kXramBanks> xram_{};
     std::array<uint8_t, kWorkRamSize> wram_{};
     std::array<uint8_t, kBlockCount> dirtyBlocks_{};

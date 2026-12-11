@@ -31,6 +31,8 @@ extern "C" {
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#elif defined(__ANDROID__)
+#include <android/log.h>
 #endif
 
 namespace {
@@ -277,7 +279,9 @@ static int detect_dream_platform(const uint8_t* data, size_t size, const char* n
     if (lower.find("system sp") != std::string::npos || lower.find("systemsp") != std::string::npos ||
         lower.find("segasp") != std::string::npos || lower.find("dinoking") != std::string::npos ||
         lower.find("lovebery") != std::string::npos || lower.find("mushik") != std::string::npos ||
-        lower.find("tetrist") != std::string::npos) {
+        lower.find("tetrist") != std::string::npos || lower.find("tetgiant") != std::string::npos ||
+        lower.find("brickppl") != std::string::npos || lower.find("aminosan") != std::string::npos ||
+        lower.find("btlracer") != std::string::npos || lower.find("bingogal") != std::string::npos) {
         return STORM_PLATFORM_SYSTEM_SP;
     }
     if (lower.find("atomiswave") != std::string::npos || lower.find("awbios") != std::string::npos ||
@@ -527,7 +531,20 @@ static std::recursive_mutex g_libretro_mu;
 static StormDreamContext* g_active_ctx = nullptr;
 static StormDreamContext* g_loaded_ctx = nullptr;
 
-static void retro_log_cb(enum retro_log_level /*level*/, const char* /*fmt*/, ...) {
+static void retro_log_cb(enum retro_log_level level, const char* fmt, ...) {
+#ifdef __ANDROID__
+    if (!fmt) return;
+    int prio = ANDROID_LOG_INFO;
+    if (level == RETRO_LOG_ERROR) prio = ANDROID_LOG_ERROR;
+    else if (level == RETRO_LOG_WARN) prio = ANDROID_LOG_WARN;
+    else if (level == RETRO_LOG_DEBUG) return;
+    va_list ap;
+    va_start(ap, fmt);
+    __android_log_vprint(prio, "StormDreamCore", fmt, ap);
+    va_end(ap);
+#else
+    (void)level; (void)fmt;
+#endif
 }
 
 static uintptr_t RETRO_CALLCONV storm_hw_get_fbo(void) {
@@ -569,9 +586,18 @@ static bool get_core_variable(StormDreamContext* ctx, struct retro_variable* var
         return set_val("TV (RGB)");
     }
     if (std::strcmp(k, "reicast_threaded_rendering") == 0) {
-        return set_val("disabled");
+        return set_val("enabled");
     }
     if (std::strcmp(k, "reicast_gdrom_fast_loading") == 0) {
+        return set_val("disabled");
+    }
+    if (std::strcmp(k, "reicast_delay_frame_swapping") == 0) {
+        return set_val("disabled");
+    }
+    if (std::strcmp(k, "odin_renderer") == 0) {
+        return set_val("opengl");
+    }
+    if (std::strcmp(k, "odin_threaded") == 0) {
         return set_val("enabled");
     }
     if (std::strcmp(k, "reicast_per_content_vmus") == 0) {
@@ -587,7 +613,7 @@ static bool get_core_variable(StormDreamContext* ctx, struct retro_variable* var
         return set_val("disabled");
     }
     if (std::strcmp(k, "reicast_anisotropic_filtering") == 0) {
-        return set_val("4");
+        return set_val("2");
     }
     if (std::strcmp(k, "reicast_enable_dsp") == 0) {
         return set_val("enabled");
@@ -805,14 +831,19 @@ static uint16_t map_storm_keys_to_retro_mask(const StormDreamContext* ctx, unsig
     if (k & STORM_KEY_L)     mask |= (1u << RETRO_DEVICE_ID_JOYPAD_L2);
     if (k & STORM_KEY_R)     mask |= (1u << RETRO_DEVICE_ID_JOYPAD_R2);
     if (k & STORM_KEY_START) mask |= (1u << RETRO_DEVICE_ID_JOYPAD_START);
-    if (k & STORM_KEY_UP)    mask |= (1u << RETRO_DEVICE_ID_JOYPAD_UP);
-    if (k & STORM_KEY_DOWN)  mask |= (1u << RETRO_DEVICE_ID_JOYPAD_DOWN);
-    if (k & STORM_KEY_LEFT)  mask |= (1u << RETRO_DEVICE_ID_JOYPAD_LEFT);
-    if (k & STORM_KEY_RIGHT) mask |= (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT);
+    if ((k & STORM_KEY_UP)    || ctx->stick_y[port] < -9000) mask |= (1u << RETRO_DEVICE_ID_JOYPAD_UP);
+    if ((k & STORM_KEY_DOWN)  || ctx->stick_y[port] >  9000) mask |= (1u << RETRO_DEVICE_ID_JOYPAD_DOWN);
+    if ((k & STORM_KEY_LEFT)  || ctx->stick_x[port] < -9000) mask |= (1u << RETRO_DEVICE_ID_JOYPAD_LEFT);
+    if ((k & STORM_KEY_RIGHT) || ctx->stick_x[port] >  9000) mask |= (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT);
     if (port == 0) {
         if ((k & STORM_KEY_COIN) || ctx->coin_frames > 0) mask |= (1u << RETRO_DEVICE_ID_JOYPAD_SELECT);
-        if ((k & STORM_KEY_TEST) || ctx->test_pressed)    mask |= (1u << RETRO_DEVICE_ID_JOYPAD_L3);
-        if ((k & STORM_KEY_SERVICE) || ctx->service_pressed) mask |= (1u << RETRO_DEVICE_ID_JOYPAD_R3);
+        if (ctx->is_hikaru) {
+            if ((k & STORM_KEY_SERVICE) || ctx->service_pressed) mask |= (1u << RETRO_DEVICE_ID_JOYPAD_L3);
+            if ((k & STORM_KEY_TEST) || ctx->test_pressed)       mask |= (1u << RETRO_DEVICE_ID_JOYPAD_R3);
+        } else {
+            if ((k & STORM_KEY_TEST) || ctx->test_pressed)       mask |= (1u << RETRO_DEVICE_ID_JOYPAD_L3);
+            if ((k & STORM_KEY_SERVICE) || ctx->service_pressed) mask |= (1u << RETRO_DEVICE_ID_JOYPAD_R3);
+        }
     }
     return mask;
 }
@@ -828,8 +859,18 @@ static int16_t RETRO_CALLCONV storm_input_state_cb(unsigned port, unsigned devic
     }
     if (device == RETRO_DEVICE_ANALOG) {
         if (index == RETRO_DEVICE_INDEX_ANALOG_LEFT) {
-            if (id == RETRO_DEVICE_ID_ANALOG_X) return ctx->stick_x[port];
-            if (id == RETRO_DEVICE_ID_ANALOG_Y) return ctx->stick_y[port];
+            if (id == RETRO_DEVICE_ID_ANALOG_X) {
+                if (ctx->stick_x[port] != 0) return ctx->stick_x[port];
+                if (ctx->player_keys[port] & STORM_KEY_LEFT)  return -32767;
+                if (ctx->player_keys[port] & STORM_KEY_RIGHT) return  32767;
+                return 0;
+            }
+            if (id == RETRO_DEVICE_ID_ANALOG_Y) {
+                if (ctx->stick_y[port] != 0) return ctx->stick_y[port];
+                if (ctx->player_keys[port] & STORM_KEY_UP)   return -32767;
+                if (ctx->player_keys[port] & STORM_KEY_DOWN) return  32767;
+                return 0;
+            }
         } else if (index == RETRO_DEVICE_INDEX_ANALOG_BUTTON) {
             if (id == RETRO_DEVICE_ID_JOYPAD_L2) {
                 if (ctx->l_trig[port] > 0) return static_cast<int16_t>(ctx->l_trig[port]) * 128;
@@ -905,8 +946,9 @@ static void unload_backend_locked(StormDreamContext* ctx) {
     ctx->hw_gl.destroy();
     ctx->has_hw_render = false;
     ctx->hw_context_reset_pending = false;
+    const bool was_vmu_loaded = ctx->is_vmu_standalone && ctx->rom_loaded;
     ctx->rom_loaded = false;
-    if (ctx->is_vmu_standalone && ctx->rom_loaded) {
+    if (was_vmu_loaded) {
         std::string vmu_card = (!ctx->save_dir.empty() && ctx->save_dir != ".")
             ? (ctx->save_dir + "/vmu_save_A1.bin")
             : (ctx->system_dir + "/dc/vmu_save_A1.bin");
@@ -1046,12 +1088,22 @@ static int init_flycast_locked(StormDreamContext* ctx, const char* path_for_flyc
         if (!sys_root.empty()) {
             std::string odin_dir = sys_root + "/odin";
             std::string src_hk = sys_root + "/dc/hikaru.zip";
-            std::string dst_hk = odin_dir + "/hikaru.zip";
+            if (!std::filesystem::exists(src_hk)) {
+                std::string alt_hk = sys_root + "/hikaru.zip";
+                if (std::filesystem::exists(alt_hk)) src_hk = alt_hk;
+            }
             std::error_code ec;
             std::filesystem::create_directories(odin_dir, ec);
             std::vector<uint8_t> hk_bytes;
-            if (!std::filesystem::exists(dst_hk, ec) && read_file_bytes(src_hk.c_str(), hk_bytes, 32u * 1024u * 1024u)) {
-                write_file_bytes(dst_hk.c_str(), hk_bytes.data(), hk_bytes.size());
+            if (read_file_bytes(src_hk.c_str(), hk_bytes, 32u * 1024u * 1024u)) {
+                // Odin looks for hikaru.zip, mie.zip (315-6146.bin), and jvs13551.zip (315-6215.bin) in system/odin/
+                const char* odin_bios_sets[] = { "hikaru.zip", "mie.zip", "jvs13551.zip" };
+                for (const char* set_name : odin_bios_sets) {
+                    std::string dst = odin_dir + "/" + set_name;
+                    if (!std::filesystem::exists(dst, ec)) {
+                        write_file_bytes(dst.c_str(), hk_bytes.data(), hk_bytes.size());
+                    }
+                }
             }
         }
     }

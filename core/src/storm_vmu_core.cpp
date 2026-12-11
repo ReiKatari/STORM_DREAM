@@ -140,6 +140,7 @@ void StormVmuCore::reset(bool preserveFlash) {
         dirtyBlocks_.fill(0);
     }
     ram_.fill(0x00);
+    ramBank1_.fill(0x00);
     for (auto& bank : xram_) {
         bank.fill(0x00);
     }
@@ -312,7 +313,7 @@ uint8_t StormVmuCore::fetchByte() {
 uint8_t StormVmuCore::readRam(uint16_t addr9) const {
     addr9 &= 0x1FFu;
     if (addr9 < 0x100u) {
-        return ram_[addr9];
+        return ((ram_[kSfrPsw] & kFlagRamBk0) != 0) ? ramBank1_[addr9] : ram_[addr9];
     }
     if (addr9 >= 0x180u) {
         const uint8_t xbank = ram_[kSfrXbnk] & 0x03u;
@@ -342,7 +343,11 @@ uint8_t StormVmuCore::readRam(uint16_t addr9) const {
 void StormVmuCore::writeRam(uint16_t addr9, uint8_t val) {
     addr9 &= 0x1FFu;
     if (addr9 < 0x100u) {
-        ram_[addr9] = val;
+        if ((ram_[kSfrPsw] & kFlagRamBk0) != 0) {
+            ramBank1_[addr9] = val;
+        } else {
+            ram_[addr9] = val;
+        }
         return;
     }
     if (addr9 >= 0x180u) {
@@ -405,10 +410,13 @@ void StormVmuCore::writeRam(uint16_t addr9, uint8_t val) {
 }
 
 uint16_t StormVmuCore::resolveIndirectAddr(uint8_t regIdx) const {
+    // LC86K87: R0..R3 always reside in RAM Bank 0 at (IRBK*4 + i).
+    // @R0/@R1 target Work RAM (0x000..0x0FF in active RAMBK0 bank);
+    // @R2/@R3 target SFR/XRAM (0x100..0x1FF).
     const uint8_t irbk = (ram_[kSfrPsw] >> 3) & 0x03u;
     const uint8_t ptr = ram_[irbk * 4u + (regIdx & 0x03u)];
-    const uint16_t bankPrefix = ((ram_[kSfrPsw] & kFlagRamBk0) != 0) ? 0x100u : 0x000u;
-    return static_cast<uint16_t>(bankPrefix | ptr);
+    const uint16_t highBit = ((regIdx & 0x02u) != 0) ? 0x100u : 0x000u;
+    return static_cast<uint16_t>(highBit | ptr);
 }
 
 uint8_t StormVmuCore::readIndirect(uint8_t regIdx) const {
@@ -420,12 +428,13 @@ void StormVmuCore::writeIndirect(uint8_t regIdx, uint8_t val) {
 }
 
 void StormVmuCore::push8(uint8_t val) {
+    // LC86K87 stack always resides in RAM Bank 0 regardless of RAMBK0.
     ram_[kSfrSp] = static_cast<uint8_t>(ram_[kSfrSp] + 1u);
-    writeRam(ram_[kSfrSp], val);
+    ram_[ram_[kSfrSp]] = val;
 }
 
 uint8_t StormVmuCore::pop8() {
-    const uint8_t val = readRam(ram_[kSfrSp]);
+    const uint8_t val = ram_[ram_[kSfrSp]];
     ram_[kSfrSp] = static_cast<uint8_t>(ram_[kSfrSp] - 1u);
     return val;
 }
