@@ -48,7 +48,9 @@ public:
     bool loadBiosFile(const std::string& path);
 
     // Auto-detects .vms (<=64KB), raw 128KB .bin/.vmu, 128KB+32/512 headered .vmu, and .dci
-    bool loadImage(const uint8_t* data, size_t size, const std::string& hintExt = "");
+    // When preserveUpperFlash is true and loading a <=64KB .vms/.dci, Bank 1 (0x10000..0x1FFFF)
+    // containing Dreamcast VMU FAT/directory/saves is preserved intact.
+    bool loadImage(const uint8_t* data, size_t size, const std::string& hintExt = "", bool preserveUpperFlash = false);
     bool loadImageFile(const std::string& path);
 
     // Input (bitmask of VmuButton, 1 = pressed)

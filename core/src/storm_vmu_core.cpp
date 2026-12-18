@@ -196,13 +196,11 @@ bool StormVmuCore::loadBiosFile(const std::string& path) {
     return loadBios(buf.data(), buf.size());
 }
 
-bool StormVmuCore::loadImage(const uint8_t* data, size_t size, const std::string& hintExt) {
+bool StormVmuCore::loadImage(const uint8_t* data, size_t size, const std::string& hintExt, bool preserveUpperFlash) {
     if (!data || size == 0) {
         return false;
     }
     const std::string ext = toLower(hintExt);
-    flash_.fill(0x00);
-    dirtyBlocks_.fill(0);
 
     // 1. DCI format: 32-byte Dreamcast header + 32-bit word byte-swapped payload
     const bool isDci = (ext == ".dci" || ext == "dci") ||
@@ -210,6 +208,12 @@ bool StormVmuCore::loadImage(const uint8_t* data, size_t size, const std::string
                         ext != ".vmu" && ext != "vmu" && size != kFlashSize + 32);
     if (isDci && size > 32) {
         const size_t payloadLen = std::min<size_t>(size - 32, kFlashSize);
+        if (preserveUpperFlash && payloadLen <= kBiosSize) {
+            std::fill(flash_.begin(), flash_.begin() + kBiosSize, 0x00);
+        } else {
+            flash_.fill(0x00);
+        }
+        dirtyBlocks_.fill(0);
         const uint8_t* payload = data + 32;
         for (size_t i = 0; i + 3 < payloadLen; i += 4) {
             flash_[i + 0] = payload[i + 3];
@@ -228,6 +232,7 @@ bool StormVmuCore::loadImage(const uint8_t* data, size_t size, const std::string
 
     // 2. Exact 128 KB Flash image (.bin / .vmu)
     if (size == kFlashSize) {
+        dirtyBlocks_.fill(0);
         std::memcpy(flash_.data(), data, kFlashSize);
         reset(true);
         ram_[kSfrExt] = hasBios_ ? 0x00 : 0x01;
@@ -237,6 +242,7 @@ bool StormVmuCore::loadImage(const uint8_t* data, size_t size, const std::string
 
     // 3. Headered .vmu image with 32-byte or 512-byte header
     if (size == kFlashSize + 32u) {
+        dirtyBlocks_.fill(0);
         std::memcpy(flash_.data(), data + 32u, kFlashSize);
         reset(true);
         ram_[kSfrExt] = hasBios_ ? 0x00 : 0x01;
@@ -244,6 +250,7 @@ bool StormVmuCore::loadImage(const uint8_t* data, size_t size, const std::string
         return true;
     }
     if (size == kFlashSize + 512u) {
+        dirtyBlocks_.fill(0);
         std::memcpy(flash_.data(), data + 512u, kFlashSize);
         reset(true);
         ram_[kSfrExt] = hasBios_ ? 0x00 : 0x01;
@@ -253,6 +260,12 @@ bool StormVmuCore::loadImage(const uint8_t* data, size_t size, const std::string
 
     // 4. Raw .vms executable (<= 64 KB) loaded into Flash Bank 0
     if (size <= kBiosSize) {
+        if (preserveUpperFlash) {
+            std::fill(flash_.begin(), flash_.begin() + kBiosSize, 0x00);
+        } else {
+            flash_.fill(0x00);
+        }
+        dirtyBlocks_.fill(0);
         std::memcpy(flash_.data(), data, size);
         reset(true);
         ram_[kSfrExt] = 0x01; // User Flash Bank 0

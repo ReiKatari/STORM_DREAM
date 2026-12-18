@@ -96,7 +96,7 @@ public sealed class SgwCatalogGame
 }
 
 public sealed record SgwGameUpdateInfo(
-    GbcaRomRecord LocalRom,
+    DreamRomRecord LocalRom,
     SgwCatalogGame RemoteGame,
     SgwUpdateKind Kind,
     string LocalVersion,
@@ -105,7 +105,7 @@ public sealed record SgwGameUpdateInfo(
 );
 
 public sealed record SgwRomUpdateCandidate(
-    GbcaRomRecord LocalRom,
+    DreamRomRecord LocalRom,
     SgwCatalogGame RemoteGame,
     SgwUpdateKind Kind,
     string LocalVersion,
@@ -155,7 +155,7 @@ public sealed record SgwDownloadProgress(
 
 public sealed record SgwDownloadResult(
     bool Success,
-    GbcaRomRecord? NewRecord,
+    DreamRomRecord? NewRecord,
     string FinalFilePath,
     string? ErrorMessage = null,
     int? HttpStatusCode = null
@@ -189,7 +189,7 @@ public sealed class SgwCatalogService
     public const string PrimaryHost = "https://stormgamesworld.ru";
     public const string SgwHostname = "stormgamesworld.ru";
     public const string SgwFallbackIp = "87.255.6.63";
-    public const string UserAgentHeader = "STORM-DREAM/1.2.0 (Windows)";
+    public const string UserAgentHeader = "STORM-DREAM/1.3.2 (Windows)";
     public const int FallbackDreamcastId = 226;
     public const int FallbackVmuId = 650;
     public const int FallbackNaomiId = 239;
@@ -245,7 +245,7 @@ public sealed class SgwCatalogService
     private readonly HttpClient _dlHttp;
     private readonly SemaphoreSlim _fetchLock = new(1, 1);
     private readonly object _metaLock = new();
-    private readonly Lazy<GbcaRomLibrary> _boxartResolver = new(() => new GbcaRomLibrary());
+    private readonly Lazy<DreamRomLibrary> _boxartResolver = new(() => new DreamRomLibrary());
     private Dictionary<string, SgwInstalledMeta>? _installedCache;
 
     public string? LastCatalogError { get; private set; }
@@ -1299,7 +1299,7 @@ public sealed class SgwCatalogService
     }
 
     public IReadOnlyDictionary<string, SgwGameUpdateInfo> FindUpdatesForLibrary(
-        IReadOnlyList<GbcaRomRecord> library,
+        IReadOnlyList<DreamRomRecord> library,
         IReadOnlyList<SgwCatalogGame> catalog)
     {
         var result = new Dictionary<string, SgwGameUpdateInfo>(StringComparer.OrdinalIgnoreCase);
@@ -1425,13 +1425,13 @@ public sealed class SgwCatalogService
 
     public SgwEntryStatus EvaluateGameStatus(
         SgwCatalogGame game,
-        IReadOnlyList<GbcaRomRecord> library,
+        IReadOnlyList<DreamRomRecord> library,
         IReadOnlyDictionary<string, SgwGameUpdateInfo> updates)
         => EvaluateGameStatus(game, library, updates.Values.ToList());
 
     public SgwEntryStatus EvaluateGameStatus(
         SgwCatalogGame game,
-        IReadOnlyList<GbcaRomRecord> library,
+        IReadOnlyList<DreamRomRecord> library,
         IReadOnlyList<SgwRomUpdateCandidate> updates)
         => EvaluateGameStatus(
             game,
@@ -1440,7 +1440,7 @@ public sealed class SgwCatalogService
 
     public SgwEntryStatus EvaluateGameStatus(
         SgwCatalogGame game,
-        IReadOnlyList<GbcaRomRecord> library,
+        IReadOnlyList<DreamRomRecord> library,
         IReadOnlyList<SgwGameUpdateInfo> updates)
     {
         foreach (var upd in updates)
@@ -1511,7 +1511,7 @@ public sealed class SgwCatalogService
         return SgwEntryStatus.NotInstalled;
     }
 
-    public bool IsCatalogGameInstalled(SgwCatalogGame game, IReadOnlyList<GbcaRomRecord> library)
+    public bool IsCatalogGameInstalled(SgwCatalogGame game, IReadOnlyList<DreamRomRecord> library)
         => EvaluateGameStatus(game, library, Array.Empty<SgwGameUpdateInfo>()) == SgwEntryStatus.Installed;
 
     public bool IsInstalledAsTranslated(string filePath, string? md5 = null)
@@ -1530,7 +1530,7 @@ public sealed class SgwCatalogService
         return false;
     }
 
-    public static bool HasRussianTranslationMarker(GbcaRomRecord rom, SgwInstalledMeta? meta = null)
+    public static bool HasRussianTranslationMarker(DreamRomRecord rom, SgwInstalledMeta? meta = null)
     {
         if (meta is { IsTranslated: true } || meta is { IsStormTeam: true }) return true;
         if (string.Equals(rom.Region, "Russia", StringComparison.OrdinalIgnoreCase)) return true;
@@ -1550,7 +1550,7 @@ public sealed class SgwCatalogService
                s_cyrillicRegex.IsMatch(title);
     }
 
-    public static bool IsRomStormTeam(GbcaRomRecord rom, SgwInstalledMeta? meta = null)
+    public static bool IsRomStormTeam(DreamRomRecord rom, SgwInstalledMeta? meta = null)
     {
         if (meta != null)
         {
@@ -1567,7 +1567,7 @@ public sealed class SgwCatalogService
                title.Contains("STORM TEAM", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool TranslatorsCompatible(GbcaRomRecord rom, SgwInstalledMeta? meta, bool localStormTeam, SgwCatalogGame game)
+    private static bool TranslatorsCompatible(DreamRomRecord rom, SgwInstalledMeta? meta, bool localStormTeam, SgwCatalogGame game)
     {
         bool gameIsTranslated = game.IsTranslationRelease || game.HasTranslation || game.IsRussianTranslation;
         if (!gameIsTranslated) return false;
@@ -1600,18 +1600,148 @@ public sealed class SgwCatalogService
         return true;
     }
 
+    public async Task<SgwDownloadResult> StreamToCacheForDirectPlayAsync(
+        SgwCatalogGame game,
+        DreamRomLibrary library,
+        IProgress<SgwDownloadProgress>? progress = null,
+        CancellationToken ct = default)
+    {
+        string streamDir = StormDreamPaths.SgwStreamCacheDirectory;
+        Directory.CreateDirectory(streamDir);
+        string preferredExt = DefaultExtensionForPlatform(game.Platform);
+        string cacheKey = $"sgw_{(int)game.Platform}_{game.GameId}_{game.TranslationReleaseId}";
+        string? existing = Directory.EnumerateFiles(streamDir, $"{cacheKey}.*")
+            .FirstOrDefault(f => !f.EndsWith(".part", StringComparison.OrdinalIgnoreCase) && new FileInfo(f).Length > 512);
+        if (!string.IsNullOrWhiteSpace(existing))
+        {
+            try { File.SetLastAccessTimeUtc(existing, DateTime.UtcNow); } catch { }
+            var rec = library.InspectRomFile(existing);
+            if (rec != null)
+            {
+                return new SgwDownloadResult(true, rec, existing, null, 200);
+            }
+        }
+
+        TrimStreamCacheLru(streamDir, maxBytes: 2L * 1024 * 1024 * 1024);
+
+        var candidates = BuildDownloadCandidates(game);
+        if (candidates.Count == 0)
+        {
+            return new SgwDownloadResult(false, null, string.Empty, DreamLoc.T("SgwMissingDownloadUrl"));
+        }
+
+        string tempRawPath = Path.Combine(streamDir, $"{cacheKey}_{Guid.NewGuid():N}.part");
+        string? stagedPath = null;
+        try
+        {
+            string? headerFileName = null;
+            bool downloaded = false;
+            string? lastError = null;
+            int? lastStatus = null;
+
+            foreach (string url in candidates)
+            {
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    var outcome = await StreamDownloadWithResumeAsync(url, tempRawPath, useRange: true, game.FileSizeBytes, progress, ct).ConfigureAwait(false);
+                    lastStatus = outcome.StatusCode;
+                    if (outcome.Success)
+                    {
+                        headerFileName = outcome.FileName;
+                        downloaded = true;
+                        break;
+                    }
+                    lastError = outcome.ErrorMessage ?? $"HTTP {outcome.StatusCode}";
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) { lastError = ex.Message; }
+                if (File.Exists(tempRawPath)) { try { File.Delete(tempRawPath); } catch { } }
+            }
+
+            if (!downloaded || !File.Exists(tempRawPath) || new FileInfo(tempRawPath).Length == 0 || LooksLikeHtmlResponse(tempRawPath))
+            {
+                return new SgwDownloadResult(false, null, string.Empty, lastError ?? DreamLoc.T("CommonError"), lastStatus);
+            }
+
+            string baseFileName = FirstNonEmpty(headerFileName, game.TranslationFileName, SanitizeFileName(game.Title) + preferredExt);
+            string finalExt = Path.GetExtension(baseFileName).ToLowerInvariant();
+            stagedPath = Path.Combine(streamDir, $".sgw_stream_{Guid.NewGuid():N}.tmp");
+
+            if (IsZipArchiveMagic(tempRawPath))
+            {
+                if (!ExtractFirstRomEntrySafe(tempRawPath, stagedPath, streamDir, out string extractedName))
+                {
+                    return new SgwDownloadResult(false, null, string.Empty, DreamLoc.T("SgwArchiveNoValidRom"));
+                }
+                finalExt = Path.GetExtension(extractedName).ToLowerInvariant();
+            }
+            else if (IsSevenZMagic(tempRawPath) || IsRarMagic(tempRawPath) ||
+                     baseFileName.EndsWith(".7z", StringComparison.OrdinalIgnoreCase) ||
+                     baseFileName.EndsWith(".rar", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!ExtractFirstRomFromExternalArchive(tempRawPath, stagedPath, streamDir, streamDir, out string extractedName))
+                {
+                    return new SgwDownloadResult(false, null, string.Empty, DreamLoc.T("SgwArchiveNoValidRom"));
+                }
+                finalExt = Path.GetExtension(extractedName).ToLowerInvariant();
+            }
+            else
+            {
+                if (finalExt is not (".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst" or ".bin" or ".zip" or ".7z"))
+                {
+                    finalExt = preferredExt;
+                }
+                File.Move(tempRawPath, stagedPath, overwrite: true);
+            }
+
+            string finalPath = Path.Combine(streamDir, $"{cacheKey}{finalExt}");
+            if (File.Exists(finalPath)) File.Delete(finalPath);
+            File.Move(stagedPath, finalPath, overwrite: true);
+            stagedPath = null;
+
+            var rec = library.InspectRomFile(finalPath);
+            return rec != null
+                ? new SgwDownloadResult(true, rec, finalPath, null, 200)
+                : new SgwDownloadResult(false, null, finalPath, DreamLoc.T("SgwInspectFailed"));
+        }
+        finally
+        {
+            try { if (File.Exists(tempRawPath)) File.Delete(tempRawPath); } catch { }
+            try { if (!string.IsNullOrEmpty(stagedPath) && File.Exists(stagedPath)) File.Delete(stagedPath); } catch { }
+        }
+    }
+
+    private static void TrimStreamCacheLru(string dir, long maxBytes)
+    {
+        try
+        {
+            var files = new DirectoryInfo(dir).GetFiles()
+                .Where(f => !f.Name.EndsWith(".part", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(f => f.LastAccessTimeUtc)
+                .ToList();
+            long total = files.Sum(f => f.Length);
+            foreach (var f in files)
+            {
+                if (total <= maxBytes) break;
+                try { long len = f.Length; f.Delete(); total -= len; } catch { }
+            }
+        }
+        catch { }
+    }
+
     public async Task<SgwDownloadResult> DownloadOrUpdateRomAsync(
         SgwCatalogGame game,
-        GbcaAppSettings settings,
-        GbcaRomLibrary library,
-        GbcaRomRecord? replacingRom = null,
+        DreamAppSettings settings,
+        DreamRomLibrary library,
+        DreamRomRecord? replacingRom = null,
         IProgress<SgwDownloadProgress>? progress = null,
         CancellationToken ct = default)
     {
         var candidates = BuildDownloadCandidates(game);
         if (candidates.Count == 0)
         {
-            return new SgwDownloadResult(false, null, string.Empty, GbcaLoc.T("SgwMissingDownloadUrl"));
+            return new SgwDownloadResult(false, null, string.Empty, DreamLoc.T("SgwMissingDownloadUrl"));
         }
 
         if ((game.IsTranslationRelease || game.HasTranslation) && game.TranslationReleaseId > 0)
@@ -1707,14 +1837,14 @@ public sealed class SgwCatalogService
             {
                 if (all404)
                 {
-                    return new SgwDownloadResult(false, null, string.Empty, GbcaLoc.T("CatalogHttp404Error"), 404);
+                    return new SgwDownloadResult(false, null, string.Empty, DreamLoc.T("CatalogHttp404Error"), 404);
                 }
-                return new SgwDownloadResult(false, null, string.Empty, lastError ?? GbcaLoc.T("CommonError"), lastStatus);
+                return new SgwDownloadResult(false, null, string.Empty, lastError ?? DreamLoc.T("CommonError"), lastStatus);
             }
 
             if (LooksLikeHtmlResponse(tempRawPath))
             {
-                return new SgwDownloadResult(false, null, string.Empty, GbcaLoc.T("SgwHtmlInsteadOfRom"));
+                return new SgwDownloadResult(false, null, string.Empty, DreamLoc.T("SgwHtmlInsteadOfRom"));
             }
 
             string targetDir = ResolveTargetDirectory(settings, replacingRom);
@@ -1731,10 +1861,10 @@ public sealed class SgwCatalogService
 
             if (IsZipArchiveMagic(tempRawPath))
             {
-                progress?.Report(new SgwDownloadProgress(1, 1, 0, GbcaLoc.T("SgwExtractingArchive")));
+                progress?.Report(new SgwDownloadProgress(1, 1, 0, DreamLoc.T("SgwExtractingArchive")));
                 if (!ExtractFirstRomEntrySafe(tempRawPath, stagedRomPath, targetDir, out string extractedEntryName))
                 {
-                    return new SgwDownloadResult(false, null, string.Empty, GbcaLoc.T("SgwArchiveNoValidRom"));
+                    return new SgwDownloadResult(false, null, string.Empty, DreamLoc.T("SgwArchiveNoValidRom"));
                 }
                 finalRomFileName = SanitizeFileName(extractedEntryName);
             }
@@ -1742,10 +1872,10 @@ public sealed class SgwCatalogService
                      baseFileName.EndsWith(".7z", StringComparison.OrdinalIgnoreCase) ||
                      baseFileName.EndsWith(".rar", StringComparison.OrdinalIgnoreCase))
             {
-                progress?.Report(new SgwDownloadProgress(1, 1, 0, GbcaLoc.T("SgwExtractingArchive")));
+                progress?.Report(new SgwDownloadProgress(1, 1, 0, DreamLoc.T("SgwExtractingArchive")));
                 if (!ExtractFirstRomFromExternalArchive(tempRawPath, stagedRomPath, targetDir, downloadsCacheDir, out string extractedEntryName))
                 {
-                    return new SgwDownloadResult(false, null, string.Empty, GbcaLoc.T("SgwArchiveNoValidRom"));
+                    return new SgwDownloadResult(false, null, string.Empty, DreamLoc.T("SgwArchiveNoValidRom"));
                 }
                 finalRomFileName = SanitizeFileName(extractedEntryName);
             }
@@ -1764,20 +1894,20 @@ public sealed class SgwCatalogService
                 LooksLikeHtmlResponse(stagedRomPath) ||
                 !library.VerifyRomPayload(stagedRomPath, finalRomFileName))
             {
-                return new SgwDownloadResult(false, null, string.Empty, GbcaLoc.T("SgwStagedVerifyFailed"));
+                return new SgwDownloadResult(false, null, string.Empty, DreamLoc.T("SgwStagedVerifyFailed"));
             }
 
             string targetPath = Path.GetFullPath(Path.Combine(targetDir, finalRomFileName));
             string fullTargetDir = Path.GetFullPath(targetDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
             if (!targetPath.StartsWith(fullTargetDir, StringComparison.OrdinalIgnoreCase))
             {
-                return new SgwDownloadResult(false, null, string.Empty, GbcaLoc.T("SgwUnsafeDestName"));
+                return new SgwDownloadResult(false, null, string.Empty, DreamLoc.T("SgwUnsafeDestName"));
             }
 
             // Migrate saves/states/cheats/covers/metadata BEFORE deleting old ROM
             if (replacingRom != null)
             {
-                progress?.Report(new SgwDownloadProgress(1, 1, 0, GbcaLoc.T("SgwMigratingSaves")));
+                progress?.Report(new SgwDownloadProgress(1, 1, 0, DreamLoc.T("SgwMigratingSaves")));
                 MigrateAllRomUserData(replacingRom, targetPath, settings);
 
                 if (!string.IsNullOrWhiteSpace(replacingRom.FilePath) && File.Exists(replacingRom.FilePath))
@@ -1797,16 +1927,16 @@ public sealed class SgwCatalogService
 
             if (!File.Exists(targetPath) || new FileInfo(targetPath).Length == 0)
             {
-                return new SgwDownloadResult(false, null, string.Empty, GbcaLoc.T("SgwFinalVerifyFailed"));
+                return new SgwDownloadResult(false, null, string.Empty, DreamLoc.T("SgwFinalVerifyFailed"));
             }
 
-            GbcaRomRecord? newRecord = replacingRom != null
+            DreamRomRecord? newRecord = replacingRom != null
                 ? library.ReplaceRomRecord(replacingRom.FilePath, targetPath)
                 : library.ImportSingleFile(targetPath);
 
             if (newRecord == null)
             {
-                return new SgwDownloadResult(false, null, targetPath, GbcaLoc.T("SgwInspectFailed"));
+                return new SgwDownloadResult(false, null, targetPath, DreamLoc.T("SgwInspectFailed"));
             }
 
             if (replacingRom != null)
@@ -1815,7 +1945,7 @@ public sealed class SgwCatalogService
             }
 
             RecordInstalledMeta(targetPath, newRecord, game, replacingRom?.FilePath);
-            GbcaSettingsStore.Save(settings);
+            DreamSettingsStore.Save(settings);
 
             return new SgwDownloadResult(true, newRecord, targetPath, null, 200);
         }
@@ -1897,7 +2027,7 @@ public sealed class SgwCatalogService
         }
     }
 
-    public static string ResolveTargetDirectory(GbcaAppSettings settings, GbcaRomRecord? replacingRom = null)
+    public static string ResolveTargetDirectory(DreamAppSettings settings, DreamRomRecord? replacingRom = null)
     {
         if (replacingRom != null && !string.IsNullOrWhiteSpace(replacingRom.FilePath))
         {
@@ -1967,7 +2097,7 @@ public sealed class SgwCatalogService
             mediaType.Contains("application/json", StringComparison.Ordinal))
         {
             if (File.Exists(destPath)) File.Delete(destPath);
-            return new StreamStepOutcome(false, statusCode, null, GbcaLoc.Format("SgwUnexpectedRespFmt", mediaType));
+            return new StreamStepOutcome(false, statusCode, null, DreamLoc.Format("SgwUnexpectedRespFmt", mediaType));
         }
 
         bool appendMode = statusCode == 206 && existingBytes > 0;
@@ -1998,7 +2128,7 @@ public sealed class SgwCatalogService
         long lastTicks = Environment.TickCount64;
         double emaSpeed = 0.0;
 
-        progress?.Report(new SgwDownloadProgress(totalRead, totalBytes, 0.0, GbcaLoc.T("SgwDownloadingShort")));
+        progress?.Report(new SgwDownloadProgress(totalRead, totalBytes, 0.0, DreamLoc.T("SgwDownloadingShort")));
 
         int read;
         while ((read = await inStream.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
@@ -2017,7 +2147,7 @@ public sealed class SgwCatalogService
                     lastTicks = nowTicks;
                     lastSampleBytes = totalRead;
                 }
-                progress?.Report(new SgwDownloadProgress(totalRead, totalBytes, emaSpeed, GbcaLoc.T("SgwDownloadingShort")));
+                progress?.Report(new SgwDownloadProgress(totalRead, totalBytes, emaSpeed, DreamLoc.T("SgwDownloadingShort")));
             }
         }
 
@@ -2081,9 +2211,9 @@ public sealed class SgwCatalogService
     }
 
     private static void MigrateAllRomUserData(
-        GbcaRomRecord oldRom,
+        DreamRomRecord oldRom,
         string newRomPath,
-        GbcaAppSettings settings)
+        DreamAppSettings settings)
     {
         StormDreamPaths.EnsureDirectories();
 
@@ -2121,7 +2251,7 @@ public sealed class SgwCatalogService
         ReplacePathInList(settings.RecentRoms, oldRom.FilePath, newRomPath);
     }
 
-    private static void MigrateCoverIfNeeded(GbcaRomRecord oldRom, GbcaRomRecord newRecord, GbcaRomLibrary library)
+    private static void MigrateCoverIfNeeded(DreamRomRecord oldRom, DreamRomRecord newRecord, DreamRomLibrary library)
     {
         if (string.IsNullOrWhiteSpace(oldRom.CoverLocalPath) || !File.Exists(oldRom.CoverLocalPath)) return;
         string newCoverPath = library.GetExpectedCoverCachePath(newRecord);
@@ -2390,7 +2520,7 @@ public sealed class SgwCatalogService
         return total > 0;
     }
 
-    private static SgwInstalledMeta? ResolveInstalledMeta(GbcaRomRecord rom, Dictionary<string, SgwInstalledMeta> metaMap)
+    private static SgwInstalledMeta? ResolveInstalledMeta(DreamRomRecord rom, Dictionary<string, SgwInstalledMeta> metaMap)
     {
         if (!string.IsNullOrWhiteSpace(rom.FilePath) && metaMap.TryGetValue(rom.FilePath, out var byPath))
         {
@@ -2461,7 +2591,7 @@ public sealed class SgwCatalogService
     }
 
     private static SgwCatalogGame? FindBestEditionMatch(
-        GbcaRomRecord rom,
+        DreamRomRecord rom,
         SgwInstalledMeta? meta,
         IReadOnlyList<string> localRegions,
         IReadOnlyList<SgwCatalogGame> candidates,
@@ -2530,7 +2660,7 @@ public sealed class SgwCatalogService
         return best;
     }
 
-    private static bool TitlesMatch(GbcaRomRecord rom, SgwCatalogGame game)
+    private static bool TitlesMatch(DreamRomRecord rom, SgwCatalogGame game)
     {
         string a = NormalizeTitle(rom.GetCleanTitleBeforeYear());
         string b = NormalizeTitle(rom.Title);
@@ -2541,7 +2671,7 @@ public sealed class SgwCatalogService
         return false;
     }
 
-    private static bool CodesAndTitleOverlap(GbcaRomRecord rom, SgwCatalogGame game)
+    private static bool CodesAndTitleOverlap(DreamRomRecord rom, SgwCatalogGame game)
     {
         string localCode = (rom.GameCode ?? string.Empty).Trim().ToUpperInvariant();
         if (localCode.Length < 4 || string.IsNullOrWhiteSpace(game.CodeName)) return false;
@@ -2563,7 +2693,7 @@ public sealed class SgwCatalogService
         return local is not StormPlatform.Vmu && remote is not StormPlatform.Vmu;
     }
 
-    private static bool IsExactRomHashMatch(GbcaRomRecord rom, SgwCatalogGame game)
+    private static bool IsExactRomHashMatch(DreamRomRecord rom, SgwCatalogGame game)
     {
         if (!string.IsNullOrWhiteSpace(rom.Md5) && !string.IsNullOrWhiteSpace(game.Md5) &&
             string.Equals(rom.Md5.Trim(), game.Md5.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -2592,7 +2722,7 @@ public sealed class SgwCatalogService
         return combined.Contains("[RUS]") || combined.Contains("[M. RUS]") || combined.Contains("(RU)");
     }
 
-    private static List<string> ExtractLocalRegions(GbcaRomRecord rom, SgwInstalledMeta? meta)
+    private static List<string> ExtractLocalRegions(DreamRomRecord rom, SgwInstalledMeta? meta)
     {
         var regs = new List<string>();
         void Add(string r)
@@ -2751,7 +2881,7 @@ public sealed class SgwCatalogService
         return string.Empty;
     }
 
-    private static string ExtractLocalVersion(GbcaRomRecord rom, SgwInstalledMeta? meta)
+    private static string ExtractLocalVersion(DreamRomRecord rom, SgwInstalledMeta? meta)
     {
         if (meta != null)
         {
@@ -2873,7 +3003,7 @@ public sealed class SgwCatalogService
         return s;
     }
 
-    private static string NormalizeRegionTag(string? raw)
+    public static string NormalizeRegionTag(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
         string u = raw.Trim().ToUpperInvariant();
@@ -2881,6 +3011,8 @@ public sealed class SgwCatalogService
         if (u is "EUROPE" or "EU" or "EUR" or "E") return "EU";
         if (u is "JAPAN" or "JP" or "JPN" or "J") return "JP";
         if (u is "AUSTRALIA" or "AU" or "AUS") return "AU";
+        if (u is "BRAZIL" or "BRA" or "BR") return "BR";
+        if (u is "KOREA" or "KOR" or "KR") return "KR";
         if (u is "WORLD" or "WW" or "WLD" or "W") return "WW";
         if (u is "RUSSIA" or "RU" or "RUS" or "R") return "RU";
         return u;
@@ -2910,8 +3042,8 @@ public sealed class SgwCatalogService
     {
         if (bytes > 0)
         {
-            if (bytes >= 1024 * 1024) return GbcaLoc.Format("SizeMbFmt", bytes / (1024.0 * 1024.0));
-            return GbcaLoc.Format("SizeKbFmt", Math.Max(1.0, bytes / 1024.0));
+            if (bytes >= 1024 * 1024) return DreamLoc.Format("SizeMbFmt", bytes / (1024.0 * 1024.0));
+            return DreamLoc.Format("SizeKbFmt", Math.Max(1.0, bytes / 1024.0));
         }
         return string.IsNullOrWhiteSpace(fallback) ? "-" : fallback;
     }
@@ -2923,12 +3055,12 @@ public sealed class SgwCatalogService
         string norm = trimmed.ToUpperInvariant().Replace('-', '_').Replace(' ', '_');
         return norm switch
         {
-            "TEXT_AND_TEXTURES" => GbcaLoc.T("CatalogTransTypeTextAndTextures"),
-            "TEXT_ONLY" or "TEXT" => GbcaLoc.T("CatalogTransTypeTextOnly"),
-            "TEXT_AND_VOICE" => GbcaLoc.T("CatalogTransTypeTextAndVoice"),
-            "FULL" or "TEXT_TEXTURES_VOICE" => GbcaLoc.T("CatalogTransTypeFull"),
-            "VOICE" or "VOICE_ONLY" => GbcaLoc.T("CatalogTransTypeVoice"),
-            "SUBTITLES" => GbcaLoc.T("CatalogTransTypeSubtitles"),
+            "TEXT_AND_TEXTURES" => DreamLoc.T("CatalogTransTypeTextAndTextures"),
+            "TEXT_ONLY" or "TEXT" => DreamLoc.T("CatalogTransTypeTextOnly"),
+            "TEXT_AND_VOICE" => DreamLoc.T("CatalogTransTypeTextAndVoice"),
+            "FULL" or "TEXT_TEXTURES_VOICE" => DreamLoc.T("CatalogTransTypeFull"),
+            "VOICE" or "VOICE_ONLY" => DreamLoc.T("CatalogTransTypeVoice"),
+            "SUBTITLES" => DreamLoc.T("CatalogTransTypeSubtitles"),
             _ => CultureInfo.CurrentCulture.TextInfo.ToTitleCase(trimmed.Replace('_', ' ').ToLowerInvariant())
         };
     }
@@ -3004,7 +3136,7 @@ public sealed class SgwCatalogService
         }
     }
 
-    private void RecordInstalledMeta(string newFilePath, GbcaRomRecord newRecord, SgwCatalogGame game, string? oldFilePath)
+    private void RecordInstalledMeta(string newFilePath, DreamRomRecord newRecord, SgwCatalogGame game, string? oldFilePath)
     {
         lock (_metaLock)
         {

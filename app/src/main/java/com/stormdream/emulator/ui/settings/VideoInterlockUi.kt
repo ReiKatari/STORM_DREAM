@@ -34,9 +34,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormdream.emulator.R
-import com.stormdream.emulator.data.GbcaPrefs
+import com.stormdream.emulator.data.DreamPrefs
 import com.stormdream.emulator.model.ConsoleSystem
-import com.stormdream.emulator.model.GbcaCoreConfig
+import com.stormdream.emulator.model.DreamCoreConfig
 import com.stormdream.emulator.ui.theme.SpaceGrotesk
 import com.stormdream.emulator.ui.theme.WatermelonMono
 import com.stormdream.emulator.ui.theme.watermelon
@@ -76,7 +76,7 @@ data class VideoInterlockState(
 }
 
 fun computeVideoInterlockState(
-    cfg: GbcaCoreConfig,
+    cfg: DreamCoreConfig,
     activeSlangpPath: String,
     effectiveFilter: Int,
     isVulkan: Boolean,
@@ -93,7 +93,7 @@ fun computeVideoInterlockState(
 ): VideoInterlockState {
     val hasSlangp = activeSlangpPath.isNotBlank()
     val slangpName = activeSlangpPath.substringAfterLast('/').substringAfterLast('\\').trim()
-    val isMaxPerf = GbcaPrefs.getEffectiveOptimizationProfile() == NativeCore.OPT_PERFORMANCE ||
+    val isMaxPerf = DreamPrefs.getEffectiveOptimizationProfile() == NativeCore.OPT_PERFORMANCE ||
         cfg.optimizationProfile == NativeCore.OPT_PERFORMANCE
     val isFsr = effectiveFilter == NativeCore.FILTER_FSR1 || effectiveFilter == NativeCore.FILTER_FSR3
     return VideoInterlockState(
@@ -144,7 +144,7 @@ fun readDisplayRefreshHz(context: Context): Float = runCatching {
  * falls back AMD FSR 3 to Bilinear across core config and per-system overlay profiles.
  */
 fun applyMaxPerformanceProfile() {
-    GbcaPrefs.updateCoreConfig { c ->
+    DreamPrefs.updateCoreConfig { c ->
         c.copy(
             optimizationProfile = NativeCore.OPT_PERFORMANCE,
             rewindBufferMb = 16,
@@ -156,15 +156,15 @@ fun applyMaxPerformanceProfile() {
         )
     }
     ConsoleSystem.entries.forEach { sys ->
-        val prof = GbcaPrefs.getOverlayProfile(sys)
+        val prof = DreamPrefs.getOverlayProfile(sys)
         if (prof.shaderOverlay == NativeCore.FILTER_FSR3) {
-            GbcaPrefs.updateOverlayProfile(sys) { it.copy(shaderOverlay = NativeCore.FILTER_NEAREST) }
+            DreamPrefs.updateOverlayProfile(sys) { it.copy(shaderOverlay = NativeCore.FILTER_NEAREST) }
         }
     }
 }
 
 fun applyBalancedProfile() {
-    GbcaPrefs.updateCoreConfig { c ->
+    DreamPrefs.updateCoreConfig { c ->
         c.copy(
             optimizationProfile = NativeCore.OPT_BALANCED,
             rewindBufferMb = 16,

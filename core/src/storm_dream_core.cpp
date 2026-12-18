@@ -296,7 +296,11 @@ static int detect_dream_platform(const uint8_t* data, size_t size, const char* n
     }
     if (lower.find("naomi 2") != std::string::npos || lower.find("naomi2") != std::string::npos ||
         lower.find("vf4") != std::string::npos || lower.find("initd") != std::string::npos ||
-        lower.find("clubkart") != std::string::npos || lower.find("vstrik3") != std::string::npos || lower.find("kingrt66") != std::string::npos || lower.find("soul") != std::string::npos || lower.find("beachspi") != std::string::npos) {
+        lower.find("inidv3") != std::string::npos || lower.find("clubk") != std::string::npos ||
+        lower.find("vstrik3") != std::string::npos || lower.find("kingrt66") != std::string::npos ||
+        lower.find("soulsurf") != std::string::npos || lower.find("beachspi") != std::string::npos ||
+        lower.find("wccf") != std::string::npos || lower.find("wildrid") != std::string::npos ||
+        lower.find("wldrid") != std::string::npos) {
         return STORM_PLATFORM_NAOMI2;
     }
     if (lower.find("naomi") != std::string::npos || ext == ".lst") {
@@ -522,6 +526,12 @@ struct StormDreamContext {
     std::vector<uint8_t> last_sram_snapshot;
     char loaded_ra_hash[33] = {};
     storm::StormNetplayTransport netplay{};
+    uint32_t netplay_frame_counter = 0;
+    uint32_t netplay_remote_keys[4] = {0, 0, 0, 0};
+    int16_t netplay_remote_stick_x[4] = {0, 0, 0, 0};
+    int16_t netplay_remote_stick_y[4] = {0, 0, 0, 0};
+    uint8_t netplay_remote_l_trig[4] = {0, 0, 0, 0};
+    uint8_t netplay_remote_r_trig[4] = {0, 0, 0, 0};
     storm::StormTripleBuffer<std::vector<uint32_t>> b2_triple_buf{};
 };
 
@@ -568,6 +578,14 @@ static bool get_core_variable(StormDreamContext* ctx, struct retro_variable* var
         return true;
     };
 
+    const std::string lower_path = to_lower_str(ctx->rom_path.c_str());
+    const std::string lower_title = to_lower_str(ctx->rom_info.title);
+    const bool is_wince_or_coaster =
+        lower_path.find("coaster") != std::string::npos ||
+        lower_title.find("coaster") != std::string::npos ||
+        lower_path.find("wince") != std::string::npos ||
+        lower_title.find("wince") != std::string::npos;
+
     if (std::strcmp(k, "reicast_internal_resolution") == 0) {
         int s = std::clamp(ctx->cfg.resolution_scale, 1, 4);
         std::snprintf(val_buf, sizeof(val_buf), "%dx%d", 640 * s, 480 * s);
@@ -581,9 +599,26 @@ static bool get_core_variable(StormDreamContext* ctx, struct retro_variable* var
         return set_val(ctx->cfg.widescreen_hack ? "enabled" : "disabled");
     }
     if (std::strcmp(k, "reicast_cable_type") == 0) {
+        if (is_wince_or_coaster) return set_val("TV (Composite)");
         if (ctx->cfg.cable_type == 0) return set_val("VGA");
-        if (ctx->cfg.cable_type == 2) return set_val("TV (Composite)");
-        return set_val("TV (RGB)");
+        if (ctx->cfg.cable_type == 1) return set_val("TV (RGB)");
+        return set_val("TV (Composite)");
+    }
+    if (std::strcmp(k, "reicast_region") == 0) {
+        switch (ctx->cfg.region_mode) {
+            case STORM_REGION_NTSC: return set_val("USA");
+            case STORM_REGION_PAL:  return set_val("Europe");
+            default:                return set_val("Default");
+        }
+    }
+    if (std::strcmp(k, "reicast_broadcast") == 0) {
+        return set_val(ctx->cfg.region_mode == STORM_REGION_PAL ? "PAL" : "NTSC");
+    }
+    if (std::strcmp(k, "reicast_language") == 0) {
+        return set_val("English");
+    }
+    if (std::strcmp(k, "reicast_force_wince") == 0) {
+        return set_val(is_wince_or_coaster ? "enabled" : "disabled");
     }
     if (std::strcmp(k, "reicast_threaded_rendering") == 0) {
         return set_val("enabled");
@@ -592,7 +627,7 @@ static bool get_core_variable(StormDreamContext* ctx, struct retro_variable* var
         return set_val("disabled");
     }
     if (std::strcmp(k, "reicast_delay_frame_swapping") == 0) {
-        return set_val("disabled");
+        return set_val(is_wince_or_coaster ? "disabled" : "enabled");
     }
     if (std::strcmp(k, "odin_renderer") == 0) {
         return set_val("opengl");
@@ -606,11 +641,26 @@ static bool get_core_variable(StormDreamContext* ctx, struct retro_variable* var
     if (std::strcmp(k, "reicast_linked_vmu_storage") == 0) {
         return set_val("disabled");
     }
+    if (std::strcmp(k, "reicast_vmu1_screen_display") == 0) {
+        return set_val("enabled");
+    }
     if (std::strcmp(k, "reicast_hle_bios") == 0) {
         return set_val("disabled");
     }
     if (std::strcmp(k, "reicast_auto_skip_frame") == 0) {
+        const bool naomi2 = (ctx->rom_info.platform == STORM_PLATFORM_NAOMI2);
+        return set_val((naomi2 || ctx->frame_skip > 0) ? "some" : "disabled");
+    }
+    if (std::strcmp(k, "reicast_frame_skipping") == 0) {
+        if (ctx->frame_skip > 0) {
+            std::snprintf(val_buf, sizeof(val_buf), "%d", std::clamp(ctx->frame_skip, 1, 6));
+            var->value = val_buf;
+            return true;
+        }
         return set_val("disabled");
+    }
+    if (std::strcmp(k, "reicast_sh4clock") == 0) {
+        return set_val("100");
     }
     if (std::strcmp(k, "reicast_anisotropic_filtering") == 0) {
         return set_val("2");
@@ -623,6 +673,24 @@ static bool get_core_variable(StormDreamContext* ctx, struct retro_variable* var
     }
     if (std::strcmp(k, "reicast_allow_service_buttons") == 0) {
         return set_val("enabled");
+    }
+    if (std::strcmp(k, "reicast_force_freeplay") == 0) {
+        return set_val("enabled");
+    }
+    if (std::strcmp(k, "reicast_analog_stick_deadzone") == 0) {
+        return set_val("15%");
+    }
+    if (std::strcmp(k, "reicast_trigger_deadzone") == 0) {
+        return set_val("15%");
+    }
+    if (std::strcmp(k, "reicast_digital_triggers") == 0) {
+        return set_val("disabled");
+    }
+    if (std::strcmp(k, "reicast_device_port1_slot1") == 0 || std::strcmp(k, "reicast_device_port2_slot1") == 0) {
+        return set_val("VMU");
+    }
+    if (std::strcmp(k, "reicast_device_port1_slot2") == 0 || std::strcmp(k, "reicast_device_port2_slot2") == 0) {
+        return set_val("Purupuru");
     }
     return false;
 }
@@ -924,6 +992,106 @@ static void sync_jvs_state(StormDreamContext* ctx) {
     ctx->jvs_mapper.updateInput(st);
 }
 
+struct NetplaySavedInputs {
+    bool applied = false;
+    uint32_t keys[2] = {0, 0};
+    int16_t sx[2] = {0, 0};
+    int16_t sy[2] = {0, 0};
+    uint8_t lt[2] = {0, 0};
+    uint8_t rt[2] = {0, 0};
+};
+
+static NetplaySavedInputs netplay_begin_frame_sync(StormDreamContext* ctx) {
+    NetplaySavedInputs saved{};
+    if (!ctx || !ctx->netplay.is_active()) return saved;
+    const int mode = ctx->netplay.active_mode();
+    if (mode < storm::STORM_MP_LAN_HOST) return saved;
+
+    const int local_slot = std::clamp(ctx->netplay.active_player_slot(), 0, 1);
+    for (int p = 0; p < 2; ++p) {
+        saved.keys[p] = ctx->player_keys[p];
+        saved.sx[p] = ctx->stick_x[p];
+        saved.sy[p] = ctx->stick_y[p];
+        saved.lt[p] = ctx->l_trig[p];
+        saved.rt[p] = ctx->r_trig[p];
+    }
+
+    const uint32_t local_mask = saved.keys[0];
+    const uint16_t local_sx = static_cast<uint16_t>(saved.sx[0]);
+    const uint16_t local_sy = static_cast<uint16_t>(saved.sy[0]);
+    storm::StormMpPacket out_pkt{};
+    out_pkt.frame = ctx->netplay_frame_counter++;
+    out_pkt.channel = 0;
+    out_pkt.player_slot = static_cast<uint8_t>(local_slot);
+    out_pkt.payload = {
+        static_cast<uint8_t>(local_mask & 0xFFu),
+        static_cast<uint8_t>((local_mask >> 8) & 0xFFu),
+        static_cast<uint8_t>((local_mask >> 16) & 0xFFu),
+        static_cast<uint8_t>((local_mask >> 24) & 0xFFu),
+        static_cast<uint8_t>(local_sx & 0xFFu),
+        static_cast<uint8_t>((local_sx >> 8) & 0xFFu),
+        static_cast<uint8_t>(local_sy & 0xFFu),
+        static_cast<uint8_t>((local_sy >> 8) & 0xFFu),
+        saved.lt[0],
+        saved.rt[0],
+    };
+    ctx->netplay.send_packet(out_pkt);
+
+    storm::StormMpPacket in_pkt{};
+    while (ctx->netplay.poll_packet(in_pkt)) {
+        if (in_pkt.channel == 0 && in_pkt.payload.size() >= 4 && in_pkt.player_slot < 4 && in_pkt.player_slot != local_slot) {
+            const uint8_t s = in_pkt.player_slot;
+            ctx->netplay_remote_keys[s] = static_cast<uint32_t>(in_pkt.payload[0]) |
+                                          (static_cast<uint32_t>(in_pkt.payload[1]) << 8) |
+                                          (static_cast<uint32_t>(in_pkt.payload[2]) << 16) |
+                                          (static_cast<uint32_t>(in_pkt.payload[3]) << 24);
+            if (in_pkt.payload.size() >= 10) {
+                ctx->netplay_remote_stick_x[s] = static_cast<int16_t>(
+                    static_cast<uint16_t>(in_pkt.payload[4]) | (static_cast<uint16_t>(in_pkt.payload[5]) << 8));
+                ctx->netplay_remote_stick_y[s] = static_cast<int16_t>(
+                    static_cast<uint16_t>(in_pkt.payload[6]) | (static_cast<uint16_t>(in_pkt.payload[7]) << 8));
+                ctx->netplay_remote_l_trig[s] = in_pkt.payload[8];
+                ctx->netplay_remote_r_trig[s] = in_pkt.payload[9];
+            }
+        }
+    }
+
+    if (local_slot == 1) {
+        ctx->player_keys[1] = saved.keys[0] | saved.keys[1];
+        ctx->stick_x[1] = saved.sx[0];
+        ctx->stick_y[1] = saved.sy[0];
+        ctx->l_trig[1] = saved.lt[0];
+        ctx->r_trig[1] = saved.rt[0];
+
+        ctx->player_keys[0] = ctx->netplay_remote_keys[0];
+        ctx->stick_x[0] = ctx->netplay_remote_stick_x[0];
+        ctx->stick_y[0] = ctx->netplay_remote_stick_y[0];
+        ctx->l_trig[0] = ctx->netplay_remote_l_trig[0];
+        ctx->r_trig[0] = ctx->netplay_remote_r_trig[0];
+    } else {
+        ctx->player_keys[1] = saved.keys[1] | ctx->netplay_remote_keys[1];
+        if (saved.sx[1] == 0 && saved.sy[1] == 0) {
+            ctx->stick_x[1] = ctx->netplay_remote_stick_x[1];
+            ctx->stick_y[1] = ctx->netplay_remote_stick_y[1];
+        }
+        if (saved.lt[1] == 0) ctx->l_trig[1] = ctx->netplay_remote_l_trig[1];
+        if (saved.rt[1] == 0) ctx->r_trig[1] = ctx->netplay_remote_r_trig[1];
+    }
+    saved.applied = true;
+    return saved;
+}
+
+static void netplay_end_frame_sync(StormDreamContext* ctx, const NetplaySavedInputs& saved) {
+    if (!ctx || !saved.applied) return;
+    for (int p = 0; p < 2; ++p) {
+        ctx->player_keys[p] = saved.keys[p];
+        ctx->stick_x[p] = saved.sx[p];
+        ctx->stick_y[p] = saved.sy[p];
+        ctx->l_trig[p] = saved.lt[p];
+        ctx->r_trig[p] = saved.rt[p];
+    }
+}
+
 static void unload_backend_locked(StormDreamContext* ctx) {
     if (!ctx) return;
     if (ctx->rom_loaded && !ctx->is_vmu_standalone && !ctx->is_hikaru_bridge && ctx->libretro.lib.is_loaded()) {
@@ -998,7 +1166,7 @@ static int init_vmu_standalone_locked(StormDreamContext* ctx, const char* vname)
     }
     if (!ctx->rom_data.empty()) {
         std::string ext = to_lower_ext(vname);
-        if (!ctx->vmu_core.loadImage(ctx->rom_data.data(), ctx->rom_data.size(), ext)) {
+        if (!ctx->vmu_core.loadImage(ctx->rom_data.data(), ctx->rom_data.size(), ext, true)) {
             return -2;
         }
     }
@@ -1288,7 +1456,7 @@ STORM_DREAM_API void storm_dream_get_default_config(StormDreamConfig* out_cfg) {
     out_cfg->resolution_scale = 2;
     out_cfg->widescreen_hack = 0;
     out_cfg->per_pixel_alpha = 0;
-    out_cfg->cable_type = 1; /* TV (RGB) */
+    out_cfg->cable_type = 2; /* TV (Composite) */
     out_cfg->vmu_palette = STORM_VMU_PALETTE_CLASSIC_GREEN;
     out_cfg->enable_vmu_audio = 1;
     out_cfg->fsr_mode = 2; // FSR 3.1
@@ -1519,10 +1687,19 @@ STORM_DREAM_API int storm_dream_get_vmu_lcd(const StormDreamContext* ctx, uint32
     return ctx->vmu_core.isLcdEnabled() ? 1 : 0;
 }
 
-STORM_DREAM_API void storm_dream_vmu_set_buttons(StormDreamContext* ctx, uint8_t vmu_btn_mask) {
+STORM_DREAM_API void storm_dream_vmu_set_buttons(StormDreamContext* ctx, uint32_t vmu_btn_mask) {
     if (!ctx) return;
-    ctx->vmu_buttons = vmu_btn_mask;
-    ctx->vmu_core.setButtons(vmu_btn_mask);
+    uint8_t vm = static_cast<uint8_t>(vmu_btn_mask & 0xFFu);
+    if (vmu_btn_mask & STORM_KEY_UP)        vm |= storm::vmu::BtnUp;
+    if (vmu_btn_mask & STORM_KEY_DOWN)      vm |= storm::vmu::BtnDown;
+    if (vmu_btn_mask & STORM_KEY_LEFT)      vm |= storm::vmu::BtnLeft;
+    if (vmu_btn_mask & STORM_KEY_RIGHT)     vm |= storm::vmu::BtnRight;
+    if (vmu_btn_mask & STORM_KEY_A)         vm |= storm::vmu::BtnA;
+    if (vmu_btn_mask & STORM_KEY_B)         vm |= storm::vmu::BtnB;
+    if (vmu_btn_mask & STORM_KEY_VMU_MODE)  vm |= storm::vmu::BtnMode;
+    if (vmu_btn_mask & STORM_KEY_VMU_SLEEP) vm |= storm::vmu::BtnSleep;
+    ctx->vmu_buttons = vm;
+    ctx->vmu_core.setButtons(vm);
 }
 
 STORM_DREAM_API int storm_dream_vmu_sync_file(StormDreamContext* ctx, const char* vmu_path, int save_to_disk) {
@@ -1622,10 +1799,12 @@ STORM_DREAM_API int storm_dream_run_frame(StormDreamContext* ctx) {
 
     if (ctx->is_hikaru_bridge) {
         ++ctx->hikaru_frame_counter;
+        const NetplaySavedInputs np_saved = netplay_begin_frame_sync(ctx);
         sync_jvs_state(ctx);
         ctx->raw_rgba_buf.resize(640u * 480u);
         storm::hikaru::renderHikaruTelemetryFrame(
             ctx->hikaru_boot, ctx->jvs_mapper, ctx->hikaru_frame_counter, ctx->raw_rgba_buf.data());
+        netplay_end_frame_sync(ctx, np_saved);
         if (ctx->coin_frames > 0) --ctx->coin_frames;
 
         constexpr size_t kFrames = 735;
@@ -1655,6 +1834,8 @@ STORM_DREAM_API int storm_dream_run_frame(StormDreamContext* ctx) {
     if (!ctx->libretro.lib.is_loaded()) return -1;
     g_active_ctx = ctx;
 
+    const NetplaySavedInputs np_saved = netplay_begin_frame_sync(ctx);
+
     if (ctx->is_hikaru) {
         sync_jvs_state(ctx);
     }
@@ -1671,6 +1852,7 @@ STORM_DREAM_API int storm_dream_run_frame(StormDreamContext* ctx) {
     }
 
     ctx->libretro.run();
+    netplay_end_frame_sync(ctx, np_saved);
 
     if (ctx->coin_frames > 0) --ctx->coin_frames;
 
@@ -2197,7 +2379,14 @@ STORM_DREAM_API int storm_dream_netplay_get_status(const StormDreamContext* ctx,
 }
 
 STORM_DREAM_API void storm_dream_netplay_stop(StormDreamContext* ctx) {
-    if (ctx) ctx->netplay.stop();
+    if (!ctx) return;
+    ctx->netplay.stop();
+    ctx->netplay_frame_counter = 0;
+    std::memset(ctx->netplay_remote_keys, 0, sizeof(ctx->netplay_remote_keys));
+    std::memset(ctx->netplay_remote_stick_x, 0, sizeof(ctx->netplay_remote_stick_x));
+    std::memset(ctx->netplay_remote_stick_y, 0, sizeof(ctx->netplay_remote_stick_y));
+    std::memset(ctx->netplay_remote_l_trig, 0, sizeof(ctx->netplay_remote_l_trig));
+    std::memset(ctx->netplay_remote_r_trig, 0, sizeof(ctx->netplay_remote_r_trig));
 }
 
 STORM_DREAM_API int storm_dream_netplay_send_input(StormDreamContext* ctx, uint32_t frame, uint8_t player_slot, uint32_t pad_mask) {

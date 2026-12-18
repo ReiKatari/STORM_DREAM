@@ -156,6 +156,8 @@ object SgwVersionMatcher {
             u == "EU" || u == "EUR" || u == "EUROPE" || u == "E" || "EUROPE" in u -> "EU"
             u == "JP" || u == "JPN" || u == "JAPAN" || u == "J" || "JAPAN" in u -> "JP"
             u == "WW" || u == "WORLD" || u == "W" || u == "WLD" || "WORLD" in u -> "WW"
+            u == "BR" || u == "BRA" || u == "BRAZIL" || "BRAZIL" in u -> "BR"
+            u == "KR" || u == "KOR" || u == "KOREA" || "KOREA" in u -> "KR"
             u == "AU" || u == "AUS" || u == "AUSTRALIA" || "AUSTRALIA" in u -> "AU"
             u == "RU" || u == "RUS" || u == "RUSSIA" || "RUSSIA" in u -> "RU"
             else -> null
@@ -905,6 +907,8 @@ object SgwVersionMatcher {
             "EU", "EUR", "EUROPE", "E" -> "EU"
             "JP", "JPN", "JAPAN", "J" -> "JP"
             "WW", "WORLD", "W", "WLD" -> "WW"
+            "BR", "BRA", "BRAZIL" -> "BR"
+            "KR", "KOR", "KOREA" -> "KR"
             "AU", "AUS", "AUSTRALIA" -> "AU"
             "RU", "RUS", "RUSSIA" -> "RU"
             else -> null

@@ -111,7 +111,7 @@ public sealed class StormInternetRelayClient : IDisposable
                 ? new ReadOnlySpan<byte>(payload, payloadLen).ToArray()
                 : [];
             EnqueueOutboundPacket(frame, channel, playerSlot, flags, data);
-            return 0;
+            return 1;
         };
     }
 

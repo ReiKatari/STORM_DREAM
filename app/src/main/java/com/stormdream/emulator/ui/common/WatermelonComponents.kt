@@ -1,6 +1,13 @@
 package com.stormdream.emulator.ui.common
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Image
+import androidx.compose.material.DropdownMenu
+import androidx.compose.material.DropdownMenuItem
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -294,15 +301,20 @@ fun Modifier.stormAllSystemBarsPadding(): Modifier = composed {
     this.windowInsetsPadding(stormAllSystemBarsInsets())
 }
 
-val StormBackButtonSize: Dp = 44.dp
+val StormBackButtonPortraitSize: Dp = 42.dp
+val StormBackButtonLandscapeSize: Dp = 38.dp
+val StormBackButtonSize: Dp = StormBackButtonPortraitSize
 val StormBackButtonIconSize: Dp = 20.dp
-val StormBackButtonTopPadding: Dp = 12.dp
-val StormBackButtonBottomPadding: Dp = 16.dp
-val StormModalBackBarReservedHeight: Dp = StormBackButtonSize + StormBackButtonBottomPadding + 16.dp
+val StormBackButtonLandscapeIconSize: Dp = 19.dp
+val StormBackButtonTopPadding: Dp = 5.dp
+val StormBackButtonBottomPadding: Dp = 6.dp
+val StormModalBackBarReservedHeight: Dp = StormBackButtonPortraitSize + StormBackButtonBottomPadding + 6.dp
+val StormModalBackBarLandscapeReservedHeight: Dp = StormBackButtonLandscapeSize + StormBackButtonBottomPadding + 4.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StormDialogImmersiveEffect() {
+fun StormDialogImmersiveEffect(onBack: (() -> Unit)? = null) {
+    StormDialogGamepadInputEffect(onBack = onBack)
     val view = LocalView.current
     val context = LocalContext.current
     val dialogWindow = (view.parent as? DialogWindowProvider)?.window
@@ -382,13 +394,17 @@ fun StormPopupImmersiveEffect() {
 fun UnifiedBackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = StormBackButtonSize,
-    iconSize: Dp = StormBackButtonIconSize,
+    size: Dp = Dp.Unspecified,
+    iconSize: Dp = Dp.Unspecified,
 ) {
     val colors = watermelon
+    val cfg = LocalConfiguration.current
+    val isLandscape = cfg.screenWidthDp > cfg.screenHeightDp
+    val resolvedSize = if (size != Dp.Unspecified) size else if (isLandscape) StormBackButtonLandscapeSize else StormBackButtonPortraitSize
+    val resolvedIconSize = if (iconSize != Dp.Unspecified) iconSize else if (isLandscape) StormBackButtonLandscapeIconSize else StormBackButtonIconSize
     Box(
         modifier = modifier
-            .size(size)
+            .size(resolvedSize)
             .clip(CircleShape)
             .background(colors.surface2)
             .border(1.5.dp, colors.green, CircleShape)
@@ -399,7 +415,7 @@ fun UnifiedBackButton(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
             contentDescription = stringResource(R.string.back),
             tint = colors.text,
-            modifier = Modifier.size(iconSize),
+            modifier = Modifier.size(resolvedIconSize),
         )
     }
 }
@@ -411,9 +427,13 @@ fun StormBottomBackBar(
     backgroundColor: Color = watermelon.bg,
     showDivider: Boolean = false,
     applyNavigationBarPadding: Boolean = true,
-    size: Dp = StormBackButtonSize,
-    iconSize: Dp = StormBackButtonIconSize,
+    size: Dp = Dp.Unspecified,
+    iconSize: Dp = Dp.Unspecified,
 ) {
+    val cfg = LocalConfiguration.current
+    val isLandscape = cfg.screenWidthDp > cfg.screenHeightDp
+    val vertPad = if (isLandscape) 4.dp else StormBackButtonTopPadding
+    val botPad = if (isLandscape) 4.dp else StormBackButtonBottomPadding
     Column(modifier = modifier.fillMaxWidth().background(backgroundColor)) {
         if (showDivider) {
             WatermelonRowSeparator()
@@ -423,7 +443,7 @@ fun StormBottomBackBar(
                 .fillMaxWidth()
                 .stormHorizontalSafePadding()
                 .let { if (applyNavigationBarPadding) it.stormBottomSystemBarPadding() else it }
-                .padding(top = StormBackButtonTopPadding, bottom = StormBackButtonBottomPadding),
+                .padding(top = vertPad, bottom = botPad),
             contentAlignment = Alignment.Center,
         ) {
             UnifiedBackButton(onClick = onBack, size = size, iconSize = iconSize)
@@ -439,6 +459,10 @@ fun StormModalDialog(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = watermelon
+    val cfg = LocalConfiguration.current
+    val isLandscape = cfg.screenWidthDp > cfg.screenHeightDp
+    val reservedBottom = if (isLandscape) StormModalBackBarLandscapeReservedHeight else StormModalBackBarReservedHeight
+    val outerVertPad = if (isLandscape) 4.dp else StormBackButtonBottomPadding
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(
@@ -463,10 +487,10 @@ fun StormModalDialog(
                     .stormTopSystemBarPadding()
                     .stormHorizontalSafePadding()
                     .padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 12.dp,
-                        bottom = if (showBottomBackButton) StormModalBackBarReservedHeight else StormBackButtonBottomPadding,
+                        start = if (isLandscape) 12.dp else 16.dp,
+                        end = if (isLandscape) 12.dp else 16.dp,
+                        top = if (isLandscape) 4.dp else 10.dp,
+                        bottom = if (showBottomBackButton) reservedBottom else outerVertPad,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -488,7 +512,7 @@ fun StormModalDialog(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .stormHorizontalSafePadding()
-                        .padding(bottom = StormBackButtonBottomPadding),
+                        .padding(bottom = outerVertPad),
                     contentAlignment = Alignment.Center,
                 ) {
                     UnifiedBackButton(onClick = onDismissRequest)
@@ -1143,12 +1167,16 @@ fun StormDsDialogScaffold(
     maxWidth: Dp = 760.dp,
     maxHeightFraction: Float = 0.85f,
     fillHeight: Boolean = true,
+    fullScreen: Boolean = false,
     showBottomBackButton: Boolean = true,
     headerAction: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = watermelon
-    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val configuration = LocalConfiguration.current
+    val screenHeightDp = configuration.screenHeightDp
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+    val effectiveFullScreen = fullScreen || isLandscape
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -1166,44 +1194,60 @@ fun StormDsDialogScaffold(
                     indication = null,
                     onClick = onDismiss,
                 ),
-            contentAlignment = if (fillHeight) Alignment.BottomCenter else Alignment.Center,
+            contentAlignment = if (fillHeight || effectiveFullScreen) Alignment.BottomCenter else Alignment.Center,
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .widthIn(max = maxWidth)
-                    .fillMaxWidth()
+                    .then(if (effectiveFullScreen) Modifier.fillMaxSize() else Modifier.widthIn(max = maxWidth).fillMaxWidth())
                     .navigationBarsPadding()
                     .stormTopSystemBarPadding()
                     .stormHorizontalSafePadding()
-                    .padding(bottom = 16.dp)
+                    .padding(
+                        top = if (isLandscape) 4.dp else 6.dp,
+                        bottom = if (isLandscape) 4.dp else 6.dp,
+                    )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {},
                     ),
             ) {
-                val cardHeightModifier = if (fillHeight) {
-                    Modifier.fillMaxHeight(maxHeightFraction)
-                } else {
-                    Modifier.heightIn(max = (screenHeightDp * maxHeightFraction).dp)
+                val cardHeightModifier = when {
+                    effectiveFullScreen -> Modifier.fillMaxHeight()
+                    fillHeight -> Modifier.fillMaxHeight(maxHeightFraction)
+                    else -> Modifier.heightIn(max = (screenHeightDp * maxHeightFraction).dp)
                 }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f, fill = false)
+                        .weight(1f, fill = effectiveFullScreen)
                         .then(cardHeightModifier)
-                        .padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 12.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .padding(
+                            start = if (effectiveFullScreen) 6.dp else 14.dp,
+                            end = if (effectiveFullScreen) 6.dp else 14.dp,
+                            top = if (isLandscape) 4.dp else if (effectiveFullScreen) 4.dp else 14.dp,
+                            bottom = if (isLandscape) 4.dp else 6.dp,
+                        )
+                        .clip(RoundedCornerShape(if (effectiveFullScreen) 16.dp else 20.dp))
                         .background(colors.surface)
-                        .border(1.2.dp, colors.line, RoundedCornerShape(20.dp)),
+                        .border(1.2.dp, colors.line, RoundedCornerShape(if (effectiveFullScreen) 16.dp else 20.dp)),
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (effectiveFullScreen) Modifier.fillMaxHeight() else Modifier),
+                    ) {
                         Row(
                             verticalAlignment = Alignment.Top,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
+                                .padding(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    top = if (isLandscape) 8.dp else 12.dp,
+                                    bottom = if (isLandscape) 8.dp else 10.dp,
+                                ),
                         ) {
                             Box(
                                 modifier = Modifier
@@ -1422,3 +1466,152 @@ val DREAM_LEGACY_PALETTE_RES_IDS: List<Int> = listOf(
     R.string.nes_palette_smooth_fbx,
     R.string.nes_palette_composite,
 )
+
+data class StormDropdownOption<T>(
+    val value: T,
+    val label: String,
+    @DrawableRes val iconRes: Int? = null,
+    val iconVector: ImageVector? = null,
+    val badgeText: String? = null,
+)
+
+@Composable
+fun <T> StormIconDropdown(
+    options: List<StormDropdownOption<T>>,
+    selectedValue: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    accentBorder: Color? = null,
+) {
+    val colors = watermelon
+    var expanded by remember { mutableStateOf(false) }
+    val selectedOpt = options.firstOrNull { it.value == selectedValue } ?: options.firstOrNull()
+    val borderCol = accentBorder ?: colors.green.copy(alpha = 0.55f)
+
+    Box(modifier = modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 42.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.surface2)
+                .border(1.dp, borderCol, RoundedCornerShape(12.dp))
+                .clickable { expanded = true }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            if (selectedOpt?.iconRes != null) {
+                Image(
+                    painter = painterResource(selectedOpt.iconRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+            } else if (selectedOpt?.iconVector != null) {
+                Icon(
+                    imageVector = selectedOpt.iconVector,
+                    contentDescription = null,
+                    tint = colors.green,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                text = selectedOpt?.label.orEmpty(),
+                color = colors.text,
+                fontFamily = SpaceGrotesk,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (!selectedOpt?.badgeText.isNullOrBlank()) {
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = selectedOpt?.badgeText.orEmpty(),
+                    color = colors.green,
+                    fontFamily = WatermelonMono,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = colors.green,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(colors.surface),
+        ) {
+            StormPopupImmersiveEffect()
+            options.forEach { opt ->
+                val sel = opt.value == selectedValue
+                DropdownMenuItem(
+                    onClick = {
+                        expanded = false
+                        onSelect(opt.value)
+                    },
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().widthIn(min = 210.dp),
+                    ) {
+                        if (opt.iconRes != null) {
+                            Image(
+                                painter = painterResource(opt.iconRes),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                        } else if (opt.iconVector != null) {
+                            Icon(
+                                imageVector = opt.iconVector,
+                                contentDescription = null,
+                                tint = if (sel) colors.green else colors.text2,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(
+                            text = opt.label,
+                            color = if (sel) colors.green else colors.text,
+                            fontFamily = SpaceGrotesk,
+                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (!opt.badgeText.isNullOrBlank()) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = opt.badgeText,
+                                color = colors.text2,
+                                fontFamily = WatermelonMono,
+                                fontSize = 11.sp,
+                            )
+                        }
+                        if (sel) {
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = colors.green,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

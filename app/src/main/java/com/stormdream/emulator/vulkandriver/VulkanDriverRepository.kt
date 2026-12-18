@@ -27,13 +27,13 @@ object VulkanDriverRepository {
     private const val CACHE_TTL_MS = 30L * 60L * 1000L
     private const val RELEASES_PER_PAGE = 12
     private const val MAX_CONCURRENT_REQUESTS = 4
-    const val USER_AGENT = "STORM-NES/1.0.2 (Android)"
+    const val USER_AGENT = "STORM-DREAM/1.3.0 (Android)"
 
     val STORM_DRIVER_MIRRORS: List<String> = listOf(
-        "https://stormgamesworld.ru/uploads/programs/STORM_DRIVER/STORM_DRIVER_12.0.0.zip",
-        "https://github.com/ReiKatari/STORM_DRIVER/releases/download/12.0.0/STORM_DRIVER_12.0.0.zip",
-        "https://media.githubusercontent.com/media/ReiKatari/STORM_GAMES_WORLD/main/Files/STORM_DRIVER_12.0.0.zip",
-        "https://github.com/ReiKatari/STORM_GAMES_WORLD/raw/main/Files/STORM_DRIVER_12.0.0.zip",
+        "https://stormgamesworld.ru/uploads/programs/STORM_DRIVER/STORM_DRIVER_13.0.0.zip",
+        "https://github.com/ReiKatari/STORM_DRIVER/releases/download/13.0.0/STORM_DRIVER_13.0.0.zip",
+        "https://media.githubusercontent.com/media/ReiKatari/STORM_GAMES_WORLD/main/Files/STORM_DRIVER_13.0.0.zip",
+        "https://github.com/ReiKatari/STORM_GAMES_WORLD/raw/main/Files/STORM_DRIVER_13.0.0.zip",
     )
 
     val ALL_REPOSITORIES: List<VulkanDriverRepoSpec> = listOf(
@@ -174,7 +174,7 @@ object VulkanDriverRepository {
     private val ADRENO_8XX_TOKEN_REGEX = Regex("(^|[^a-z0-9])(825|829|830|840|845|850|a830|a840|a8xx|gen8|8elite|sm8750|sm8850)([^a-z0-9]|$)")
 
     fun readGraphicsTelemetry(context: Context): GraphicsTelemetry {
-        val drvPath = runCatching { com.stormdream.emulator.data.GbcaPrefs.coreConfigState.value.customVulkanDriverPath }.getOrDefault("")
+        val drvPath = runCatching { com.stormdream.emulator.data.DreamPrefs.coreConfigState.value.customVulkanDriverPath }.getOrDefault("")
         val natDir = context.applicationInfo?.nativeLibraryDir.orEmpty()
         val tmpDir = context.cacheDir?.absolutePath.orEmpty()
         val rawVk = runCatching { NativeCore.nativeGetVulkanInfoWithDriver(drvPath, natDir, tmpDir) }

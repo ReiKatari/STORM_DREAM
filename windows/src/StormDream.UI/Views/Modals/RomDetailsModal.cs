@@ -22,7 +22,7 @@ namespace StormDream.UI.Views.Modals;
 
 public class RomDetailsModal : AuroraGlassCard
 {
-    private readonly GbcaRomRecord _rom;
+    private readonly DreamRomRecord _rom;
     private readonly WrapPanel _tabBar;
     private readonly ContentControl _tabContent;
     private readonly TextBlock _headerTitle;
@@ -32,7 +32,7 @@ public class RomDetailsModal : AuroraGlassCard
 
     public event Action? CloseRequested;
 
-    public RomDetailsModal(GbcaRomRecord rom, int initialTab = 0)
+    public RomDetailsModal(DreamRomRecord rom, int initialTab = 0)
     {
         _rom = rom;
         _selectedTab = initialTab;
@@ -75,10 +75,10 @@ public class RomDetailsModal : AuroraGlassCard
         mainGrid.Children.Add(header);
 
         _tabBar = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
-        AddTabHeader(0, AuroraIconKind.InfoCrystal, GbcaLoc.T("RomDetailsTabInfo"));
-        AddTabHeader(1, AuroraIconKind.CheatMatrix, GbcaLoc.T("InspectorBtnCheats"));
-        AddTabHeader(2, AuroraIconKind.TrophyCrown, GbcaLoc.T("RomDetailsTabAchievements"));
-        AddTabHeader(3, AuroraIconKind.SaveSlotRibbon, GbcaLoc.T("RomDetailsTabSaves"));
+        AddTabHeader(0, AuroraIconKind.InfoCrystal, DreamLoc.T("RomDetailsTabInfo"));
+        AddTabHeader(1, AuroraIconKind.CheatMatrix, DreamLoc.T("InspectorBtnCheats"));
+        AddTabHeader(2, AuroraIconKind.TrophyCrown, DreamLoc.T("RomDetailsTabAchievements"));
+        AddTabHeader(3, AuroraIconKind.SaveSlotRibbon, DreamLoc.T("RomDetailsTabSaves"));
         mainGrid.Children.Add(_tabBar);
         Grid.SetRow(_tabBar, 1);
 
@@ -88,14 +88,14 @@ public class RomDetailsModal : AuroraGlassCard
 
         Content = mainGrid;
 
-        GbcaLoc.LanguageChanged += _ => Dispatcher.UIThread.Post(() =>
+        DreamLoc.LanguageChanged += _ => Dispatcher.UIThread.Post(() =>
         {
             if (_tabLabels.Count >= 4)
             {
-                _tabLabels[0].Text = GbcaLoc.T("RomDetailsTabInfo");
-                _tabLabels[1].Text = GbcaLoc.T("InspectorBtnCheats");
-                _tabLabels[2].Text = GbcaLoc.T("RomDetailsTabAchievements");
-                _tabLabels[3].Text = GbcaLoc.T("RomDetailsTabSaves");
+                _tabLabels[0].Text = DreamLoc.T("RomDetailsTabInfo");
+                _tabLabels[1].Text = DreamLoc.T("InspectorBtnCheats");
+                _tabLabels[2].Text = DreamLoc.T("RomDetailsTabAchievements");
+                _tabLabels[3].Text = DreamLoc.T("RomDetailsTabSaves");
             }
             LoadTab(_selectedTab);
         });
@@ -171,14 +171,14 @@ public class RomDetailsModal : AuroraGlassCard
         string ext = Path.GetExtension(sourceName).ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(ext)) ext = "-";
 
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("RomFieldTitle"), _rom.GetCleanTitleBeforeYear()));
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("RomFieldFile"), _rom.FilePath));
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("RomFieldExtension"), ext));
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("RomFieldPlatform"), _rom.PlatformShortName));
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("RomFieldHeader"), string.IsNullOrWhiteSpace(_rom.Title) ? "-" : _rom.Title));
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("RomFieldCode"), string.IsNullOrWhiteSpace(_rom.GameCode) ? "-" : _rom.GameCode));
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("RomFieldRegion"), GbcaLoc.LocalizeRegion(_rom.Region)));
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("RomFieldSize"), $"{BentoRomCard.FormatRomSize(_rom.RomSize)} ({_rom.RomSize} {GbcaLoc.T("UnitBytes")})"));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("RomFieldTitle"), _rom.GetCleanTitleBeforeYear()));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("RomFieldFile"), _rom.FilePath));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("RomFieldExtension"), ext));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("RomFieldPlatform"), _rom.PlatformShortName));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("RomFieldHeader"), string.IsNullOrWhiteSpace(_rom.Title) ? "-" : _rom.Title));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("RomFieldCode"), string.IsNullOrWhiteSpace(_rom.GameCode) ? "-" : _rom.GameCode));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("RomFieldRegion"), DreamLoc.LocalizeRegion(_rom.Region)));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("RomFieldSize"), $"{BentoRomCard.FormatRomSize(_rom.RomSize)} ({_rom.RomSize} {DreamLoc.T("UnitBytes")})"));
         stack.Children.Add(CreateMetaRow("CRC32:", _rom.Crc32Hex));
         stack.Children.Add(CreateMetaRow("MD5:", _rom.Md5));
 
@@ -186,7 +186,7 @@ public class RomDetailsModal : AuroraGlassCard
             ? _rom.RaHash
             : StormDreamUiState.Instance.RetroAchievements.ComputeRomHash(_rom.FilePath, _rom.Platform);
         _rom.RaHash = raHash;
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("RomFieldRaHash"), string.IsNullOrWhiteSpace(raHash) ? "-" : raHash));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("RomFieldRaHash"), string.IsNullOrWhiteSpace(raHash) ? "-" : raHash));
 
         var badges = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
         badges.Children.Add(BentoRomCard.CreateTagBadge(_rom.PlatformShortName, BentoRomCard.GetPlatformBadgeColor(_rom.Platform), true));
@@ -216,14 +216,14 @@ public class RomDetailsModal : AuroraGlassCard
             });
             updStack.Children.Add(new TextBlock
             {
-                Text = GbcaLoc.T("SgwSaveMigrationNote"),
+                Text = DreamLoc.T("SgwSaveMigrationNote"),
                 FontSize = 11,
                 Foreground = StormThemeBrushes.SecondaryText,
                 TextWrapping = TextWrapping.Wrap
             });
             var updBtnLabel = new TextBlock
             {
-                Text = GbcaLoc.T("BtnUpdateFromSgw"),
+                Text = DreamLoc.T("BtnUpdateFromSgw"),
                 FontSize = 12,
                 FontWeight = FontWeight.Bold,
                 Foreground = Brushes.White,
@@ -265,7 +265,7 @@ public class RomDetailsModal : AuroraGlassCard
                     else
                     {
                         updBtn.IsEnabled = true;
-                        updBtnLabel.Text = GbcaLoc.T("BtnUpdateFromSgw");
+                        updBtnLabel.Text = DreamLoc.T("BtnUpdateFromSgw");
                         if (!string.IsNullOrWhiteSpace(res.ErrorMessage))
                         {
                             StormDreamUiState.Instance.NotifyStatus(res.ErrorMessage);
@@ -276,6 +276,34 @@ public class RomDetailsModal : AuroraGlassCard
             updStack.Children.Add(updBtn);
             updCard.Child = updStack;
             stack.Children.Add(updCard);
+        }
+
+        if (!_rom.IsCloudSgw)
+        {
+            var delBtn = new AuroraVolumetricButton
+            {
+                Height = 34,
+                Margin = new Thickness(0, 8, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Padding = new Thickness(14, 0)
+            };
+            var delRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+            delRow.Children.Add(new AuroraVectorIcon { Kind = AuroraIconKind.TrashClean, Size = 14, CustomColorOverride = new SolidColorBrush(Color.Parse("#EF4444")) });
+            delRow.Children.Add(new TextBlock
+            {
+                Text = DreamLoc.T("RomActionDeleteGame"),
+                FontSize = 11.5,
+                FontWeight = FontWeight.Bold,
+                Foreground = new SolidColorBrush(Color.Parse("#EF4444")),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            delBtn.Content = delRow;
+            delBtn.Click += (_, _) =>
+            {
+                CloseRequested?.Invoke();
+                StormDreamUiState.Instance.RequestDeleteRom(_rom);
+            };
+            stack.Children.Add(delBtn);
         }
     }
 
@@ -293,7 +321,7 @@ public class RomDetailsModal : AuroraGlassCard
                 BorderThickness = new Thickness(1),
                 Child = new TextBlock
                 {
-                    Text = GbcaLoc.T("CheatsHardcoreLocked"),
+                    Text = DreamLoc.T("CheatsHardcoreLocked"),
                     FontSize = 11.5,
                     FontWeight = FontWeight.SemiBold,
                     Foreground = StormThemeBrushes.PrimaryText,
@@ -313,7 +341,7 @@ public class RomDetailsModal : AuroraGlassCard
             var list = cheats.Cheats;
             if (list.Count == 0)
             {
-                listPanel.Children.Add(new TextBlock { Text = GbcaLoc.T("CheatsNoneAdded"), FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText });
+                listPanel.Children.Add(new TextBlock { Text = DreamLoc.T("CheatsNoneAdded"), FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText });
                 return;
             }
 
@@ -355,21 +383,21 @@ public class RomDetailsModal : AuroraGlassCard
         RebuildList();
         stack.Children.Add(listPanel);
 
-        var nameBox = new TextBox { PlaceholderText = GbcaLoc.T("CheatNamePlaceholder"), Height = 32, IsEnabled = !cheatsBlocked };
-        var codeBox = new TextBox { PlaceholderText = GbcaLoc.T("CheatCodePlaceholder"), Height = 54, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, IsEnabled = !cheatsBlocked };
+        var nameBox = new TextBox { PlaceholderText = DreamLoc.T("CheatNamePlaceholder"), Height = 32, IsEnabled = !cheatsBlocked };
+        var codeBox = new TextBox { PlaceholderText = DreamLoc.T("CheatCodePlaceholder"), Height = 54, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, IsEnabled = !cheatsBlocked };
         var statusMsg = new TextBlock { FontSize = 11, Foreground = StormThemeBrushes.AccentSecondary, TextWrapping = TextWrapping.Wrap };
         var addBtn = new AuroraVolumetricButton { Height = 32, Width = 180, HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = !cheatsBlocked };
-        addBtn.Content = new TextBlock { Text = GbcaLoc.T("BtnAddCheatCode"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = StormThemeBrushes.PrimaryText, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        addBtn.Content = new TextBlock { Text = DreamLoc.T("BtnAddCheatCode"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = StormThemeBrushes.PrimaryText, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         addBtn.Click += (_, _) =>
         {
             string n = (nameBox.Text ?? string.Empty).Trim();
             string c = (codeBox.Text ?? string.Empty).Trim();
             if (string.IsNullOrWhiteSpace(n) || string.IsNullOrWhiteSpace(c))
             {
-                statusMsg.Text = GbcaLoc.T("CheatValidationEmpty");
+                statusMsg.Text = DreamLoc.T("CheatValidationEmpty");
                 return;
             }
-            cheats.AddCheat(new GbcaCheatEntry { Name = n, Code = c, Enabled = true }, romKey);
+            cheats.AddCheat(new DreamCheatEntry { Name = n, Code = c, Enabled = true }, romKey);
             StormDreamUiState.Instance.ApplyLiveCheats();
             nameBox.Text = string.Empty;
             codeBox.Text = string.Empty;
@@ -390,26 +418,26 @@ public class RomDetailsModal : AuroraGlassCard
             : ra.ComputeRomHash(_rom.FilePath, _rom.Platform);
         _rom.RaHash = raHash;
 
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("RomDetailsRaAccountRow"), ra.IsLoggedIn ? ra.Username : GbcaLoc.T("RaUiNotConnected")));
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("RomFieldRaHash"), string.IsNullOrWhiteSpace(raHash) ? "-" : raHash));
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("RomDetailsRaModeRow"), ra.IsHardcoreMode ? GbcaLoc.T("RaBadgeHardcore") : GbcaLoc.T("RaBadgeCasual")));
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("RomDetailsRaRichPresenceRow"), ra.IsRichPresenceEnabled ? GbcaLoc.T("CommonEnabled") : GbcaLoc.T("CommonDisabled")));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("RomDetailsRaAccountRow"), ra.IsLoggedIn ? ra.Username : DreamLoc.T("RaUiNotConnected")));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("RomFieldRaHash"), string.IsNullOrWhiteSpace(raHash) ? "-" : raHash));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("RomDetailsRaModeRow"), ra.IsHardcoreMode ? DreamLoc.T("RaBadgeHardcore") : DreamLoc.T("RaBadgeCasual")));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("RomDetailsRaRichPresenceRow"), ra.IsRichPresenceEnabled ? DreamLoc.T("CommonEnabled") : DreamLoc.T("CommonDisabled")));
 
         var statusLabel = new TextBlock { FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap };
         var btnRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 2) };
 
         var loadBtn = new AuroraVolumetricButton { Height = 32, Padding = new Thickness(12, 0), Margin = new Thickness(0, 0, 8, 4) };
-        loadBtn.Content = new TextBlock { Text = GbcaLoc.T("RomDetailsRaLoadBtn"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center };
+        loadBtn.Content = new TextBlock { Text = DreamLoc.T("RomDetailsRaLoadBtn"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center };
         loadBtn.Click += async (_, _) =>
         {
             if (!ra.IsLoggedIn)
             {
-                statusLabel.Text = GbcaLoc.T("RaUiSignInFirst");
+                statusLabel.Text = DreamLoc.T("RaUiSignInFirst");
                 return;
             }
             if (string.IsNullOrWhiteSpace(raHash))
             {
-                statusLabel.Text = GbcaLoc.Format("RaUiNoSetHashFmt", _rom.GetCleanTitleBeforeYear(), "-");
+                statusLabel.Text = DreamLoc.Format("RaUiNoSetHashFmt", _rom.GetCleanTitleBeforeYear(), "-");
                 return;
             }
             loadBtn.IsEnabled = false;
@@ -424,14 +452,14 @@ public class RomDetailsModal : AuroraGlassCard
                 }
                 else
                 {
-                    statusLabel.Text = GbcaLoc.Format("RaUiNoSetHashFmt", _rom.GetCleanTitleBeforeYear(), raHash);
+                    statusLabel.Text = DreamLoc.Format("RaUiNoSetHashFmt", _rom.GetCleanTitleBeforeYear(), raHash);
                 }
             });
         };
         btnRow.Children.Add(loadBtn);
 
         var openHubBtn = new AuroraVolumetricButton { Height = 32, Padding = new Thickness(12, 0), Margin = new Thickness(0, 0, 0, 4) };
-        openHubBtn.Content = new TextBlock { Text = GbcaLoc.T("RomDetailsRaOpenHubBtn"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = StormThemeBrushes.Accent, VerticalAlignment = VerticalAlignment.Center };
+        openHubBtn.Content = new TextBlock { Text = DreamLoc.T("RomDetailsRaOpenHubBtn"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = StormThemeBrushes.Accent, VerticalAlignment = VerticalAlignment.Center };
         openHubBtn.Click += (_, _) =>
         {
             CloseRequested?.Invoke();
@@ -451,7 +479,7 @@ public class RomDetailsModal : AuroraGlassCard
         {
             stack.Children.Add(new TextBlock
             {
-                Text = GbcaLoc.T("RomDetailsRaNoSessionHint"),
+                Text = DreamLoc.T("RomDetailsRaNoSessionHint"),
                 FontSize = 11.5,
                 Foreground = StormThemeBrushes.SecondaryText,
                 TextWrapping = TextWrapping.Wrap
@@ -461,7 +489,7 @@ public class RomDetailsModal : AuroraGlassCard
 
         stack.Children.Add(new TextBlock
         {
-            Text = $"{session.GameTitle}  |  {GbcaLoc.Format("RomDetailsRaSummaryFmt", session.UnlockedCount, session.TotalCount, session.EarnedPoints, session.TotalPoints)}",
+            Text = $"{session.GameTitle}  |  {DreamLoc.Format("RomDetailsRaSummaryFmt", session.UnlockedCount, session.TotalCount, session.EarnedPoints, session.TotalPoints)}",
             FontSize = 12,
             FontWeight = FontWeight.Bold,
             Foreground = StormThemeBrushes.Accent,
@@ -481,12 +509,12 @@ public class RomDetailsModal : AuroraGlassCard
             Margin = new Thickness(0, 2, 0, 2)
         };
         metricsGrid.Children.Add(CreateDualMetricCard(
-            GbcaLoc.T("RaMetricSoftcore"),
-            $"{softUnlocked}/{session.TotalCount} | {softPoints}/{session.TotalPoints} {GbcaLoc.T("UnitPts")}",
+            DreamLoc.T("RaMetricSoftcore"),
+            $"{softUnlocked}/{session.TotalCount} | {softPoints}/{session.TotalPoints} {DreamLoc.T("UnitPts")}",
             Color.Parse("#38BDF8")));
         var hardCard = CreateDualMetricCard(
-            GbcaLoc.T("RaMetricHardcore2x"),
-            $"{hardUnlocked}/{session.TotalCount} | {hardPoints2x}/{totalPoints2x} {GbcaLoc.T("UnitPts")}",
+            DreamLoc.T("RaMetricHardcore2x"),
+            $"{hardUnlocked}/{session.TotalCount} | {hardPoints2x}/{totalPoints2x} {DreamLoc.T("UnitPts")}",
             Color.Parse("#FBBF24"));
         Grid.SetColumn(hardCard, 1);
         metricsGrid.Children.Add(hardCard);
@@ -521,8 +549,8 @@ public class RomDetailsModal : AuroraGlassCard
             g.Children.Add(col);
 
             var right = new StackPanel { Spacing = 2, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-            right.Children.Add(new TextBlock { Text = $"{ach.Points} {GbcaLoc.T("UnitPts")}", FontSize = 11, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(amber), HorizontalAlignment = HorizontalAlignment.Right });
-            right.Children.Add(new TextBlock { Text = ach.UnlockedHardcore ? GbcaLoc.T("RaBadgeHardcore") : (ach.Unlocked ? GbcaLoc.T("RaBadgeCasual") : GbcaLoc.T("RaBadgeLocked")), FontSize = 9, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(badgeColor), HorizontalAlignment = HorizontalAlignment.Right });
+            right.Children.Add(new TextBlock { Text = $"{ach.Points} {DreamLoc.T("UnitPts")}", FontSize = 11, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(amber), HorizontalAlignment = HorizontalAlignment.Right });
+            right.Children.Add(new TextBlock { Text = ach.UnlockedHardcore ? DreamLoc.T("RaBadgeHardcore") : (ach.Unlocked ? DreamLoc.T("RaBadgeCasual") : DreamLoc.T("RaBadgeLocked")), FontSize = 9, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(badgeColor), HorizontalAlignment = HorizontalAlignment.Right });
             g.Children.Add(right);
             Grid.SetColumn(right, 1);
 
@@ -535,8 +563,8 @@ public class RomDetailsModal : AuroraGlassCard
     {
         string key = !string.IsNullOrWhiteSpace(_rom.FileName) ? _rom.FileName : _rom.GameCode;
         string savPath = StormDreamPaths.GetSaveFilePath(key);
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("RomFieldSavSave"), savPath));
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("RomFieldSavSize"), File.Exists(savPath) ? $"{new FileInfo(savPath).Length / 1024.0:0.1} {GbcaLoc.T("UnitKb")}" : GbcaLoc.T("RomSavNotCreated")));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("RomFieldSavSave"), savPath));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("RomFieldSavSize"), File.Exists(savPath) ? $"{new FileInfo(savPath).Length / 1024.0:0.1} {DreamLoc.T("UnitKb")}" : DreamLoc.T("RomSavNotCreated")));
 
         for (int i = 0; i < 10; i++)
         {
@@ -571,13 +599,13 @@ public class RomDetailsModal : AuroraGlassCard
             };
             g.Children.Add(thumbBox);
 
-            var slotLbl = new TextBlock { Text = GbcaLoc.Format("SlotNumberFmt", slot + 1), FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center };
+            var slotLbl = new TextBlock { Text = DreamLoc.Format("SlotNumberFmt", slot + 1), FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center };
             g.Children.Add(slotLbl);
             Grid.SetColumn(slotLbl, 1);
 
             var dt = new TextBlock
             {
-                Text = exists ? $"{new FileInfo(slotPath).Length / 1024.0:0.1} {GbcaLoc.T("UnitKb")} | {File.GetLastWriteTime(slotPath):dd.MM.yyyy HH:mm}" : GbcaLoc.T("SlotEmptyLabel"),
+                Text = exists ? $"{new FileInfo(slotPath).Length / 1024.0:0.1} {DreamLoc.T("UnitKb")} | {File.GetLastWriteTime(slotPath):dd.MM.yyyy HH:mm}" : DreamLoc.T("SlotEmptyLabel"),
                 FontSize = 11,
                 Foreground = StormThemeBrushes.SecondaryText,
                 VerticalAlignment = VerticalAlignment.Center,

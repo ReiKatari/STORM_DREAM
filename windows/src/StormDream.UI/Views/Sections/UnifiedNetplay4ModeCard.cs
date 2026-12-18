@@ -18,7 +18,7 @@ namespace StormDream.UI.Views.Sections;
 
 public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
 {
-    private readonly StormInternetRelayClient _relay = new("DREAM");
+    private StormInternetRelayClient _relay => StormDreamUiState.Instance.NetplayRelay;
     private readonly TextBlock _titleBlock;
     private readonly TextBlock _statusBlock;
     private readonly TextBlock _descBlock;
@@ -109,10 +109,9 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
         DetachedFromVisualTree += (_, _) =>
         {
             _statusTimer.Stop();
-            _relay.StopRelayLoop();
         };
 
-        GbcaLoc.LanguageChanged += _ => Dispatcher.UIThread.Post(ApplyLocalization);
+        DreamLoc.LanguageChanged += _ => Dispatcher.UIThread.Post(ApplyLocalization);
         StormThemeBrushes.BindTheme(this, ApplyLocalization);
         ApplyLocalization();
         UpdateModeVisibility();
@@ -122,27 +121,27 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
     private static string GetGameTitle()
     {
         string key = StormDreamUiState.Instance.Emulator.ActiveRomKey;
-        return string.IsNullOrWhiteSpace(key) ? "NES Session" : Path.GetFileNameWithoutExtension(key);
+        return string.IsNullOrWhiteSpace(key) ? "Dreamcast Session" : Path.GetFileNameWithoutExtension(key);
     }
 
     private void ApplyLocalization()
     {
-        _titleBlock.Text = GbcaLoc.T("Np4HubTitle");
+        _titleBlock.Text = DreamLoc.T("Np4HubTitle");
         int prev = _modeCombo.SelectedIndex;
         _modeCombo.ItemsSource = new[]
         {
-            GbcaLoc.T("Np4ModeLocal"),
-            GbcaLoc.T("Np4ModeLan"),
-            GbcaLoc.T("Np4ModeInternet"),
-            GbcaLoc.T("Np4ModeLocalNet"),
+            DreamLoc.T("Np4ModeLocal"),
+            DreamLoc.T("Np4ModeLan"),
+            DreamLoc.T("Np4ModeInternet"),
+            DreamLoc.T("Np4ModeLocalNet"),
         };
         _modeCombo.SelectedIndex = prev >= 0 ? prev : 0;
 
-        SetRowLabel(_roomNameRow, GbcaLoc.T("Np4RoomNameLabel"));
-        SetRowLabel(_playerNameRow, GbcaLoc.T("Np4PlayerNameLabel"));
-        SetRowLabel(_roomCodeRow, GbcaLoc.T("Np4RoomCodeLabel"));
-        SetRowLabel(_hostIpRow, GbcaLoc.T("Np4HostIpLabel"));
-        SetRowLabel(_portRow, GbcaLoc.T("Np4PortLabel"));
+        SetRowLabel(_roomNameRow, DreamLoc.T("Np4RoomNameLabel"));
+        SetRowLabel(_playerNameRow, DreamLoc.T("Np4PlayerNameLabel"));
+        SetRowLabel(_roomCodeRow, DreamLoc.T("Np4RoomCodeLabel"));
+        SetRowLabel(_hostIpRow, DreamLoc.T("Np4HostIpLabel"));
+        SetRowLabel(_portRow, DreamLoc.T("Np4PortLabel"));
         UpdateModeVisibility();
         RefreshStatusText();
     }
@@ -159,14 +158,14 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
 
         _descBlock.Text = _selectedMode switch
         {
-            UnifiedMultiplayerMode.Local => GbcaLoc.T("Np4LocalDesc"),
-            UnifiedMultiplayerMode.Lan => GbcaLoc.T("Np4LanDesc"),
-            UnifiedMultiplayerMode.Internet => GbcaLoc.T("Np4InternetDesc"),
-            _ => GbcaLoc.T("Np4LocalNetDesc"),
+            UnifiedMultiplayerMode.Local => DreamLoc.T("Np4LocalDesc"),
+            UnifiedMultiplayerMode.Lan => DreamLoc.T("Np4LanDesc"),
+            UnifiedMultiplayerMode.Internet => DreamLoc.T("Np4InternetDesc"),
+            _ => DreamLoc.T("Np4LocalNetDesc"),
         };
         _roomsHeader.Text = _selectedMode == UnifiedMultiplayerMode.Lan
-            ? GbcaLoc.T("Np4LanRoomsHeader")
-            : GbcaLoc.T("Np4SgwRoomsHeader");
+            ? DreamLoc.T("Np4LanRoomsHeader")
+            : DreamLoc.T("Np4SgwRoomsHeader");
 
         RebuildActionButtons();
     }
@@ -177,21 +176,21 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
         switch (_selectedMode)
         {
             case UnifiedMultiplayerMode.Local:
-                _actionsPanel.Children.Add(MakeButton(AuroraIconKind.GamepadController, GbcaLoc.T("Np4BtnStartLocal"), true, StartLocal));
+                _actionsPanel.Children.Add(MakeButton(AuroraIconKind.GamepadController, DreamLoc.T("Np4BtnStartLocal"), true, StartLocal));
                 break;
             case UnifiedMultiplayerMode.Lan:
-                _actionsPanel.Children.Add(MakeButton(AuroraIconKind.LanMesh, GbcaLoc.T("Np4BtnHostLan"), true, HostLan));
-                _actionsPanel.Children.Add(MakeButton(AuroraIconKind.WifiGlobe, GbcaLoc.T("Np4BtnJoinLan"), false, JoinLan));
-                _actionsPanel.Children.Add(MakeButton(AuroraIconKind.ResetCycle, GbcaLoc.T("Np4BtnScanLan"), false, ScanLanAsync));
+                _actionsPanel.Children.Add(MakeButton(AuroraIconKind.LanMesh, DreamLoc.T("Np4BtnHostLan"), true, HostLan));
+                _actionsPanel.Children.Add(MakeButton(AuroraIconKind.WifiGlobe, DreamLoc.T("Np4BtnJoinLan"), false, JoinLan));
+                _actionsPanel.Children.Add(MakeButton(AuroraIconKind.ResetCycle, DreamLoc.T("Np4BtnScanLan"), false, ScanLanAsync));
                 break;
             case UnifiedMultiplayerMode.Internet:
             case UnifiedMultiplayerMode.LocalOverInternet:
-                _actionsPanel.Children.Add(MakeButton(AuroraIconKind.WifiGlobe, GbcaLoc.T("Np4BtnCreateRoom"), true, CreateInternetRoomAsync));
-                _actionsPanel.Children.Add(MakeButton(AuroraIconKind.LanMesh, GbcaLoc.T("Np4BtnJoinRoom"), false, JoinInternetRoomAsync));
-                _actionsPanel.Children.Add(MakeButton(AuroraIconKind.ResetCycle, GbcaLoc.T("Np4BtnListRooms"), false, RefreshInternetRoomsAsync));
+                _actionsPanel.Children.Add(MakeButton(AuroraIconKind.WifiGlobe, DreamLoc.T("Np4BtnCreateRoom"), true, CreateInternetRoomAsync));
+                _actionsPanel.Children.Add(MakeButton(AuroraIconKind.LanMesh, DreamLoc.T("Np4BtnJoinRoom"), false, JoinInternetRoomAsync));
+                _actionsPanel.Children.Add(MakeButton(AuroraIconKind.ResetCycle, DreamLoc.T("Np4BtnListRooms"), false, RefreshInternetRoomsAsync));
                 break;
         }
-        _actionsPanel.Children.Add(MakeButton(AuroraIconKind.StopOctagon, GbcaLoc.T("Np4BtnDisconnect"), false, DisconnectAsync));
+        _actionsPanel.Children.Add(MakeButton(AuroraIconKind.StopOctagon, DreamLoc.T("Np4BtnDisconnect"), false, DisconnectAsync));
     }
 
     private void StartLocal()
@@ -200,7 +199,7 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
         nint ctx = GetNativeCtx();
         if (ctx != nint.Zero) NativeCoreBindings.NetplayStartLocal(ctx, GetGameTitle());
         _localRelayConnected = true;
-        _feedbackBlock.Text = GbcaLoc.T("Np4LocalStarted");
+        _feedbackBlock.Text = DreamLoc.T("Np4LocalStarted");
         RefreshStatusText();
     }
 
@@ -212,7 +211,7 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
         nint ctx = GetNativeCtx();
         if (ctx != nint.Zero) NativeCoreBindings.NetplayStartLanHost(ctx, GetGameTitle(), room, port);
         _localRelayConnected = true;
-        _feedbackBlock.Text = GbcaLoc.Format("Np4RoomCreatedFmt", $"{room}:{port}");
+        _feedbackBlock.Text = DreamLoc.Format("Np4RoomCreatedFmt", $"{room}:{port}");
         RefreshStatusText();
     }
 
@@ -224,7 +223,7 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
         nint ctx = GetNativeCtx();
         if (ctx != nint.Zero) NativeCoreBindings.NetplayStartLanClient(ctx, ip, port);
         _localRelayConnected = true;
-        _feedbackBlock.Text = GbcaLoc.Format("Np4RoomJoinedFmt", $"{ip}:{port}", 2);
+        _feedbackBlock.Text = DreamLoc.Format("Np4RoomJoinedFmt", $"{ip}:{port}", 2);
         RefreshStatusText();
     }
 
@@ -236,7 +235,7 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
             _roomsStack.Children.Clear();
             if (rooms.Count == 0)
             {
-                _roomsStack.Children.Add(new TextBlock { Text = GbcaLoc.T("Np4RoomsEmpty"), FontSize = 11, Foreground = StormThemeBrushes.SecondaryText });
+                _roomsStack.Children.Add(new TextBlock { Text = DreamLoc.T("Np4RoomsEmpty"), FontSize = 11, Foreground = StormThemeBrushes.SecondaryText });
                 return;
             }
             foreach (var r in rooms)
@@ -264,7 +263,7 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
         {
             if (!ok)
             {
-                _feedbackBlock.Text = GbcaLoc.Format("Np4ErrorFmt", err ?? "error");
+                _feedbackBlock.Text = DreamLoc.Format("Np4ErrorFmt", err ?? "error");
                 return;
             }
             _roomCodeBox.Text = session.RoomCode;
@@ -281,7 +280,7 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
                 Dispatcher.UIThread.Post(RefreshStatusText);
             });
             _localRelayConnected = true;
-            _feedbackBlock.Text = GbcaLoc.Format("Np4RoomCreatedFmt", session.RoomCode);
+            _feedbackBlock.Text = DreamLoc.Format("Np4RoomCreatedFmt", session.RoomCode);
             RefreshStatusText();
         });
     }
@@ -298,7 +297,7 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
         {
             if (!ok)
             {
-                _feedbackBlock.Text = GbcaLoc.Format("Np4ErrorFmt", err ?? "error");
+                _feedbackBlock.Text = DreamLoc.Format("Np4ErrorFmt", err ?? "error");
                 return;
             }
             _roomCodeBox.Text = session.RoomCode;
@@ -315,7 +314,7 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
                 Dispatcher.UIThread.Post(RefreshStatusText);
             });
             _localRelayConnected = true;
-            _feedbackBlock.Text = GbcaLoc.Format("Np4RoomJoinedFmt", session.RoomCode, session.PlayerSlot + 1);
+            _feedbackBlock.Text = DreamLoc.Format("Np4RoomJoinedFmt", session.RoomCode, session.PlayerSlot + 1);
             RefreshStatusText();
         });
     }
@@ -328,12 +327,12 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
             _roomsStack.Children.Clear();
             if (!ok)
             {
-                _feedbackBlock.Text = GbcaLoc.Format("Np4ErrorFmt", err ?? "error");
+                _feedbackBlock.Text = DreamLoc.Format("Np4ErrorFmt", err ?? "error");
                 return;
             }
             if (rooms.Count == 0)
             {
-                _roomsStack.Children.Add(new TextBlock { Text = GbcaLoc.T("Np4RoomsEmpty"), FontSize = 11, Foreground = StormThemeBrushes.SecondaryText });
+                _roomsStack.Children.Add(new TextBlock { Text = DreamLoc.T("Np4RoomsEmpty"), FontSize = 11, Foreground = StormThemeBrushes.SecondaryText });
                 return;
             }
             foreach (var r in rooms)
@@ -357,7 +356,7 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
         nint ctx = GetNativeCtx();
         if (ctx != nint.Zero) NativeCoreBindings.NetplayStop(ctx);
         _localRelayConnected = false;
-        _feedbackBlock.Text = GbcaLoc.T("Np4StatusIdle");
+        _feedbackBlock.Text = DreamLoc.T("Np4StatusIdle");
         RefreshStatusText();
     }
 
@@ -368,7 +367,7 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
         bool active = hasNative || _localRelayConnected;
         if (!active)
         {
-            _statusBlock.Text = GbcaLoc.T("Np4StatusIdle");
+            _statusBlock.Text = DreamLoc.T("Np4StatusIdle");
             _statusBlock.Foreground = StormThemeBrushes.PrimaryText;
             return;
         }
@@ -376,8 +375,8 @@ public sealed class UnifiedNetplay4ModeCard : AuroraGlassCard
         int players = hasNative ? st.PlayerCount : _relayPlayers;
         int ping = hasNative && st.PingMs > 0 ? st.PingMs : _relayPing;
         string codePart = !string.IsNullOrWhiteSpace(_relay.ActiveRoomCode) ? $" [{_relay.ActiveRoomCode}]" : string.Empty;
-        string pktPart = hasNative ? $" | " + GbcaLoc.Format("Np4PacketsFmt", st.TxPackets, st.RxPackets) : string.Empty;
-        _statusBlock.Text = GbcaLoc.Format("Np4StatusActiveFmt", slot, players, ping) + codePart + pktPart;
+        string pktPart = hasNative ? $" | " + DreamLoc.Format("Np4PacketsFmt", st.TxPackets, st.RxPackets) : string.Empty;
+        _statusBlock.Text = DreamLoc.Format("Np4StatusActiveFmt", slot, players, ping) + codePart + pktPart;
         _statusBlock.Foreground = StormThemeBrushes.Accent;
     }
 

@@ -37,12 +37,12 @@ public class NetplayView : ScrollViewer
 
         var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         titleRow.Children.Add(new AuroraVectorIcon { Kind = AuroraIconKind.GamepadController, Size = 22, VerticalAlignment = VerticalAlignment.Center });
-        _titleBlock = new TextBlock { Text = GbcaLoc.T("MpSectionTitle"), FontSize = 15, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+        _titleBlock = new TextBlock { Text = DreamLoc.T("MpSectionTitle"), FontSize = 15, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
         titleRow.Children.Add(_titleBlock);
         stack.Children.Add(titleRow);
 
         _linkStatusText = new TextBlock { FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-        _modeSummaryText = new TextBlock { Text = GbcaLoc.T("MpUiBannerDesc"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
+        _modeSummaryText = new TextBlock { Text = DreamLoc.T("MpUiBannerDesc"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
         _actionNoteText = new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap };
         stack.Children.Add(_linkStatusText);
         stack.Children.Add(_modeSummaryText);
@@ -65,9 +65,9 @@ public class NetplayView : ScrollViewer
             StormDreamUiState.Instance.SaveSettings();
             RefreshData();
         };
-        stack.Children.Add(CreateInputRow(GbcaLoc.T("SetDreamCable"), _cableCombo));
+        stack.Children.Add(CreateInputRow(DreamLoc.T("SetDreamCable"), _cableCombo));
 
-        _vmuPipCheck = new AuroraNeonCheckBox { Label = GbcaLoc.T("SetDreamVmuPip"), IsChecked = s.ShowVmuPip };
+        _vmuPipCheck = new AuroraNeonCheckBox { Label = DreamLoc.T("SetDreamVmuPip"), IsChecked = s.ShowVmuPip };
         _vmuPipCheck.IsCheckedChanged += (_, v) =>
         {
             StormDreamUiState.Instance.Settings.ShowVmuPip = v;
@@ -77,17 +77,17 @@ public class NetplayView : ScrollViewer
         stack.Children.Add(_vmuPipCheck);
 
         var btnRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
-        btnRow.Children.Add(CreateBtn(AuroraIconKind.SaveSlotRibbon, GbcaLoc.T("HudDiscNextBtn"), () =>
+        btnRow.Children.Add(CreateBtn(AuroraIconKind.SaveSlotRibbon, DreamLoc.T("HudDiscNextBtn"), () =>
         {
             StormDreamUiState.Instance.Emulator.SwapNextDisc(0);
-            _actionNoteText.Text = GbcaLoc.T("HudDiscNextDone");
+            _actionNoteText.Text = DreamLoc.T("HudDiscNextDone");
         }, isHero: true));
-        btnRow.Children.Add(CreateBtn(AuroraIconKind.SpeedGauge, GbcaLoc.T("HudInsertCoinBtn"), () =>
+        btnRow.Children.Add(CreateBtn(AuroraIconKind.SpeedGauge, DreamLoc.T("HudInsertCoinBtn"), () =>
         {
             StormDreamUiState.Instance.Emulator.InsertCoin(0);
-            _actionNoteText.Text = GbcaLoc.T("HudInsertCoinDone");
+            _actionNoteText.Text = DreamLoc.T("HudInsertCoinDone");
         }));
-        btnRow.Children.Add(CreateBtn(AuroraIconKind.SettingsCore, GbcaLoc.T("NavSettings"), () =>
+        btnRow.Children.Add(CreateBtn(AuroraIconKind.SettingsCore, DreamLoc.T("NavSettings"), () =>
             StormDreamUiState.Instance.SetNavSection(NavSectionKind.Settings)));
         stack.Children.Add(btnRow);
         stack.Children.Add(_actionNoteText);
@@ -97,7 +97,7 @@ public class NetplayView : ScrollViewer
         Content = rootStack;
 
         StormThemeBrushes.BindTheme(this, RefreshData);
-        GbcaLoc.LanguageChanged += _ => Dispatcher.UIThread.Post(RefreshData);
+        DreamLoc.LanguageChanged += _ => Dispatcher.UIThread.Post(RefreshData);
         RefreshData();
     }
 
@@ -105,8 +105,8 @@ public class NetplayView : ScrollViewer
     {
         if (!Dispatcher.UIThread.CheckAccess()) { Dispatcher.UIThread.Post(RefreshData); return; }
         var s = StormDreamUiState.Instance.Settings;
-        _titleBlock.Text = GbcaLoc.T("MpSectionTitle");
-        _modeSummaryText.Text = GbcaLoc.T("MpUiBannerDesc");
+        _titleBlock.Text = DreamLoc.T("MpSectionTitle");
+        _modeSummaryText.Text = DreamLoc.T("MpUiBannerDesc");
         _linkStatusText.Text = $"{s.CableType} | VMU Live LCD: {(s.ShowVmuPip ? "ON" : "OFF")}";
         _linkStatusText.Foreground = StormThemeBrushes.Accent;
     }

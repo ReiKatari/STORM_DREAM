@@ -39,13 +39,15 @@ public class RomInspectorPane : Border
     private readonly AuroraVolumetricButton _sgwUpdateBtn;
     private readonly TextBlock _sgwUpdateBtnText;
     private readonly TextBlock _sgwUpdateHint;
+    private readonly AuroraVolumetricButton _deleteBtn;
+    private readonly TextBlock _deleteBtnText;
     private readonly List<Border> _dividers = [];
     private readonly List<TextBlock> _metaLabels = [];
     private readonly List<(Button Btn, TextBlock Label)> _tabButtons = [];
-    private readonly Action<GbcaRomRecord, int>? _onOpenModalTab;
-    private GbcaRomRecord? _currentRom;
+    private readonly Action<DreamRomRecord, int>? _onOpenModalTab;
+    private DreamRomRecord? _currentRom;
 
-    public RomInspectorPane(Action<GbcaRomRecord, int>? onOpenModalTab = null)
+    public RomInspectorPane(Action<DreamRomRecord, int>? onOpenModalTab = null)
     {
         _onOpenModalTab = onOpenModalTab;
         Width = 330;
@@ -63,7 +65,7 @@ public class RomInspectorPane : Border
 
         _headerTitle = new TextBlock
         {
-            Text = GbcaLoc.T("InspectorTitle"),
+            Text = DreamLoc.T("InspectorTitle"),
             FontSize = 10,
             FontWeight = FontWeight.Bold,
             Foreground = StormThemeBrushes.Accent,
@@ -88,12 +90,12 @@ public class RomInspectorPane : Border
         {
             if (_currentRom != null) StormDreamUiState.Instance.RequestCoverViewer(_currentRom);
         };
-        ToolTip.SetTip(_coverFrame, GbcaLoc.T("HeroViewFullCoverTip"));
+        ToolTip.SetTip(_coverFrame, DreamLoc.T("HeroViewFullCoverTip"));
         stack.Children.Add(_coverFrame);
 
         _titleText = new TextBlock
         {
-            Text = GbcaLoc.T("InspectorSelectGame"),
+            Text = DreamLoc.T("InspectorSelectGame"),
             FontSize = 14,
             FontWeight = FontWeight.Bold,
             TextAlignment = TextAlignment.Center,
@@ -118,7 +120,7 @@ public class RomInspectorPane : Border
         var playBtn = new AuroraVolumetricButton { IsHero = true, Height = 42, HorizontalAlignment = HorizontalAlignment.Stretch };
         var playStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         playStack.Children.Add(new AuroraVectorIcon { Kind = AuroraIconKind.PlayPrism, Size = 16, VerticalAlignment = VerticalAlignment.Center });
-        _playBtnText = new TextBlock { Text = GbcaLoc.T("HeroLaunchGame"), FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
+        _playBtnText = new TextBlock { Text = DreamLoc.T("HeroLaunchGame"), FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
         playStack.Children.Add(_playBtnText);
         playBtn.Content = playStack;
         playBtn.Click += async (_, _) =>
@@ -134,11 +136,11 @@ public class RomInspectorPane : Border
             {
                 var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
                 {
-                    Title = GbcaLoc.T("MenuOpenRom"),
+                    Title = DreamLoc.T("MenuOpenRom"),
                     AllowMultiple = false,
                     FileTypeFilter =
                     [
-                        new FilePickerFileType(GbcaLoc.T("DialogRomFilterName"))
+                        new FilePickerFileType(DreamLoc.T("DialogRomFilterName"))
                         {
                             Patterns = ["*.chd", "*.cdi", "*.gdi", "*.cue", "*.m3u", "*.vms", "*.vmu", "*.dci", "*.lst", "*.zip", "*.7z"]
                         },
@@ -162,7 +164,7 @@ public class RomInspectorPane : Border
         };
         var updStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         updStack.Children.Add(new AuroraVectorIcon { Kind = AuroraIconKind.UpdateRocket, Size = 14, VerticalAlignment = VerticalAlignment.Center });
-        _sgwUpdateBtnText = new TextBlock { Text = GbcaLoc.T("BtnUpdateFromSgw"), FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center };
+        _sgwUpdateBtnText = new TextBlock { Text = DreamLoc.T("BtnUpdateFromSgw"), FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center };
         updStack.Children.Add(_sgwUpdateBtnText);
         _sgwUpdateBtn.Content = updStack;
         _sgwUpdateBtn.Click += async (_, _) => await RunSgwUpdateAsync();
@@ -184,7 +186,7 @@ public class RomInspectorPane : Border
 
         _slotsHeader = new TextBlock
         {
-            Text = GbcaLoc.T("InspectorQuickSlots"),
+            Text = DreamLoc.T("InspectorQuickSlots"),
             FontSize = 10,
             FontWeight = FontWeight.Bold,
             Foreground = StormThemeBrushes.SecondaryText
@@ -199,21 +201,54 @@ public class RomInspectorPane : Border
 
         _profileHeader = new TextBlock
         {
-            Text = GbcaLoc.T("InspectorSystemProfile"),
+            Text = DreamLoc.T("InspectorSystemProfile"),
             FontSize = 10,
             FontWeight = FontWeight.Bold,
             Foreground = StormThemeBrushes.SecondaryText
         };
         stack.Children.Add(_profileHeader);
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("InspectorActiveCore"), out _coreVal));
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("InspectorSkin"), out _skinVal));
-        stack.Children.Add(CreateMetaRow(GbcaLoc.T("InspectorOverlay"), out _overlayVal));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("InspectorActiveCore"), out _coreVal));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("InspectorSkin"), out _skinVal));
+        stack.Children.Add(CreateMetaRow(DreamLoc.T("InspectorOverlay"), out _overlayVal));
 
         var tabsRow = new UniformGrid { Columns = 3, Margin = new Thickness(0, 6, 0, 0) };
-        tabsRow.Children.Add(CreateTabBtn(AuroraIconKind.InfoCrystal, GbcaLoc.T("InspectorBtnProps"), 0));
-        tabsRow.Children.Add(CreateTabBtn(AuroraIconKind.CheatMatrix, GbcaLoc.T("InspectorBtnCheats"), 1));
-        tabsRow.Children.Add(CreateTabBtn(AuroraIconKind.TrophyCrown, GbcaLoc.T("RomDetailsTabAchievements"), 2));
+        tabsRow.Children.Add(CreateTabBtn(AuroraIconKind.InfoCrystal, DreamLoc.T("InspectorBtnProps"), 0));
+        tabsRow.Children.Add(CreateTabBtn(AuroraIconKind.CheatMatrix, DreamLoc.T("InspectorBtnCheats"), 1));
+        tabsRow.Children.Add(CreateTabBtn(AuroraIconKind.TrophyCrown, DreamLoc.T("RomDetailsTabAchievements"), 2));
         stack.Children.Add(tabsRow);
+
+        _deleteBtnText = new TextBlock
+        {
+            Text = DreamLoc.T("RomActionDeleteGame"),
+            FontSize = 11.5,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = new SolidColorBrush(Color.Parse("#EF4444")),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var delStack = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        delStack.Children.Add(new AuroraVectorIcon { Kind = AuroraIconKind.TrashClean, Size = 13, CustomColorOverride = new SolidColorBrush(Color.Parse("#EF4444")), VerticalAlignment = VerticalAlignment.Center });
+        delStack.Children.Add(_deleteBtnText);
+        _deleteBtn = new AuroraVolumetricButton
+        {
+            IsVisible = false,
+            Height = 32,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Content = delStack
+        };
+        _deleteBtn.Click += (_, _) =>
+        {
+            if (_currentRom != null && !_currentRom.IsCloudSgw)
+            {
+                StormDreamUiState.Instance.RequestDeleteRom(_currentRom);
+            }
+        };
+        stack.Children.Add(_deleteBtn);
 
         scroll.Content = stack;
         Child = scroll;
@@ -221,11 +256,11 @@ public class RomInspectorPane : Border
         void OnLanguageChanged(string _) => ApplyLocalization();
         AttachedToVisualTree += (_, _) =>
         {
-            GbcaLoc.LanguageChanged -= OnLanguageChanged;
-            GbcaLoc.LanguageChanged += OnLanguageChanged;
+            DreamLoc.LanguageChanged -= OnLanguageChanged;
+            DreamLoc.LanguageChanged += OnLanguageChanged;
             ApplyLocalization();
         };
-        DetachedFromVisualTree += (_, _) => GbcaLoc.LanguageChanged -= OnLanguageChanged;
+        DetachedFromVisualTree += (_, _) => DreamLoc.LanguageChanged -= OnLanguageChanged;
 
         StormDreamUiState.Instance.RomSelected += UpdatePane;
         StormDreamUiState.Instance.RomUpdatesChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(() => UpdatePane(_currentRom));
@@ -312,27 +347,28 @@ public class RomInspectorPane : Border
             Avalonia.Threading.Dispatcher.UIThread.Post(ApplyLocalization);
             return;
         }
-        _headerTitle.Text = GbcaLoc.T("InspectorTitle");
-        ToolTip.SetTip(_coverFrame, GbcaLoc.T("HeroViewFullCoverTip"));
-        _playBtnText.Text = GbcaLoc.T("HeroLaunchGame");
-        _slotsHeader.Text = GbcaLoc.T("InspectorQuickSlots");
-        _profileHeader.Text = GbcaLoc.T("InspectorSystemProfile");
+        _headerTitle.Text = DreamLoc.T("InspectorTitle");
+        ToolTip.SetTip(_coverFrame, DreamLoc.T("HeroViewFullCoverTip"));
+        _playBtnText.Text = DreamLoc.T("HeroLaunchGame");
+        _slotsHeader.Text = DreamLoc.T("InspectorQuickSlots");
+        _profileHeader.Text = DreamLoc.T("InspectorSystemProfile");
         if (_metaLabels.Count >= 3)
         {
-            _metaLabels[0].Text = GbcaLoc.T("InspectorActiveCore");
-            _metaLabels[1].Text = GbcaLoc.T("InspectorSkin");
-            _metaLabels[2].Text = GbcaLoc.T("InspectorOverlay");
+            _metaLabels[0].Text = DreamLoc.T("InspectorActiveCore");
+            _metaLabels[1].Text = DreamLoc.T("InspectorSkin");
+            _metaLabels[2].Text = DreamLoc.T("InspectorOverlay");
         }
         if (_tabButtons.Count >= 3)
         {
-            _tabButtons[0].Label.Text = GbcaLoc.T("InspectorBtnProps");
-            _tabButtons[1].Label.Text = GbcaLoc.T("InspectorBtnCheats");
-            _tabButtons[2].Label.Text = GbcaLoc.T("RomDetailsTabAchievements");
+            _tabButtons[0].Label.Text = DreamLoc.T("InspectorBtnProps");
+            _tabButtons[1].Label.Text = DreamLoc.T("InspectorBtnCheats");
+            _tabButtons[2].Label.Text = DreamLoc.T("RomDetailsTabAchievements");
         }
+        _deleteBtnText.Text = DreamLoc.T("RomActionDeleteGame");
         UpdatePane(_currentRom);
     }
 
-    private void UpdatePane(GbcaRomRecord? rom)
+    private void UpdatePane(DreamRomRecord? rom)
     {
         if (!Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
         {
@@ -350,11 +386,11 @@ public class RomInspectorPane : Border
         _coreVal.Text = "STORM DREAM";
         string skinRaw = s.GetActiveSkinName(plat);
         _skinVal.Text = string.Equals(skinRaw, "None", StringComparison.OrdinalIgnoreCase)
-            ? GbcaLoc.T("SkinNoneLabel")
+            ? DreamLoc.T("SkinNoneLabel")
             : skinRaw;
         string overlayRaw = s.GetOverlayProfileForPlatform(plat).ButtonStyle.ToString();
         _overlayVal.Text = string.Equals(overlayRaw, "None", StringComparison.OrdinalIgnoreCase)
-            ? GbcaLoc.T("SkinNoneLabel")
+            ? DreamLoc.T("SkinNoneLabel")
             : overlayRaw;
 
         for (int i = 0; i < 4; i++)
@@ -364,13 +400,19 @@ public class RomInspectorPane : Border
 
         if (rom == null)
         {
-            _titleText.Text = $"STORM DREAM {GbcaLoc.AppVersion}";
-            _metaText.Text = GbcaLoc.T("InspectorSelectInList");
+            _titleText.Text = $"STORM DREAM {DreamLoc.AppVersion}";
+            _metaText.Text = DreamLoc.T("InspectorSelectInList");
             _coverImage.Source = null;
             _coverFrame.IsVisible = false;
             _sgwUpdateBtn.IsVisible = false;
             _sgwUpdateHint.IsVisible = false;
+            _deleteBtn.IsVisible = false;
             return;
+        }
+        _deleteBtn.IsVisible = !rom.IsCloudSgw;
+        if (rom.IsCloudSgw)
+        {
+            _badgesRow.Children.Add(BentoRomCard.CreateTagBadge(DreamLoc.T("SgwBadgeCloud"), Color.Parse("#06B6D4"), true));
         }
 
         var upd = StormDreamUiState.Instance.GetUpdateForRom(rom);
@@ -379,11 +421,11 @@ public class RomInspectorPane : Border
             _sgwUpdateBtn.IsVisible = true;
             _sgwUpdateBtn.IsEnabled = true;
             _sgwUpdateBtn.BorderBrush = new SolidColorBrush(Color.Parse("#10B981"));
-            _sgwUpdateBtnText.Text = GbcaLoc.T("BtnUpdateFromSgw");
+            _sgwUpdateBtnText.Text = DreamLoc.T("BtnUpdateFromSgw");
             _sgwUpdateBtnText.Foreground = StormThemeBrushes.PrimaryText;
             _sgwUpdateHint.IsVisible = true;
-            _sgwUpdateHint.Text = $"{upd.LocalVersion} -> {upd.RemoteVersion} | {GbcaLoc.T("SgwSaveMigrationNote")}";
-            ToolTip.SetTip(_sgwUpdateBtn, GbcaLoc.T("CatalogUpdateTooltip"));
+            _sgwUpdateHint.Text = $"{upd.LocalVersion} -> {upd.RemoteVersion} | {DreamLoc.T("SgwSaveMigrationNote")}";
+            ToolTip.SetTip(_sgwUpdateBtn, DreamLoc.T("CatalogUpdateTooltip"));
         }
         else
         {
@@ -418,7 +460,7 @@ public class RomInspectorPane : Border
 
     private Control CreateSlotTile(int slotIdx)
     {
-        string timeText = GbcaLoc.T("SlotEmptyWord");
+        string timeText = DreamLoc.T("SlotEmptyWord");
         bool hasFile = false;
         if (_currentRom != null)
         {
@@ -443,7 +485,7 @@ public class RomInspectorPane : Border
         };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         var sp = new StackPanel { Spacing = 2 };
-        sp.Children.Add(new TextBlock { Text = GbcaLoc.Format("SlotNumberFmt", slotIdx + 1), FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText });
+        sp.Children.Add(new TextBlock { Text = DreamLoc.Format("SlotNumberFmt", slotIdx + 1), FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText });
         sp.Children.Add(new TextBlock { Text = timeText, FontSize = 9.5, Foreground = StormThemeBrushes.SecondaryText });
         row.Children.Add(sp);
         Grid.SetColumn(sp, 0);

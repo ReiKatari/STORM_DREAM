@@ -56,7 +56,7 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp()
     {
         int backendPref = 1;
-        try { backendPref = GbcaSettingsStore.Load().GraphicsBackend; } catch { }
+        try { backendPref = DreamSettingsStore.Load().GraphicsBackend; } catch { }
         Win32RenderingMode[] modes = backendPref == 0
             ? [
                 Win32RenderingMode.AngleEgl,
@@ -88,7 +88,7 @@ internal static class Program
 
     private static int RunSmokeTest()
     {
-        Console.WriteLine($"=== STORM DREAM {GbcaLoc.AppVersion} SMOKE TEST ===");
+        Console.WriteLine($"=== STORM DREAM {DreamLoc.AppVersion} SMOKE TEST ===");
 
         // 1. Initialize Avalonia framework & verify StormDreamMainWindow instantiation
         var lifetime = new ClassicDesktopStyleApplicationLifetime();
@@ -112,7 +112,7 @@ internal static class Program
             return 2;
         }
 
-        using var emu = new GbcaEmulatorSession();
+        using var emu = new DreamEmulatorSession();
         byte[] frameBuf = [];
 
         bool nesOk = TestSyntheticRom(emu, MakeSyntheticNesRom(), "smoke_nes.nes", StormCompilerMode.Auto, 256, 240, ref frameBuf, out int nesW, out int nesH);
@@ -126,7 +126,7 @@ internal static class Program
         string jsonReport = $$"""
         {
           "app": "STORM DREAM",
-          "version": "{{GbcaLoc.AppVersion}}",
+          "version": "{{DreamLoc.AppVersion}}",
           "avaloniaInitialized": true,
           "mainWindowTitle": "{{mainWin.Title}}",
           "nativeCoreAvailable": {{coreAvail.ToString().ToLowerInvariant()}},
@@ -146,7 +146,7 @@ internal static class Program
     }
 
     private static bool TestSyntheticRom(
-        GbcaEmulatorSession emu,
+        DreamEmulatorSession emu,
         byte[] rom,
         string virtualName,
         StormCompilerMode mode,

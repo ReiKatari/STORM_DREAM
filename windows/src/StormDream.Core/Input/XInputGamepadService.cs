@@ -65,12 +65,26 @@ public sealed unsafe class XInputGamepadService
         public ushort wRightMotorSpeed;
     }
 
+    public int DeadzonePercent { get; set; } = 15;
+
     private readonly delegate* unmanaged[Stdcall]<uint, XINPUT_STATE*, uint> _xInputGetState;
     private readonly delegate* unmanaged[Stdcall]<uint, XINPUT_VIBRATION*, uint> _xInputSetState;
-    private ushort _lastMotor;
+    private readonly ushort[] _lastMotors = new ushort[4];
+    private readonly bool[] _connectedPlayers = new bool[4];
 
     public bool IsSupported => _xInputGetState != null;
-    public bool IsConnected { get; private set; }
+    public bool IsConnected => _connectedPlayers[0];
+    public bool IsPlayer2Connected => _connectedPlayers[1];
+    public int ConnectedCount
+    {
+        get
+        {
+            int c = 0;
+            for (int i = 0; i < _connectedPlayers.Length; i++) if (_connectedPlayers[i]) c++;
+            return c;
+        }
+    }
+    public bool IsPlayerConnected(int playerIndex) => (uint)playerIndex < 4u && _connectedPlayers[playerIndex];
     public StormPlatform CurrentPlatform { get; set; } = StormPlatform.None;
 
     public XInputGamepadService()
@@ -97,30 +111,38 @@ public sealed unsafe class XInputGamepadService
     }
 
     /// <summary>
-    /// Reads XInput player 0 full state including turbo buttons and both analog sticks.
+    /// Reads XInput player 0..3 full state including turbo buttons, both analog sticks, and raw button bits.
     /// </summary>
-    public GamepadPollResult PollFullState(bool xyAsTurbo)
+    public GamepadPollResult PollPlayerState(int playerIndex, bool xyAsTurbo, out ushort rawButtons)
     {
-        if (_xInputGetState == null)
+        rawButtons = 0;
+        if (_xInputGetState == null || (uint)playerIndex >= 4u)
         {
-            IsConnected = false;
+            if ((uint)playerIndex < 4u) _connectedPlayers[playerIndex] = false;
             return default;
         }
 
         XINPUT_STATE state = default;
-        if (_xInputGetState(0, &state) != 0)
+        if (_xInputGetState((uint)playerIndex, &state) != 0)
         {
-            IsConnected = false;
+            _connectedPlayers[playerIndex] = false;
             return default;
         }
 
-        IsConnected = true;
-        float lx = Math.Clamp(state.Gamepad.sThumbLX / 32767f, -1f, 1f);
-        float ly = Math.Clamp(state.Gamepad.sThumbLY / 32767f, -1f, 1f);
-        float rx = Math.Clamp(state.Gamepad.sThumbRX / 32767f, -1f, 1f);
-        float ry = Math.Clamp(state.Gamepad.sThumbRY / 32767f, -1f, 1f);
+        _connectedPlayers[playerIndex] = true;
+        int dzThreshold = Math.Clamp((int)Math.Round(32767.0 * Math.Clamp(DeadzonePercent, 5, 45) / 100.0), 1600, 16000);
+        float dzNorm = dzThreshold / 32767f;
+        float lxRaw = Math.Clamp(state.Gamepad.sThumbLX / 32767f, -1f, 1f);
+        float lyRaw = Math.Clamp(state.Gamepad.sThumbLY / 32767f, -1f, 1f);
+        float rxRaw = Math.Clamp(state.Gamepad.sThumbRX / 32767f, -1f, 1f);
+        float ryRaw = Math.Clamp(state.Gamepad.sThumbRY / 32767f, -1f, 1f);
+        float lx = Math.Abs(lxRaw) >= dzNorm ? lxRaw : 0f;
+        float ly = Math.Abs(lyRaw) >= dzNorm ? lyRaw : 0f;
+        float rx = Math.Abs(rxRaw) >= dzNorm ? rxRaw : 0f;
+        float ry = Math.Abs(ryRaw) >= dzNorm ? ryRaw : 0f;
 
         ushort b = state.Gamepad.wButtons;
+        rawButtons = b;
         uint mask = 0;
         uint turboMask = 0;
 
@@ -147,10 +169,10 @@ public sealed unsafe class XInputGamepadService
         if ((b & XINPUT_GAMEPAD_LEFT_THUMB) != 0) mask |= (uint)StormKeyMask.Test;
         if ((b & XINPUT_GAMEPAD_RIGHT_THUMB) != 0) mask |= (uint)StormKeyMask.Service;
 
-        if ((b & XINPUT_GAMEPAD_DPAD_RIGHT) != 0 || (CurrentPlatform != StormPlatform.Dreamcast && state.Gamepad.sThumbLX > Deadzone)) mask |= (uint)StormKeyMask.Right;
-        if ((b & XINPUT_GAMEPAD_DPAD_LEFT) != 0 || (CurrentPlatform != StormPlatform.Dreamcast && state.Gamepad.sThumbLX < -Deadzone)) mask |= (uint)StormKeyMask.Left;
-        if ((b & XINPUT_GAMEPAD_DPAD_UP) != 0 || (CurrentPlatform != StormPlatform.Dreamcast && state.Gamepad.sThumbLY > Deadzone)) mask |= (uint)StormKeyMask.Up;
-        if ((b & XINPUT_GAMEPAD_DPAD_DOWN) != 0 || (CurrentPlatform != StormPlatform.Dreamcast && state.Gamepad.sThumbLY < -Deadzone)) mask |= (uint)StormKeyMask.Down;
+        if ((b & XINPUT_GAMEPAD_DPAD_RIGHT) != 0 || (CurrentPlatform != StormPlatform.Dreamcast && state.Gamepad.sThumbLX > dzThreshold)) mask |= (uint)StormKeyMask.Right;
+        if ((b & XINPUT_GAMEPAD_DPAD_LEFT) != 0 || (CurrentPlatform != StormPlatform.Dreamcast && state.Gamepad.sThumbLX < -dzThreshold)) mask |= (uint)StormKeyMask.Left;
+        if ((b & XINPUT_GAMEPAD_DPAD_UP) != 0 || (CurrentPlatform != StormPlatform.Dreamcast && state.Gamepad.sThumbLY > dzThreshold)) mask |= (uint)StormKeyMask.Up;
+        if ((b & XINPUT_GAMEPAD_DPAD_DOWN) != 0 || (CurrentPlatform != StormPlatform.Dreamcast && state.Gamepad.sThumbLY < -dzThreshold)) mask |= (uint)StormKeyMask.Down;
 
         if ((b & XINPUT_GAMEPAD_START) != 0) mask |= (uint)StormKeyMask.Start;
         if (isArcade)
@@ -174,6 +196,54 @@ public sealed unsafe class XInputGamepadService
         return new GamepadPollResult(mask, turboMask, lx, ly, rx, ry, state.Gamepad.bLeftTrigger, state.Gamepad.bRightTrigger);
     }
 
+    public GamepadPollResult PollFullState(bool xyAsTurbo) => PollPlayerState(0, xyAsTurbo, out _);
+
+    public void RefreshConnectionStates()
+    {
+        if (_xInputGetState == null)
+        {
+            Array.Clear(_connectedPlayers, 0, _connectedPlayers.Length);
+            return;
+        }
+        XINPUT_STATE tmp = default;
+        for (uint i = 0; i < 4; i++)
+        {
+            _connectedPlayers[i] = _xInputGetState(i, &tmp) == 0;
+        }
+    }
+
+    public static bool IsXInputComboActive(string? binding, ushort rawButtons, byte leftTrigger, byte rightTrigger)
+    {
+        if (string.IsNullOrWhiteSpace(binding) || binding == "None") return false;
+        var parts = binding.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length == 0) return false;
+        foreach (string tok in parts)
+        {
+            bool pressed = tok.ToUpperInvariant() switch
+            {
+                "START" => (rawButtons & XINPUT_GAMEPAD_START) != 0,
+                "BACK" or "SELECT" => (rawButtons & XINPUT_GAMEPAD_BACK) != 0,
+                "L3" or "LEFTTHUMB" => (rawButtons & XINPUT_GAMEPAD_LEFT_THUMB) != 0,
+                "R3" or "RIGHTTHUMB" => (rawButtons & XINPUT_GAMEPAD_RIGHT_THUMB) != 0,
+                "LB" or "LEFTSHOULDER" => (rawButtons & XINPUT_GAMEPAD_LEFT_SHOULDER) != 0,
+                "RB" or "RIGHTSHOULDER" => (rawButtons & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0,
+                "A" => (rawButtons & XINPUT_GAMEPAD_A) != 0,
+                "B" => (rawButtons & XINPUT_GAMEPAD_B) != 0,
+                "X" => (rawButtons & XINPUT_GAMEPAD_X) != 0,
+                "Y" => (rawButtons & XINPUT_GAMEPAD_Y) != 0,
+                "LT" or "LEFTTRIGGER" => leftTrigger > 85,
+                "RT" or "RIGHTTRIGGER" => rightTrigger > 85,
+                "UP" or "DPADUP" => (rawButtons & XINPUT_GAMEPAD_DPAD_UP) != 0,
+                "DOWN" or "DPADDOWN" => (rawButtons & XINPUT_GAMEPAD_DPAD_DOWN) != 0,
+                "LEFT" or "DPADLEFT" => (rawButtons & XINPUT_GAMEPAD_DPAD_LEFT) != 0,
+                "RIGHT" or "DPADRIGHT" => (rawButtons & XINPUT_GAMEPAD_DPAD_RIGHT) != 0,
+                _ => false,
+            };
+            if (!pressed) return false;
+        }
+        return true;
+    }
+
     /// <summary>
     /// Reads XInput player 0 state and returns active-high STORM_KEY_* button bits.
     /// </summary>
@@ -185,20 +255,25 @@ public sealed unsafe class XInputGamepadService
         return full.ButtonMask;
     }
 
-    public void SetRumble(float intensity0To1)
+    public void SetPlayerRumble(int playerIndex, float intensity0To1)
     {
-        if (_xInputSetState == null) return;
+        if (_xInputSetState == null || (uint)playerIndex >= 4u) return;
         ushort motor = (ushort)Math.Clamp((int)(Math.Clamp(intensity0To1, 0f, 1f) * 65535f), 0, 65535);
-        if (motor == _lastMotor) return;
-        _lastMotor = motor;
+        if (motor == _lastMotors[playerIndex]) return;
+        _lastMotors[playerIndex] = motor;
 
         var vib = new XINPUT_VIBRATION
         {
             wLeftMotorSpeed = motor,
             wRightMotorSpeed = (ushort)(motor * 3 / 4)
         };
-        _xInputSetState(0, &vib);
+        _xInputSetState((uint)playerIndex, &vib);
     }
 
-    public void StopRumble() => SetRumble(0f);
+    public void SetRumble(float intensity0To1) => SetPlayerRumble(0, intensity0To1);
+
+    public void StopRumble()
+    {
+        for (int i = 0; i < 4; i++) SetPlayerRumble(i, 0f);
+    }
 }

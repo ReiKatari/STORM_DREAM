@@ -47,26 +47,84 @@ object ShaderRepository {
     )
 
     private val BUILT_INS = listOf(
-        BuiltInDef("dot.slangp", R.string.shader_name_dot_glsl, R.string.shader_desc_dot_glsl),
-        BuiltInDef("lcd-grid-v2.slangp", R.string.shader_name_lcd_grid_v2, R.string.shader_desc_lcd_grid_v2),
+        BuiltInDef("handheld/dot.slangp", R.string.shader_name_dot_glsl, R.string.shader_desc_dot_glsl),
+        BuiltInDef("handheld/lcd-grid-v2.slangp", R.string.shader_name_lcd_grid_v2, R.string.shader_desc_lcd_grid_v2),
         BuiltInDef("zfast-lcd.slangp", R.string.shader_name_zfast_lcd, R.string.shader_desc_zfast_lcd),
         BuiltInDef("lcd-gba-grid.slangp", R.string.shader_name_lcd_gba, R.string.shader_desc_lcd_gba),
         BuiltInDef("lcd-dmg-olive.slangp", R.string.shader_name_lcd_dmg, R.string.shader_desc_lcd_dmg),
-        BuiltInDef("lcd3x-sharp.slangp", R.string.shader_name_lcd3x, R.string.shader_desc_lcd3x),
+        BuiltInDef("handheld/lcd3x.slangp", R.string.shader_name_lcd3x, R.string.shader_desc_lcd3x),
         BuiltInDef("gba-color-ags101.slangp", R.string.shader_name_ags101, R.string.shader_desc_ags101),
         BuiltInDef("gbc-color-accurate.slangp", R.string.shader_name_gbc_color, R.string.shader_desc_gbc_color),
         BuiltInDef("pixellate.slangp", R.string.shader_name_pixellate, R.string.shader_desc_pixellate),
         BuiltInDef("sabr-v3.slangp", R.string.shader_name_sabr, R.string.shader_desc_sabr),
-        BuiltInDef("xbrz-smooth.slangp", R.string.shader_name_xbrz, R.string.shader_desc_xbrz),
-        BuiltInDef("sharp-bilinear.slangp", R.string.shader_name_sharp_bilinear, R.string.shader_desc_sharp_bilinear),
-        BuiltInDef("crt-geom.slangp", R.string.shader_name_crt_geom, R.string.shader_desc_crt_geom),
-        BuiltInDef("crt-lottes.slangp", R.string.shader_name_crt_lottes, R.string.shader_desc_crt_lottes),
-        BuiltInDef("crt-scanlines.slangp", R.string.shader_name_crt, R.string.shader_desc_crt),
+        BuiltInDef("crt/crt-geom.slangp", R.string.shader_name_crt_geom, R.string.shader_desc_crt_geom),
+        BuiltInDef("crt/crt-lottes.slangp", R.string.shader_name_crt_lottes, R.string.shader_desc_crt_lottes),
         BuiltInDef("vibrant-hd.slangp", R.string.shader_name_vibrant, R.string.shader_desc_vibrant),
         BuiltInDef("grayscale-pocket.slangp", R.string.shader_name_pocket, R.string.shader_desc_pocket),
-        BuiltInDef("fsr1-easu-rcas.slangp", R.string.filter_fsr1, R.string.shader_desc_fsr1),
-        BuiltInDef("fsr3-temporal-rcas.slangp", R.string.filter_fsr3, R.string.shader_desc_fsr3),
     )
+
+    private val REDUNDANT_BUILTIN_EFFECT_STEMS = setOf(
+        "nearest",
+        "bilinear",
+        "sharp-bilinear",
+        "crt-scanlines",
+        "fsr1-easu-rcas",
+        "fsr3-temporal-rcas",
+        "fsr31-super-quality",
+        "xbrz-smooth",
+        "lcd3x-sharp",
+        "crt-geom-mini",
+        "crt-lottes-fast",
+    )
+
+    fun normalizeShaderPath(path: String?): String {
+        if (path.isNullOrBlank()) return ""
+        val trimmed = path.trim()
+        return runCatching { File(trimmed).canonicalPath }.getOrElse { trimmed }
+            .replace('\\', '/')
+            .lowercase()
+    }
+
+    internal fun canonicalEffectKey(preset: RetroArchShaderPreset): String {
+        if (preset.path.isBlank()) return "off"
+        val stem = File(preset.path).nameWithoutExtension.lowercase()
+        return when (stem) {
+            "dot", "dot_glsl", "dot-matrix" -> "dot_matrix"
+            "lcd3x", "lcd3x-sharp" -> "lcd3x"
+            "lcd-grid-v2" -> "lcd_grid_v2"
+            "crt-geom", "crt-geom-mini" -> "crt_geom"
+            "crt-lottes", "crt-lottes-fast" -> "crt_lottes"
+            "sabr", "sabr-v3" -> "sabr"
+            "vhs", "vhs-retro" -> "vhs"
+            "hq2x", "hq4x" -> "hqx"
+            "xbrz-smooth", "xbrz-freescale" -> "xbrz"
+            "zfast-crt" -> "zfast_crt"
+            else -> if (preset.isBuiltIn) stem else "custom:${normalizeShaderPath(preset.path)}"
+        }
+    }
+
+    internal fun deduplicateShaderPresets(presets: List<RetroArchShaderPreset>): List<RetroArchShaderPreset> {
+        val out = ArrayList<RetroArchShaderPreset>(presets.size)
+        val seenIds = HashSet<String>()
+        val seenPaths = HashSet<String>()
+        val seenEffects = HashSet<String>()
+        for (p in presets) {
+            if (p.path.isBlank()) {
+                if (seenIds.add(p.id.lowercase())) out.add(p)
+                continue
+            }
+            val stem = File(p.path).nameWithoutExtension.lowercase()
+            if (p.isBuiltIn && stem in REDUNDANT_BUILTIN_EFFECT_STEMS) continue
+            val normPath = normalizeShaderPath(p.path)
+            val normId = p.id.trim().lowercase()
+            val effKey = canonicalEffectKey(p)
+            if (normId.isNotEmpty() && !seenIds.add(normId)) continue
+            if (normPath.isNotEmpty() && !seenPaths.add(normPath)) continue
+            if (p.isBuiltIn && !seenEffects.add(effKey)) continue
+            out.add(p)
+        }
+        return out
+    }
 
     fun shadersDir(context: Context): File = File(context.filesDir, "shaders").apply { mkdirs() }
     fun customShadersDir(context: Context): File = File(shadersDir(context), "custom").apply { mkdirs() }
@@ -75,7 +133,7 @@ object ShaderRepository {
         val dir = shadersDir(context)
         runCatching {
             val verFile = File(dir, ".extracted_ver")
-            val curVer = com.stormdream.emulator.BuildConfig.VERSION_CODE.toString()
+            val curVer = "${com.stormdream.emulator.BuildConfig.VERSION_CODE}_r2"
             val forceRefresh = !verFile.isFile || verFile.readText().trim() != curVer
             fun copyShaderAssetTree(assetRelDir: String, dstDir: File) {
                 val entries = context.assets.list(assetRelDir) ?: emptyArray()
@@ -147,6 +205,7 @@ object ShaderRepository {
             ),
         )
         val builtInByFile = BUILT_INS.associateBy { it.file }
+        val builtInByName = BUILT_INS.associateBy { File(it.file).name }
         val addedPaths = HashSet<String>()
         runCatching {
             val catJson = context.assets.open("shaders/shaders_catalog.json").bufferedReader().use { it.readText() }
@@ -157,10 +216,11 @@ object ShaderRepository {
                 if (rel.isBlank()) continue
                 val f = File(dir, rel)
                 if (!f.isFile) continue
-                val match = builtInByFile[rel] ?: builtInByFile[f.name]
+                val normPath = normalizeShaderPath(f.absolutePath)
+                if (!addedPaths.add(normPath)) continue
+                val match = builtInByFile[rel] ?: builtInByName[f.name]
                 val grp = obj.optString("group", obj.optString("category", "pixel")).ifBlank { "pixel" }
                 val featured = obj.optBoolean("featured", false)
-                addedPaths.add(f.absolutePath)
                 result.add(
                     RetroArchShaderPreset(
                         id = obj.optString("id").ifBlank { rel },
@@ -178,7 +238,7 @@ object ShaderRepository {
         }
         for (def in BUILT_INS) {
             val f = File(dir, def.file)
-            if (f.exists() && addedPaths.add(f.absolutePath)) {
+            if (f.exists() && addedPaths.add(normalizeShaderPath(f.absolutePath))) {
                 result.add(
                     RetroArchShaderPreset(
                         id = def.file,
@@ -198,20 +258,23 @@ object ShaderRepository {
             .filter { it.isFile && it.name.endsWith(".slangp", ignoreCase = true) }
             .sortedBy { it.name.lowercase() }
             .forEach { f ->
-                result.add(
-                    RetroArchShaderPreset(
-                        id = "custom/${f.relativeTo(customRoot).path.replace('\\', '/')}",
-                        name = f.nameWithoutExtension,
-                        description = StormDreamApplication.appString(R.string.shader_custom_desc),
-                        path = f.absolutePath,
-                        isBuiltIn = false,
-                        displayNameRes = 0,
-                        descriptionRes = R.string.shader_custom_desc,
-                        category = "custom",
-                    ),
-                )
+                val normPath = normalizeShaderPath(f.absolutePath)
+                if (addedPaths.add(normPath)) {
+                    result.add(
+                        RetroArchShaderPreset(
+                            id = "custom/${f.relativeTo(customRoot).path.replace('\\', '/')}",
+                            name = f.nameWithoutExtension,
+                            description = StormDreamApplication.appString(R.string.shader_custom_desc),
+                            path = f.absolutePath,
+                            isBuiltIn = false,
+                            displayNameRes = 0,
+                            descriptionRes = R.string.shader_custom_desc,
+                            category = "custom",
+                        ),
+                    )
+                }
             }
-        return result
+        return deduplicateShaderPresets(result)
     }
 
     suspend fun importCustomShader(context: Context, uri: Uri, displayName: String?): RetroArchShaderPreset? =

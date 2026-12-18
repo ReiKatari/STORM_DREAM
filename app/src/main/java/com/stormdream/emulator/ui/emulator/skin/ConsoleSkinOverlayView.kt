@@ -44,7 +44,7 @@ import com.stormdream.emulator.StormDreamApplication
 import com.stormdream.emulator.model.ConsoleSystem
 import com.stormdream.emulator.model.ScreenRectConfig
 
-enum class GbcaSkinId(
+enum class DreamSkinId(
     val key: String,
     val system: ConsoleSystem?,
     @StringRes val labelRes: Int,
@@ -142,10 +142,10 @@ enum class GbcaSkinId(
     fun localizedLabel(): String = stringResource(labelRes)
 
     companion object {
-        fun forSystem(system: ConsoleSystem): List<GbcaSkinId> =
+        fun forSystem(system: ConsoleSystem): List<DreamSkinId> =
             entries.filter { it.system == system } + listOf(NONE)
 
-        fun fromKey(key: String?, system: ConsoleSystem): GbcaSkinId {
+        fun fromKey(key: String?, system: ConsoleSystem): DreamSkinId {
             val found = entries.firstOrNull { it.key.equals(key, ignoreCase = true) }
             if (found == NONE) return NONE
             if (found != null && found.system == system) return found
@@ -176,78 +176,78 @@ private data class SkinColors(
     val title: String,
 )
 
-private fun resolvePalette(id: GbcaSkinId): SkinColors = when (id) {
-    GbcaSkinId.DC_PEARL_WHITE -> SkinColors(Color(0xFFF1F5F9), Color(0xFFCBD5E1), Color(0xFFF97316), Color(0xFF0A0E17), Color(0xFFF97316), Color(0xFF0284C7), Color(0xFFF8FAFC), Color(0xFFF97316), HardwareShellForm.DREAMCAST_CONSOLE, false, false, "DREAMCAST")
-    GbcaSkinId.DC_SPORTS_BLACK -> SkinColors(Color(0xFF1E222A), Color(0xFF0B0D12), Color(0xFFEF4444), Color(0xFF0A0E17), Color(0xFFEF4444), Color(0xFF94A3B8), Color(0xFFF8FAFC), Color(0xFFEF4444), HardwareShellForm.DREAMCAST_CONSOLE, false, false, "DREAMCAST")
-    GbcaSkinId.DC_AQUA_BLUE -> SkinColors(Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFFBAE6FD), Color(0xFF0A0E17), Color(0xFFBAE6FD), Color(0xFF0369A1), Color(0xFFF8FAFC), Color(0xFFBAE6FD), HardwareShellForm.DREAMCAST_CONSOLE, true, false, "DREAMCAST")
-    GbcaSkinId.DC_CRIMSON_RED -> SkinColors(Color(0xFFDC2626), Color(0xFF7F1D1D), Color(0xFFFCA5A5), Color(0xFF0A0E17), Color(0xFFFCA5A5), Color(0xFF450A0A), Color(0xFFF8FAFC), Color(0xFFFCA5A5), HardwareShellForm.DREAMCAST_CONSOLE, false, false, "DREAMCAST")
-    GbcaSkinId.DC_SEAMAN_CLEAR -> SkinColors(Color(0xFFFB7185), Color(0xFFBE123C), Color(0xFFFECDD3), Color(0xFF0A0E17), Color(0xFFFECDD3), Color(0xFF881337), Color(0xFFF8FAFC), Color(0xFFFECDD3), HardwareShellForm.DREAMCAST_CONSOLE, true, false, "DREAMCAST")
-    GbcaSkinId.DC_RX78_EDITION -> SkinColors(Color(0xFFE2E8F0), Color(0xFF94A3B8), Color(0xFFEF4444), Color(0xFF0A0E17), Color(0xFFEF4444), Color(0xFF2563EB), Color(0xFFF8FAFC), Color(0xFFEF4444), HardwareShellForm.DREAMCAST_CONSOLE, false, true, "DREAMCAST")
-    GbcaSkinId.DC_SONIC_COBALT -> SkinColors(Color(0xFF2563EB), Color(0xFF1E3A8A), Color(0xFFFACC15), Color(0xFF0A0E17), Color(0xFFFACC15), Color(0xFF60A5FA), Color(0xFFF8FAFC), Color(0xFFFACC15), HardwareShellForm.DREAMCAST_CONSOLE, false, false, "DREAMCAST")
-    GbcaSkinId.DC_GOLD_EDITION -> SkinColors(Color(0xFFFACC15), Color(0xFFB45309), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF92400E), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.DREAMCAST_CONSOLE, false, true, "DREAMCAST")
-    GbcaSkinId.DC_STORM_AURORA -> SkinColors(Color(0xFF0E1526), Color(0xFF050810), Color(0xFF00E5FF), Color(0xFF0A0E17), Color(0xFF00E5FF), Color(0xFF22C55E), Color(0xFFF8FAFC), Color(0xFF00E5FF), HardwareShellForm.AURORA, false, false, "DREAMCAST")
-    GbcaSkinId.DC_STORM_STYLE -> SkinColors(Color(0xFF18102C), Color(0xFF090612), Color(0xFFEC4899), Color(0xFF0A0E17), Color(0xFFEC4899), Color(0xFF38BDF8), Color(0xFFF8FAFC), Color(0xFFEC4899), HardwareShellForm.AURORA, false, false, "DREAMCAST")
-    GbcaSkinId.VMU_CLASSIC_WHITE -> SkinColors(Color(0xFFE2E8F0), Color(0xFF94A3B8), Color(0xFF10B981), Color(0xFF0A0E17), Color(0xFF10B981), Color(0xFF334155), Color(0xFFF8FAFC), Color(0xFF10B981), HardwareShellForm.VMU_HANDHELD, false, false, "VMU")
-    GbcaSkinId.VMU_EMERALD_CLEAR -> SkinColors(Color(0xFF10B981), Color(0xFF047857), Color(0xFFA7F3D0), Color(0xFF0A0E17), Color(0xFFA7F3D0), Color(0xFF065F46), Color(0xFFF8FAFC), Color(0xFFA7F3D0), HardwareShellForm.VMU_HANDHELD, true, false, "VMU")
-    GbcaSkinId.VMU_SONIC_BLUE -> SkinColors(Color(0xFF3B82F6), Color(0xFF1D4ED8), Color(0xFF93C5FD), Color(0xFF0A0E17), Color(0xFF93C5FD), Color(0xFF1E3A8A), Color(0xFFF8FAFC), Color(0xFF93C5FD), HardwareShellForm.VMU_HANDHELD, true, false, "VMU")
-    GbcaSkinId.VMU_SAKURA_PINK -> SkinColors(Color(0xFFF472B6), Color(0xFFBE185D), Color(0xFFFBCFE8), Color(0xFF0A0E17), Color(0xFFFBCFE8), Color(0xFF9D174D), Color(0xFFF8FAFC), Color(0xFFFBCFE8), HardwareShellForm.VMU_HANDHELD, true, false, "VMU")
-    GbcaSkinId.VMU_SMOKE_BLACK -> SkinColors(Color(0xFF334155), Color(0xFF0F172A), Color(0xFF94A3B8), Color(0xFF0A0E17), Color(0xFF94A3B8), Color(0xFF475569), Color(0xFFF8FAFC), Color(0xFF94A3B8), HardwareShellForm.VMU_HANDHELD, true, false, "VMU")
-    GbcaSkinId.VMU_CANARY_YELLOW -> SkinColors(Color(0xFFFACC15), Color(0xFFCA8A04), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF854D0E), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.VMU_HANDHELD, true, false, "VMU")
-    GbcaSkinId.VMU_GOLD_EDITION -> SkinColors(Color(0xFFFDE047), Color(0xFFB45309), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF78350F), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.VMU_HANDHELD, false, true, "VMU")
-    GbcaSkinId.VMU_CYBER_CYAN -> SkinColors(Color(0xFF0E7490), Color(0xFF083344), Color(0xFF22D3EE), Color(0xFF0A0E17), Color(0xFF22D3EE), Color(0xFF06B6D4), Color(0xFFF8FAFC), Color(0xFF22D3EE), HardwareShellForm.VMU_HANDHELD, false, false, "VMU")
-    GbcaSkinId.VMU_STORM_AURORA -> SkinColors(Color(0xFF0A1D18), Color(0xFF040B09), Color(0xFF00E5FF), Color(0xFF0A0E17), Color(0xFF00E5FF), Color(0xFF10B981), Color(0xFFF8FAFC), Color(0xFF00E5FF), HardwareShellForm.AURORA, false, false, "VMU")
-    GbcaSkinId.VMU_STORM_STYLE -> SkinColors(Color(0xFF121526), Color(0xFF060810), Color(0xFF22C55E), Color(0xFF0A0E17), Color(0xFF22C55E), Color(0xFFA855F7), Color(0xFFF8FAFC), Color(0xFF22C55E), HardwareShellForm.AURORA, false, false, "VMU")
-    GbcaSkinId.NAOMI_UNIVERSAL_WHITE -> SkinColors(Color(0xFFF1F5F9), Color(0xFFCBD5E1), Color(0xFF2563EB), Color(0xFF0A0E17), Color(0xFF2563EB), Color(0xFF475569), Color(0xFFF8FAFC), Color(0xFF2563EB), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI")
-    GbcaSkinId.NAOMI_CYBER_BLUE -> SkinColors(Color(0xFF1E3A8A), Color(0xFF0F172A), Color(0xFF38BDF8), Color(0xFF0A0E17), Color(0xFF38BDF8), Color(0xFF1D4ED8), Color(0xFFF8FAFC), Color(0xFF38BDF8), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI")
-    GbcaSkinId.NAOMI_CRIMSON_BLAST -> SkinColors(Color(0xFFDC2626), Color(0xFF7F1D1D), Color(0xFFFACC15), Color(0xFF0A0E17), Color(0xFFFACC15), Color(0xFF991B1B), Color(0xFFF8FAFC), Color(0xFFFACC15), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI")
-    GbcaSkinId.NAOMI_CARBON_NET -> SkinColors(Color(0xFF27272A), Color(0xFF09090B), Color(0xFF38BDF8), Color(0xFF0A0E17), Color(0xFF38BDF8), Color(0xFF52525B), Color(0xFFF8FAFC), Color(0xFF38BDF8), HardwareShellForm.ARCADE_CAB, false, true, "NAOMI")
-    GbcaSkinId.NAOMI_GDROM_SILVER -> SkinColors(Color(0xFF94A3B8), Color(0xFF475569), Color(0xFFE2E8F0), Color(0xFF0A0E17), Color(0xFFE2E8F0), Color(0xFF334155), Color(0xFFF8FAFC), Color(0xFFE2E8F0), HardwareShellForm.ARCADE_CAB, false, true, "NAOMI")
-    GbcaSkinId.NAOMI_AMBER_CRT -> SkinColors(Color(0xFF92400E), Color(0xFF451A03), Color(0xFFFBBF24), Color(0xFF0A0E17), Color(0xFFFBBF24), Color(0xFF78350F), Color(0xFFF8FAFC), Color(0xFFFBBF24), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI")
-    GbcaSkinId.NAOMI_GOLD_EDITION -> SkinColors(Color(0xFFFACC15), Color(0xFFA16207), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF854D0E), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.ARCADE_CAB, false, true, "NAOMI")
-    GbcaSkinId.NAOMI_CRYSTAL_SHELL -> SkinColors(Color(0xFF67E8F9), Color(0xFF0891B2), Color(0xFFA5F3FC), Color(0xFF0A0E17), Color(0xFFA5F3FC), Color(0xFF0E7490), Color(0xFFF8FAFC), Color(0xFFA5F3FC), HardwareShellForm.ARCADE_CAB, true, false, "NAOMI")
-    GbcaSkinId.NAOMI_STORM_AURORA -> SkinColors(Color(0xFF0E1526), Color(0xFF050810), Color(0xFF00E5FF), Color(0xFF0A0E17), Color(0xFF00E5FF), Color(0xFF2563EB), Color(0xFFF8FAFC), Color(0xFF00E5FF), HardwareShellForm.AURORA, false, false, "NAOMI")
-    GbcaSkinId.NAOMI_STORM_STYLE -> SkinColors(Color(0xFF13182B), Color(0xFF060810), Color(0xFF38BDF8), Color(0xFF0A0E17), Color(0xFF38BDF8), Color(0xFFEC4899), Color(0xFFF8FAFC), Color(0xFF38BDF8), HardwareShellForm.AURORA, false, false, "NAOMI")
-    GbcaSkinId.NAOMI2_DUAL_INDIGO -> SkinColors(Color(0xFF312E81), Color(0xFF1E1B4B), Color(0xFF818CF8), Color(0xFF0A0E17), Color(0xFF818CF8), Color(0xFF4338CA), Color(0xFFF8FAFC), Color(0xFF818CF8), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI2")
-    GbcaSkinId.NAOMI2_TITANIUM_GRAY -> SkinColors(Color(0xFF64748B), Color(0xFF334155), Color(0xFFE2E8F0), Color(0xFF0A0E17), Color(0xFFE2E8F0), Color(0xFF475569), Color(0xFFF8FAFC), Color(0xFFE2E8F0), HardwareShellForm.ARCADE_CAB, false, true, "NAOMI2")
-    GbcaSkinId.NAOMI2_NEON_LIME -> SkinColors(Color(0xFF14532D), Color(0xFF052E16), Color(0xFF4ADE80), Color(0xFF0A0E17), Color(0xFF4ADE80), Color(0xFF16A34A), Color(0xFFF8FAFC), Color(0xFF4ADE80), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI2")
-    GbcaSkinId.NAOMI2_OBSIDIAN -> SkinColors(Color(0xFF18181B), Color(0xFF09090B), Color(0xFFA855F7), Color(0xFF0A0E17), Color(0xFFA855F7), Color(0xFF3F3F46), Color(0xFFF8FAFC), Color(0xFFA855F7), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI2")
-    GbcaSkinId.NAOMI2_CRIMSON_V4 -> SkinColors(Color(0xFF991B1B), Color(0xFF450A0A), Color(0xFFF87171), Color(0xFF0A0E17), Color(0xFFF87171), Color(0xFF7F1D1D), Color(0xFFF8FAFC), Color(0xFFF87171), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI2")
-    GbcaSkinId.NAOMI2_ICE_SILVER -> SkinColors(Color(0xFFCBD5E1), Color(0xFF64748B), Color(0xFF38BDF8), Color(0xFF0A0E17), Color(0xFF38BDF8), Color(0xFF475569), Color(0xFFF8FAFC), Color(0xFF38BDF8), HardwareShellForm.ARCADE_CAB, false, true, "NAOMI2")
-    GbcaSkinId.NAOMI2_GOLD_EDITION -> SkinColors(Color(0xFFFACC15), Color(0xFFA16207), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF854D0E), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.ARCADE_CAB, false, true, "NAOMI2")
-    GbcaSkinId.NAOMI2_CRYSTAL_PCB -> SkinColors(Color(0xFFA5B4FC), Color(0xFF4F46E5), Color(0xFFC7D2FE), Color(0xFF0A0E17), Color(0xFFC7D2FE), Color(0xFF4338CA), Color(0xFFF8FAFC), Color(0xFFC7D2FE), HardwareShellForm.ARCADE_CAB, true, false, "NAOMI2")
-    GbcaSkinId.NAOMI2_STORM_AURORA -> SkinColors(Color(0xFF18102C), Color(0xFF090612), Color(0xFF818CF8), Color(0xFF0A0E17), Color(0xFF818CF8), Color(0xFF00E5FF), Color(0xFFF8FAFC), Color(0xFF818CF8), HardwareShellForm.AURORA, false, false, "NAOMI2")
-    GbcaSkinId.NAOMI2_STORM_STYLE -> SkinColors(Color(0xFF10192D), Color(0xFF060A14), Color(0xFFA855F7), Color(0xFF0A0E17), Color(0xFFA855F7), Color(0xFF38BDF8), Color(0xFFF8FAFC), Color(0xFFA855F7), HardwareShellForm.AURORA, false, false, "NAOMI2")
-    GbcaSkinId.AW_SAMMY_ORANGE -> SkinColors(Color(0xFFEA580C), Color(0xFF9A3412), Color(0xFFFDBA74), Color(0xFF0A0E17), Color(0xFFFDBA74), Color(0xFFC2410C), Color(0xFFF8FAFC), Color(0xFFFDBA74), HardwareShellForm.ARCADE_CAB, false, false, "ATOMISWAVE")
-    GbcaSkinId.AW_COBALT_CAB -> SkinColors(Color(0xFF2563EB), Color(0xFF1E3A8A), Color(0xFF60A5FA), Color(0xFF0A0E17), Color(0xFF60A5FA), Color(0xFF1D4ED8), Color(0xFFF8FAFC), Color(0xFF60A5FA), HardwareShellForm.ARCADE_CAB, false, false, "ATOMISWAVE")
-    GbcaSkinId.AW_SNK_CRIMSON -> SkinColors(Color(0xFFDC2626), Color(0xFF7F1D1D), Color(0xFFFACC15), Color(0xFF0A0E17), Color(0xFFFACC15), Color(0xFF991B1B), Color(0xFFF8FAFC), Color(0xFFFACC15), HardwareShellForm.ARCADE_CAB, false, false, "ATOMISWAVE")
-    GbcaSkinId.AW_GRAPHITE_PRO -> SkinColors(Color(0xFF374151), Color(0xFF111827), Color(0xFFFB923C), Color(0xFF0A0E17), Color(0xFFFB923C), Color(0xFF4B5563), Color(0xFFF8FAFC), Color(0xFFFB923C), HardwareShellForm.ARCADE_CAB, false, false, "ATOMISWAVE")
-    GbcaSkinId.AW_MINT_JADE -> SkinColors(Color(0xFF059669), Color(0xFF064E3B), Color(0xFF6EE7B7), Color(0xFF0A0E17), Color(0xFF6EE7B7), Color(0xFF047857), Color(0xFFF8FAFC), Color(0xFF6EE7B7), HardwareShellForm.ARCADE_CAB, false, false, "ATOMISWAVE")
-    GbcaSkinId.AW_CHROME_STEEL -> SkinColors(Color(0xFFCBD5E1), Color(0xFF475569), Color(0xFFF8FAFC), Color(0xFF0A0E17), Color(0xFFF8FAFC), Color(0xFF334155), Color(0xFFF8FAFC), Color(0xFFF8FAFC), HardwareShellForm.ARCADE_CAB, false, true, "ATOMISWAVE")
-    GbcaSkinId.AW_GOLD_EDITION -> SkinColors(Color(0xFFFACC15), Color(0xFFB45309), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF92400E), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.ARCADE_CAB, false, true, "ATOMISWAVE")
-    GbcaSkinId.AW_CRYSTAL_CART -> SkinColors(Color(0xFFFDBA74), Color(0xFFEA580C), Color(0xFFFED7AA), Color(0xFF0A0E17), Color(0xFFFED7AA), Color(0xFFC2410C), Color(0xFFF8FAFC), Color(0xFFFED7AA), HardwareShellForm.ARCADE_CAB, true, false, "ATOMISWAVE")
-    GbcaSkinId.AW_STORM_AURORA -> SkinColors(Color(0xFF1F120A), Color(0xFF0B0603), Color(0xFFFB923C), Color(0xFF0A0E17), Color(0xFFFB923C), Color(0xFF00E5FF), Color(0xFFF8FAFC), Color(0xFFFB923C), HardwareShellForm.AURORA, false, false, "ATOMISWAVE")
-    GbcaSkinId.AW_STORM_STYLE -> SkinColors(Color(0xFF250D14), Color(0xFF0F0508), Color(0xFFEA580C), Color(0xFF0A0E17), Color(0xFFEA580C), Color(0xFFFACC15), Color(0xFFF8FAFC), Color(0xFFEA580C), HardwareShellForm.AURORA, false, false, "ATOMISWAVE")
-    GbcaSkinId.HIKARU_STAR_SILVER -> SkinColors(Color(0xFF94A3B8), Color(0xFF334155), Color(0xFFFACC15), Color(0xFF0A0E17), Color(0xFFFACC15), Color(0xFF475569), Color(0xFFF8FAFC), Color(0xFFFACC15), HardwareShellForm.ARCADE_CAB, false, true, "HIKARU")
-    GbcaSkinId.HIKARU_NAVY_DELUXE -> SkinColors(Color(0xFF1E3A8A), Color(0xFF090D16), Color(0xFF38BDF8), Color(0xFF0A0E17), Color(0xFF38BDF8), Color(0xFF1D4ED8), Color(0xFFF8FAFC), Color(0xFF38BDF8), HardwareShellForm.ARCADE_CAB, false, false, "HIKARU")
-    GbcaSkinId.HIKARU_FLAME_RED -> SkinColors(Color(0xFFB91C1C), Color(0xFF450A0A), Color(0xFFF87171), Color(0xFF0A0E17), Color(0xFFF87171), Color(0xFF7F1D1D), Color(0xFFF8FAFC), Color(0xFFF87171), HardwareShellForm.ARCADE_CAB, false, false, "HIKARU")
-    GbcaSkinId.HIKARU_EMERALD_MESH -> SkinColors(Color(0xFF047857), Color(0xFF022C22), Color(0xFF34D399), Color(0xFF0A0E17), Color(0xFF34D399), Color(0xFF065F46), Color(0xFFF8FAFC), Color(0xFF34D399), HardwareShellForm.ARCADE_CAB, false, false, "HIKARU")
-    GbcaSkinId.HIKARU_MIDNIGHT_RACK -> SkinColors(Color(0xFF1F242D), Color(0xFF090B10), Color(0xFFFACC15), Color(0xFF0A0E17), Color(0xFFFACC15), Color(0xFF334155), Color(0xFFF8FAFC), Color(0xFFFACC15), HardwareShellForm.ARCADE_CAB, false, false, "HIKARU")
-    GbcaSkinId.HIKARU_ARCTIC_WHITE -> SkinColors(Color(0xFFF8FAFC), Color(0xFFCBD5E1), Color(0xFF0284C7), Color(0xFF0A0E17), Color(0xFF0284C7), Color(0xFF64748B), Color(0xFFF8FAFC), Color(0xFF0284C7), HardwareShellForm.ARCADE_CAB, false, false, "HIKARU")
-    GbcaSkinId.HIKARU_GOLD_EDITION -> SkinColors(Color(0xFFFACC15), Color(0xFFA16207), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF854D0E), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.ARCADE_CAB, false, true, "HIKARU")
-    GbcaSkinId.HIKARU_CRYSTAL_PCB -> SkinColors(Color(0xFF93C5FD), Color(0xFF2563EB), Color(0xFFBAE6FD), Color(0xFF0A0E17), Color(0xFFBAE6FD), Color(0xFF1D4ED8), Color(0xFFF8FAFC), Color(0xFFBAE6FD), HardwareShellForm.ARCADE_CAB, true, false, "HIKARU")
-    GbcaSkinId.HIKARU_STORM_AURORA -> SkinColors(Color(0xFF0A1628), Color(0xFF040912), Color(0xFFFACC15), Color(0xFF0A0E17), Color(0xFFFACC15), Color(0xFF00E5FF), Color(0xFFF8FAFC), Color(0xFFFACC15), HardwareShellForm.AURORA, false, false, "HIKARU")
-    GbcaSkinId.HIKARU_STORM_STYLE -> SkinColors(Color(0xFF13182B), Color(0xFF060810), Color(0xFFFACC15), Color(0xFF0A0E17), Color(0xFFFACC15), Color(0xFFA855F7), Color(0xFFF8FAFC), Color(0xFFFACC15), HardwareShellForm.AURORA, false, false, "HIKARU")
-    GbcaSkinId.SP_AURORA_CHASSIS -> SkinColors(Color(0xFF831843), Color(0xFF3B0764), Color(0xFFF472B6), Color(0xFF0A0E17), Color(0xFFF472B6), Color(0xFF00E5FF), Color(0xFFF8FAFC), Color(0xFFF472B6), HardwareShellForm.ARCADE_CAB, false, false, "SYSTEM SP")
-    GbcaSkinId.SP_AMUSEMENT_PINK -> SkinColors(Color(0xFFEC4899), Color(0xFF9D174D), Color(0xFFFBCFE8), Color(0xFF0A0E17), Color(0xFFFBCFE8), Color(0xFFBE185D), Color(0xFFF8FAFC), Color(0xFFFBCFE8), HardwareShellForm.ARCADE_CAB, false, false, "SYSTEM SP")
-    GbcaSkinId.SP_COBALT_STEEL -> SkinColors(Color(0xFF1D4ED8), Color(0xFF1E3A8A), Color(0xFF60A5FA), Color(0xFF0A0E17), Color(0xFF60A5FA), Color(0xFF334155), Color(0xFFF8FAFC), Color(0xFF60A5FA), HardwareShellForm.ARCADE_CAB, false, true, "SYSTEM SP")
-    GbcaSkinId.SP_SLATE_BLACK -> SkinColors(Color(0xFF27272A), Color(0xFF09090B), Color(0xFFA1A1AA), Color(0xFF0A0E17), Color(0xFFA1A1AA), Color(0xFF3F3F46), Color(0xFFF8FAFC), Color(0xFFA1A1AA), HardwareShellForm.ARCADE_CAB, false, false, "SYSTEM SP")
-    GbcaSkinId.SP_LIME_POP -> SkinColors(Color(0xFF16A34A), Color(0xFF14532D), Color(0xFF86EFAC), Color(0xFF0A0E17), Color(0xFF86EFAC), Color(0xFF15803D), Color(0xFFF8FAFC), Color(0xFF86EFAC), HardwareShellForm.ARCADE_CAB, false, false, "SYSTEM SP")
-    GbcaSkinId.SP_PEARL_CABINET -> SkinColors(Color(0xFFF1F5F9), Color(0xFFCBD5E1), Color(0xFFEC4899), Color(0xFF0A0E17), Color(0xFFEC4899), Color(0xFF64748B), Color(0xFFF8FAFC), Color(0xFFEC4899), HardwareShellForm.ARCADE_CAB, false, false, "SYSTEM SP")
-    GbcaSkinId.SP_GOLD_EDITION -> SkinColors(Color(0xFFFACC15), Color(0xFFB45309), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF92400E), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.ARCADE_CAB, false, true, "SYSTEM SP")
-    GbcaSkinId.SP_CRYSTAL_PCB -> SkinColors(Color(0xFFF9A8D4), Color(0xFFDB2777), Color(0xFFFDF2F8), Color(0xFF0A0E17), Color(0xFFFDF2F8), Color(0xFF9D174D), Color(0xFFF8FAFC), Color(0xFFFDF2F8), HardwareShellForm.ARCADE_CAB, true, false, "SYSTEM SP")
-    GbcaSkinId.SP_STORM_AURORA -> SkinColors(Color(0xFF1A0E1E), Color(0xFF08040A), Color(0xFFEC4899), Color(0xFF0A0E17), Color(0xFFEC4899), Color(0xFF00E5FF), Color(0xFFF8FAFC), Color(0xFFEC4899), HardwareShellForm.AURORA, false, false, "SYSTEM SP")
-    GbcaSkinId.SP_STORM_STYLE -> SkinColors(Color(0xFF0D1422), Color(0xFF05080F), Color(0xFF38BDF8), Color(0xFF0A0E17), Color(0xFF38BDF8), Color(0xFFF472B6), Color(0xFFF8FAFC), Color(0xFF38BDF8), HardwareShellForm.AURORA, false, false, "SYSTEM SP")
-    GbcaSkinId.NONE -> SkinColors(Color.Black, Color.Black, Color.Black, Color.Black, Color.Black, Color.Black, Color.White, Color.Green, HardwareShellForm.DREAMCAST_CONSOLE, false, false, "")
+private fun resolvePalette(id: DreamSkinId): SkinColors = when (id) {
+    DreamSkinId.DC_PEARL_WHITE -> SkinColors(Color(0xFFF1F5F9), Color(0xFFCBD5E1), Color(0xFFF97316), Color(0xFF0A0E17), Color(0xFFF97316), Color(0xFF0284C7), Color(0xFFF8FAFC), Color(0xFFF97316), HardwareShellForm.DREAMCAST_CONSOLE, false, false, "DREAMCAST")
+    DreamSkinId.DC_SPORTS_BLACK -> SkinColors(Color(0xFF1E222A), Color(0xFF0B0D12), Color(0xFFEF4444), Color(0xFF0A0E17), Color(0xFFEF4444), Color(0xFF94A3B8), Color(0xFFF8FAFC), Color(0xFFEF4444), HardwareShellForm.DREAMCAST_CONSOLE, false, false, "DREAMCAST")
+    DreamSkinId.DC_AQUA_BLUE -> SkinColors(Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFFBAE6FD), Color(0xFF0A0E17), Color(0xFFBAE6FD), Color(0xFF0369A1), Color(0xFFF8FAFC), Color(0xFFBAE6FD), HardwareShellForm.DREAMCAST_CONSOLE, true, false, "DREAMCAST")
+    DreamSkinId.DC_CRIMSON_RED -> SkinColors(Color(0xFFDC2626), Color(0xFF7F1D1D), Color(0xFFFCA5A5), Color(0xFF0A0E17), Color(0xFFFCA5A5), Color(0xFF450A0A), Color(0xFFF8FAFC), Color(0xFFFCA5A5), HardwareShellForm.DREAMCAST_CONSOLE, false, false, "DREAMCAST")
+    DreamSkinId.DC_SEAMAN_CLEAR -> SkinColors(Color(0xFFFB7185), Color(0xFFBE123C), Color(0xFFFECDD3), Color(0xFF0A0E17), Color(0xFFFECDD3), Color(0xFF881337), Color(0xFFF8FAFC), Color(0xFFFECDD3), HardwareShellForm.DREAMCAST_CONSOLE, true, false, "DREAMCAST")
+    DreamSkinId.DC_RX78_EDITION -> SkinColors(Color(0xFFE2E8F0), Color(0xFF94A3B8), Color(0xFFEF4444), Color(0xFF0A0E17), Color(0xFFEF4444), Color(0xFF2563EB), Color(0xFFF8FAFC), Color(0xFFEF4444), HardwareShellForm.DREAMCAST_CONSOLE, false, true, "DREAMCAST")
+    DreamSkinId.DC_SONIC_COBALT -> SkinColors(Color(0xFF2563EB), Color(0xFF1E3A8A), Color(0xFFFACC15), Color(0xFF0A0E17), Color(0xFFFACC15), Color(0xFF60A5FA), Color(0xFFF8FAFC), Color(0xFFFACC15), HardwareShellForm.DREAMCAST_CONSOLE, false, false, "DREAMCAST")
+    DreamSkinId.DC_GOLD_EDITION -> SkinColors(Color(0xFFFACC15), Color(0xFFB45309), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF92400E), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.DREAMCAST_CONSOLE, false, true, "DREAMCAST")
+    DreamSkinId.DC_STORM_AURORA -> SkinColors(Color(0xFF0E1526), Color(0xFF050810), Color(0xFF00E5FF), Color(0xFF0A0E17), Color(0xFF00E5FF), Color(0xFF22C55E), Color(0xFFF8FAFC), Color(0xFF00E5FF), HardwareShellForm.AURORA, false, false, "DREAMCAST")
+    DreamSkinId.DC_STORM_STYLE -> SkinColors(Color(0xFF18102C), Color(0xFF090612), Color(0xFFEC4899), Color(0xFF0A0E17), Color(0xFFEC4899), Color(0xFF38BDF8), Color(0xFFF8FAFC), Color(0xFFEC4899), HardwareShellForm.AURORA, false, false, "DREAMCAST")
+    DreamSkinId.VMU_CLASSIC_WHITE -> SkinColors(Color(0xFFE2E8F0), Color(0xFF94A3B8), Color(0xFF10B981), Color(0xFF0A0E17), Color(0xFF10B981), Color(0xFF334155), Color(0xFFF8FAFC), Color(0xFF10B981), HardwareShellForm.VMU_HANDHELD, false, false, "VMU")
+    DreamSkinId.VMU_EMERALD_CLEAR -> SkinColors(Color(0xFF10B981), Color(0xFF047857), Color(0xFFA7F3D0), Color(0xFF0A0E17), Color(0xFFA7F3D0), Color(0xFF065F46), Color(0xFFF8FAFC), Color(0xFFA7F3D0), HardwareShellForm.VMU_HANDHELD, true, false, "VMU")
+    DreamSkinId.VMU_SONIC_BLUE -> SkinColors(Color(0xFF3B82F6), Color(0xFF1D4ED8), Color(0xFF93C5FD), Color(0xFF0A0E17), Color(0xFF93C5FD), Color(0xFF1E3A8A), Color(0xFFF8FAFC), Color(0xFF93C5FD), HardwareShellForm.VMU_HANDHELD, true, false, "VMU")
+    DreamSkinId.VMU_SAKURA_PINK -> SkinColors(Color(0xFFF472B6), Color(0xFFBE185D), Color(0xFFFBCFE8), Color(0xFF0A0E17), Color(0xFFFBCFE8), Color(0xFF9D174D), Color(0xFFF8FAFC), Color(0xFFFBCFE8), HardwareShellForm.VMU_HANDHELD, true, false, "VMU")
+    DreamSkinId.VMU_SMOKE_BLACK -> SkinColors(Color(0xFF334155), Color(0xFF0F172A), Color(0xFF94A3B8), Color(0xFF0A0E17), Color(0xFF94A3B8), Color(0xFF475569), Color(0xFFF8FAFC), Color(0xFF94A3B8), HardwareShellForm.VMU_HANDHELD, true, false, "VMU")
+    DreamSkinId.VMU_CANARY_YELLOW -> SkinColors(Color(0xFFFACC15), Color(0xFFCA8A04), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF854D0E), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.VMU_HANDHELD, true, false, "VMU")
+    DreamSkinId.VMU_GOLD_EDITION -> SkinColors(Color(0xFFFDE047), Color(0xFFB45309), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF78350F), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.VMU_HANDHELD, false, true, "VMU")
+    DreamSkinId.VMU_CYBER_CYAN -> SkinColors(Color(0xFF0E7490), Color(0xFF083344), Color(0xFF22D3EE), Color(0xFF0A0E17), Color(0xFF22D3EE), Color(0xFF06B6D4), Color(0xFFF8FAFC), Color(0xFF22D3EE), HardwareShellForm.VMU_HANDHELD, false, false, "VMU")
+    DreamSkinId.VMU_STORM_AURORA -> SkinColors(Color(0xFF0A1D18), Color(0xFF040B09), Color(0xFF00E5FF), Color(0xFF0A0E17), Color(0xFF00E5FF), Color(0xFF10B981), Color(0xFFF8FAFC), Color(0xFF00E5FF), HardwareShellForm.AURORA, false, false, "VMU")
+    DreamSkinId.VMU_STORM_STYLE -> SkinColors(Color(0xFF121526), Color(0xFF060810), Color(0xFF22C55E), Color(0xFF0A0E17), Color(0xFF22C55E), Color(0xFFA855F7), Color(0xFFF8FAFC), Color(0xFF22C55E), HardwareShellForm.AURORA, false, false, "VMU")
+    DreamSkinId.NAOMI_UNIVERSAL_WHITE -> SkinColors(Color(0xFFF1F5F9), Color(0xFFCBD5E1), Color(0xFF2563EB), Color(0xFF0A0E17), Color(0xFF2563EB), Color(0xFF475569), Color(0xFFF8FAFC), Color(0xFF2563EB), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI")
+    DreamSkinId.NAOMI_CYBER_BLUE -> SkinColors(Color(0xFF1E3A8A), Color(0xFF0F172A), Color(0xFF38BDF8), Color(0xFF0A0E17), Color(0xFF38BDF8), Color(0xFF1D4ED8), Color(0xFFF8FAFC), Color(0xFF38BDF8), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI")
+    DreamSkinId.NAOMI_CRIMSON_BLAST -> SkinColors(Color(0xFFDC2626), Color(0xFF7F1D1D), Color(0xFFFACC15), Color(0xFF0A0E17), Color(0xFFFACC15), Color(0xFF991B1B), Color(0xFFF8FAFC), Color(0xFFFACC15), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI")
+    DreamSkinId.NAOMI_CARBON_NET -> SkinColors(Color(0xFF27272A), Color(0xFF09090B), Color(0xFF38BDF8), Color(0xFF0A0E17), Color(0xFF38BDF8), Color(0xFF52525B), Color(0xFFF8FAFC), Color(0xFF38BDF8), HardwareShellForm.ARCADE_CAB, false, true, "NAOMI")
+    DreamSkinId.NAOMI_GDROM_SILVER -> SkinColors(Color(0xFF94A3B8), Color(0xFF475569), Color(0xFFE2E8F0), Color(0xFF0A0E17), Color(0xFFE2E8F0), Color(0xFF334155), Color(0xFFF8FAFC), Color(0xFFE2E8F0), HardwareShellForm.ARCADE_CAB, false, true, "NAOMI")
+    DreamSkinId.NAOMI_AMBER_CRT -> SkinColors(Color(0xFF92400E), Color(0xFF451A03), Color(0xFFFBBF24), Color(0xFF0A0E17), Color(0xFFFBBF24), Color(0xFF78350F), Color(0xFFF8FAFC), Color(0xFFFBBF24), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI")
+    DreamSkinId.NAOMI_GOLD_EDITION -> SkinColors(Color(0xFFFACC15), Color(0xFFA16207), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF854D0E), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.ARCADE_CAB, false, true, "NAOMI")
+    DreamSkinId.NAOMI_CRYSTAL_SHELL -> SkinColors(Color(0xFF67E8F9), Color(0xFF0891B2), Color(0xFFA5F3FC), Color(0xFF0A0E17), Color(0xFFA5F3FC), Color(0xFF0E7490), Color(0xFFF8FAFC), Color(0xFFA5F3FC), HardwareShellForm.ARCADE_CAB, true, false, "NAOMI")
+    DreamSkinId.NAOMI_STORM_AURORA -> SkinColors(Color(0xFF0E1526), Color(0xFF050810), Color(0xFF00E5FF), Color(0xFF0A0E17), Color(0xFF00E5FF), Color(0xFF2563EB), Color(0xFFF8FAFC), Color(0xFF00E5FF), HardwareShellForm.AURORA, false, false, "NAOMI")
+    DreamSkinId.NAOMI_STORM_STYLE -> SkinColors(Color(0xFF13182B), Color(0xFF060810), Color(0xFF38BDF8), Color(0xFF0A0E17), Color(0xFF38BDF8), Color(0xFFEC4899), Color(0xFFF8FAFC), Color(0xFF38BDF8), HardwareShellForm.AURORA, false, false, "NAOMI")
+    DreamSkinId.NAOMI2_DUAL_INDIGO -> SkinColors(Color(0xFF312E81), Color(0xFF1E1B4B), Color(0xFF818CF8), Color(0xFF0A0E17), Color(0xFF818CF8), Color(0xFF4338CA), Color(0xFFF8FAFC), Color(0xFF818CF8), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI2")
+    DreamSkinId.NAOMI2_TITANIUM_GRAY -> SkinColors(Color(0xFF64748B), Color(0xFF334155), Color(0xFFE2E8F0), Color(0xFF0A0E17), Color(0xFFE2E8F0), Color(0xFF475569), Color(0xFFF8FAFC), Color(0xFFE2E8F0), HardwareShellForm.ARCADE_CAB, false, true, "NAOMI2")
+    DreamSkinId.NAOMI2_NEON_LIME -> SkinColors(Color(0xFF14532D), Color(0xFF052E16), Color(0xFF4ADE80), Color(0xFF0A0E17), Color(0xFF4ADE80), Color(0xFF16A34A), Color(0xFFF8FAFC), Color(0xFF4ADE80), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI2")
+    DreamSkinId.NAOMI2_OBSIDIAN -> SkinColors(Color(0xFF18181B), Color(0xFF09090B), Color(0xFFA855F7), Color(0xFF0A0E17), Color(0xFFA855F7), Color(0xFF3F3F46), Color(0xFFF8FAFC), Color(0xFFA855F7), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI2")
+    DreamSkinId.NAOMI2_CRIMSON_V4 -> SkinColors(Color(0xFF991B1B), Color(0xFF450A0A), Color(0xFFF87171), Color(0xFF0A0E17), Color(0xFFF87171), Color(0xFF7F1D1D), Color(0xFFF8FAFC), Color(0xFFF87171), HardwareShellForm.ARCADE_CAB, false, false, "NAOMI2")
+    DreamSkinId.NAOMI2_ICE_SILVER -> SkinColors(Color(0xFFCBD5E1), Color(0xFF64748B), Color(0xFF38BDF8), Color(0xFF0A0E17), Color(0xFF38BDF8), Color(0xFF475569), Color(0xFFF8FAFC), Color(0xFF38BDF8), HardwareShellForm.ARCADE_CAB, false, true, "NAOMI2")
+    DreamSkinId.NAOMI2_GOLD_EDITION -> SkinColors(Color(0xFFFACC15), Color(0xFFA16207), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF854D0E), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.ARCADE_CAB, false, true, "NAOMI2")
+    DreamSkinId.NAOMI2_CRYSTAL_PCB -> SkinColors(Color(0xFFA5B4FC), Color(0xFF4F46E5), Color(0xFFC7D2FE), Color(0xFF0A0E17), Color(0xFFC7D2FE), Color(0xFF4338CA), Color(0xFFF8FAFC), Color(0xFFC7D2FE), HardwareShellForm.ARCADE_CAB, true, false, "NAOMI2")
+    DreamSkinId.NAOMI2_STORM_AURORA -> SkinColors(Color(0xFF18102C), Color(0xFF090612), Color(0xFF818CF8), Color(0xFF0A0E17), Color(0xFF818CF8), Color(0xFF00E5FF), Color(0xFFF8FAFC), Color(0xFF818CF8), HardwareShellForm.AURORA, false, false, "NAOMI2")
+    DreamSkinId.NAOMI2_STORM_STYLE -> SkinColors(Color(0xFF10192D), Color(0xFF060A14), Color(0xFFA855F7), Color(0xFF0A0E17), Color(0xFFA855F7), Color(0xFF38BDF8), Color(0xFFF8FAFC), Color(0xFFA855F7), HardwareShellForm.AURORA, false, false, "NAOMI2")
+    DreamSkinId.AW_SAMMY_ORANGE -> SkinColors(Color(0xFFEA580C), Color(0xFF9A3412), Color(0xFFFDBA74), Color(0xFF0A0E17), Color(0xFFFDBA74), Color(0xFFC2410C), Color(0xFFF8FAFC), Color(0xFFFDBA74), HardwareShellForm.ARCADE_CAB, false, false, "ATOMISWAVE")
+    DreamSkinId.AW_COBALT_CAB -> SkinColors(Color(0xFF2563EB), Color(0xFF1E3A8A), Color(0xFF60A5FA), Color(0xFF0A0E17), Color(0xFF60A5FA), Color(0xFF1D4ED8), Color(0xFFF8FAFC), Color(0xFF60A5FA), HardwareShellForm.ARCADE_CAB, false, false, "ATOMISWAVE")
+    DreamSkinId.AW_SNK_CRIMSON -> SkinColors(Color(0xFFDC2626), Color(0xFF7F1D1D), Color(0xFFFACC15), Color(0xFF0A0E17), Color(0xFFFACC15), Color(0xFF991B1B), Color(0xFFF8FAFC), Color(0xFFFACC15), HardwareShellForm.ARCADE_CAB, false, false, "ATOMISWAVE")
+    DreamSkinId.AW_GRAPHITE_PRO -> SkinColors(Color(0xFF374151), Color(0xFF111827), Color(0xFFFB923C), Color(0xFF0A0E17), Color(0xFFFB923C), Color(0xFF4B5563), Color(0xFFF8FAFC), Color(0xFFFB923C), HardwareShellForm.ARCADE_CAB, false, false, "ATOMISWAVE")
+    DreamSkinId.AW_MINT_JADE -> SkinColors(Color(0xFF059669), Color(0xFF064E3B), Color(0xFF6EE7B7), Color(0xFF0A0E17), Color(0xFF6EE7B7), Color(0xFF047857), Color(0xFFF8FAFC), Color(0xFF6EE7B7), HardwareShellForm.ARCADE_CAB, false, false, "ATOMISWAVE")
+    DreamSkinId.AW_CHROME_STEEL -> SkinColors(Color(0xFFCBD5E1), Color(0xFF475569), Color(0xFFF8FAFC), Color(0xFF0A0E17), Color(0xFFF8FAFC), Color(0xFF334155), Color(0xFFF8FAFC), Color(0xFFF8FAFC), HardwareShellForm.ARCADE_CAB, false, true, "ATOMISWAVE")
+    DreamSkinId.AW_GOLD_EDITION -> SkinColors(Color(0xFFFACC15), Color(0xFFB45309), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF92400E), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.ARCADE_CAB, false, true, "ATOMISWAVE")
+    DreamSkinId.AW_CRYSTAL_CART -> SkinColors(Color(0xFFFDBA74), Color(0xFFEA580C), Color(0xFFFED7AA), Color(0xFF0A0E17), Color(0xFFFED7AA), Color(0xFFC2410C), Color(0xFFF8FAFC), Color(0xFFFED7AA), HardwareShellForm.ARCADE_CAB, true, false, "ATOMISWAVE")
+    DreamSkinId.AW_STORM_AURORA -> SkinColors(Color(0xFF1F120A), Color(0xFF0B0603), Color(0xFFFB923C), Color(0xFF0A0E17), Color(0xFFFB923C), Color(0xFF00E5FF), Color(0xFFF8FAFC), Color(0xFFFB923C), HardwareShellForm.AURORA, false, false, "ATOMISWAVE")
+    DreamSkinId.AW_STORM_STYLE -> SkinColors(Color(0xFF250D14), Color(0xFF0F0508), Color(0xFFEA580C), Color(0xFF0A0E17), Color(0xFFEA580C), Color(0xFFFACC15), Color(0xFFF8FAFC), Color(0xFFEA580C), HardwareShellForm.AURORA, false, false, "ATOMISWAVE")
+    DreamSkinId.HIKARU_STAR_SILVER -> SkinColors(Color(0xFF94A3B8), Color(0xFF334155), Color(0xFFFACC15), Color(0xFF0A0E17), Color(0xFFFACC15), Color(0xFF475569), Color(0xFFF8FAFC), Color(0xFFFACC15), HardwareShellForm.ARCADE_CAB, false, true, "HIKARU")
+    DreamSkinId.HIKARU_NAVY_DELUXE -> SkinColors(Color(0xFF1E3A8A), Color(0xFF090D16), Color(0xFF38BDF8), Color(0xFF0A0E17), Color(0xFF38BDF8), Color(0xFF1D4ED8), Color(0xFFF8FAFC), Color(0xFF38BDF8), HardwareShellForm.ARCADE_CAB, false, false, "HIKARU")
+    DreamSkinId.HIKARU_FLAME_RED -> SkinColors(Color(0xFFB91C1C), Color(0xFF450A0A), Color(0xFFF87171), Color(0xFF0A0E17), Color(0xFFF87171), Color(0xFF7F1D1D), Color(0xFFF8FAFC), Color(0xFFF87171), HardwareShellForm.ARCADE_CAB, false, false, "HIKARU")
+    DreamSkinId.HIKARU_EMERALD_MESH -> SkinColors(Color(0xFF047857), Color(0xFF022C22), Color(0xFF34D399), Color(0xFF0A0E17), Color(0xFF34D399), Color(0xFF065F46), Color(0xFFF8FAFC), Color(0xFF34D399), HardwareShellForm.ARCADE_CAB, false, false, "HIKARU")
+    DreamSkinId.HIKARU_MIDNIGHT_RACK -> SkinColors(Color(0xFF1F242D), Color(0xFF090B10), Color(0xFFFACC15), Color(0xFF0A0E17), Color(0xFFFACC15), Color(0xFF334155), Color(0xFFF8FAFC), Color(0xFFFACC15), HardwareShellForm.ARCADE_CAB, false, false, "HIKARU")
+    DreamSkinId.HIKARU_ARCTIC_WHITE -> SkinColors(Color(0xFFF8FAFC), Color(0xFFCBD5E1), Color(0xFF0284C7), Color(0xFF0A0E17), Color(0xFF0284C7), Color(0xFF64748B), Color(0xFFF8FAFC), Color(0xFF0284C7), HardwareShellForm.ARCADE_CAB, false, false, "HIKARU")
+    DreamSkinId.HIKARU_GOLD_EDITION -> SkinColors(Color(0xFFFACC15), Color(0xFFA16207), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF854D0E), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.ARCADE_CAB, false, true, "HIKARU")
+    DreamSkinId.HIKARU_CRYSTAL_PCB -> SkinColors(Color(0xFF93C5FD), Color(0xFF2563EB), Color(0xFFBAE6FD), Color(0xFF0A0E17), Color(0xFFBAE6FD), Color(0xFF1D4ED8), Color(0xFFF8FAFC), Color(0xFFBAE6FD), HardwareShellForm.ARCADE_CAB, true, false, "HIKARU")
+    DreamSkinId.HIKARU_STORM_AURORA -> SkinColors(Color(0xFF0A1628), Color(0xFF040912), Color(0xFFFACC15), Color(0xFF0A0E17), Color(0xFFFACC15), Color(0xFF00E5FF), Color(0xFFF8FAFC), Color(0xFFFACC15), HardwareShellForm.AURORA, false, false, "HIKARU")
+    DreamSkinId.HIKARU_STORM_STYLE -> SkinColors(Color(0xFF13182B), Color(0xFF060810), Color(0xFFFACC15), Color(0xFF0A0E17), Color(0xFFFACC15), Color(0xFFA855F7), Color(0xFFF8FAFC), Color(0xFFFACC15), HardwareShellForm.AURORA, false, false, "HIKARU")
+    DreamSkinId.SP_AURORA_CHASSIS -> SkinColors(Color(0xFF831843), Color(0xFF3B0764), Color(0xFFF472B6), Color(0xFF0A0E17), Color(0xFFF472B6), Color(0xFF00E5FF), Color(0xFFF8FAFC), Color(0xFFF472B6), HardwareShellForm.ARCADE_CAB, false, false, "SYSTEM SP")
+    DreamSkinId.SP_AMUSEMENT_PINK -> SkinColors(Color(0xFFEC4899), Color(0xFF9D174D), Color(0xFFFBCFE8), Color(0xFF0A0E17), Color(0xFFFBCFE8), Color(0xFFBE185D), Color(0xFFF8FAFC), Color(0xFFFBCFE8), HardwareShellForm.ARCADE_CAB, false, false, "SYSTEM SP")
+    DreamSkinId.SP_COBALT_STEEL -> SkinColors(Color(0xFF1D4ED8), Color(0xFF1E3A8A), Color(0xFF60A5FA), Color(0xFF0A0E17), Color(0xFF60A5FA), Color(0xFF334155), Color(0xFFF8FAFC), Color(0xFF60A5FA), HardwareShellForm.ARCADE_CAB, false, true, "SYSTEM SP")
+    DreamSkinId.SP_SLATE_BLACK -> SkinColors(Color(0xFF27272A), Color(0xFF09090B), Color(0xFFA1A1AA), Color(0xFF0A0E17), Color(0xFFA1A1AA), Color(0xFF3F3F46), Color(0xFFF8FAFC), Color(0xFFA1A1AA), HardwareShellForm.ARCADE_CAB, false, false, "SYSTEM SP")
+    DreamSkinId.SP_LIME_POP -> SkinColors(Color(0xFF16A34A), Color(0xFF14532D), Color(0xFF86EFAC), Color(0xFF0A0E17), Color(0xFF86EFAC), Color(0xFF15803D), Color(0xFFF8FAFC), Color(0xFF86EFAC), HardwareShellForm.ARCADE_CAB, false, false, "SYSTEM SP")
+    DreamSkinId.SP_PEARL_CABINET -> SkinColors(Color(0xFFF1F5F9), Color(0xFFCBD5E1), Color(0xFFEC4899), Color(0xFF0A0E17), Color(0xFFEC4899), Color(0xFF64748B), Color(0xFFF8FAFC), Color(0xFFEC4899), HardwareShellForm.ARCADE_CAB, false, false, "SYSTEM SP")
+    DreamSkinId.SP_GOLD_EDITION -> SkinColors(Color(0xFFFACC15), Color(0xFFB45309), Color(0xFFFEF08A), Color(0xFF0A0E17), Color(0xFFFEF08A), Color(0xFF92400E), Color(0xFFF8FAFC), Color(0xFFFEF08A), HardwareShellForm.ARCADE_CAB, false, true, "SYSTEM SP")
+    DreamSkinId.SP_CRYSTAL_PCB -> SkinColors(Color(0xFFF9A8D4), Color(0xFFDB2777), Color(0xFFFDF2F8), Color(0xFF0A0E17), Color(0xFFFDF2F8), Color(0xFF9D174D), Color(0xFFF8FAFC), Color(0xFFFDF2F8), HardwareShellForm.ARCADE_CAB, true, false, "SYSTEM SP")
+    DreamSkinId.SP_STORM_AURORA -> SkinColors(Color(0xFF1A0E1E), Color(0xFF08040A), Color(0xFFEC4899), Color(0xFF0A0E17), Color(0xFFEC4899), Color(0xFF00E5FF), Color(0xFFF8FAFC), Color(0xFFEC4899), HardwareShellForm.AURORA, false, false, "SYSTEM SP")
+    DreamSkinId.SP_STORM_STYLE -> SkinColors(Color(0xFF0D1422), Color(0xFF05080F), Color(0xFF38BDF8), Color(0xFF0A0E17), Color(0xFF38BDF8), Color(0xFFF472B6), Color(0xFFF8FAFC), Color(0xFF38BDF8), HardwareShellForm.AURORA, false, false, "SYSTEM SP")
+    DreamSkinId.NONE -> SkinColors(Color.Black, Color.Black, Color.Black, Color.Black, Color.Black, Color.Black, Color.White, Color.Green, HardwareShellForm.DREAMCAST_CONSOLE, false, false, "")
 }
 
 fun computeGameViewportRect(
@@ -255,7 +255,7 @@ fun computeGameViewportRect(
     containerH: Int,
     nativeW: Int,
     nativeH: Int,
-    skinId: GbcaSkinId,
+    skinId: DreamSkinId,
     aspectMode: Int,
     customScreen: ScreenRectConfig? = null,
     safeLeftPx: Float = 0f,
@@ -309,7 +309,7 @@ fun computeGameViewportRect(
     val preset = customScreen?.screenPreset ?: 0
     val effAspect = customScreen?.aspectMode ?: aspectMode
 
-    if (preset == 2 || (skinId == GbcaSkinId.NONE && effAspect == 2)) {
+    if (preset == 2 || (skinId == DreamSkinId.NONE && effAspect == 2)) {
         return Rect(0f, 0f, containerW.toFloat().coerceAtLeast(1f), containerH.toFloat().coerceAtLeast(1f))
     }
 
@@ -335,7 +335,7 @@ fun computeGameViewportRect(
         return Rect(left, top, left + targetW, top + targetH)
     }
 
-    if (skinId == GbcaSkinId.NONE) {
+    if (skinId == DreamSkinId.NONE) {
         val availW = if (isLandscape) containerW.toFloat().coerceAtLeast(64f) else cw * 0.94f
         val availH = if (isLandscape) containerH.toFloat().coerceAtLeast(64f) else ch * 0.43f
         var targetW: Float
@@ -391,12 +391,12 @@ fun computeGameViewportRect(
 
 @Composable
 fun ConsoleSkinOverlayView(
-    skinId: GbcaSkinId,
+    skinId: DreamSkinId,
     screenRect: Rect,
     dimmingPercent: Int = 100,
     modifier: Modifier = Modifier,
 ) {
-    if (skinId == GbcaSkinId.NONE) return
+    if (skinId == DreamSkinId.NONE) return
     val palette = remember(skinId) { resolvePalette(skinId) }
     val dimFactor = (dimmingPercent.coerceIn(30, 100) / 100f)
     val density = LocalDensity.current

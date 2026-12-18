@@ -9,8 +9,8 @@ import ru.stormgames.dream.NativeCore
 enum class SgwPlatform(val platformId: Int, val label: String, val linkedGroup: String) {
     DREAMCAST(226, "Sega Dreamcast", "dreamcast"),
     VMU(650, "Sega VMU", "vmu"),
-    NAOMI(239, "Sega Naomi", "naomi_family"),
-    NAOMI2(240, "Sega Naomi 2", "naomi_family"),
+    NAOMI(239, "Sega Naomi", "naomi"),
+    NAOMI2(240, "Sega Naomi 2", "naomi2"),
     ATOMISWAVE(221, "Sammy Atomiswave", "atomiswave"),
     HIKARU(230, "Sega Hikaru", "hikaru"),
     SYSTEM_SP(551, "Sega System SP", "system_sp");

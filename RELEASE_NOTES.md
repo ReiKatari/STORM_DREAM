@@ -1,165 +1,45 @@
-# STORM DREAM 1.2.0
+# STORM DREAM 1.3.2
 
 ## Русский (RU)
-- **Единые оверлеи, 3D-анимации и 8-осевой аркадный рычаг:** обновлена анимация утапливания крестовины во всех эмуляторах, добавлен анимированный 8-осевой рычаг для аркадных платформ, горячие клавиши скрываются по умолчанию в аккуратную 2-рядную панель с быстрой заменой и переменой местами стика и крестовины.
-- **Стабильный Vulkan 1.0 и поворот экрана:** устранен ложный откат Vulkan на OpenGL при повороте в ландшафтный режим и добавлены безопасные фоллбэки Vulkan 1.0 для старых устройств.
-- **Ядро, производительность и исправления:** исправлен вылет при выходе, починена графика Sega VMU (переключение банков RAM и стек), исправлен запуск Coaster Works, настроен BIOS Sega Hikaru для Odin (mie.zip/jvs13551.zip), починен 8-осевой аркадный рычаг для Naomi/Naomi 2/Atomiswave/Hikaru/System SP и добавлены полные английские названия.
+- **Кристально чистый звук и стабильность Android 13 / TV Box:** полностью устранены принудительные глухие low-pass фильтры звука и инверсия Oboe DRC (возвращено чистое звучание эталона 1.3.0), перенесены защита пересоздания Vulkan-семафоров, безопасный жизненный цикл пользовательских ICD-драйверов (`safe_close_vk_lib`), единственная активная видеоповерхность и троттленный ADPF, исключающие белый экран и вылеты на Android 13 и ТВ-приставках.
+- **Истинно замедленная перемотка Rewind:** скорость 0.5x откалибрована до плавного покадрового замедления (~6 кадров/сек назад с учетом интервала снимков) для миллисекундного контроля, сохранены единые 3 жеста (короткое нажатие, удержание, двойной клик для кругового меню скорости) для Ускорения и Перемотки.
+- **Крупные горячие клавиши и идеальные оверлеи:** горячие клавиши в горизонтальном режиме увеличены в 1.5+ раза (от 44dp) с гарантированным резервом пространства без наложения и обрезки кнопок платформ (MIC, COIN, L/R, ZL/ZR), во всех эмуляторах применена единая прямоугольная портретная панель горячих клавиш и аутентичная ровная геометрия реальных контроллеров без наклонов.
+- **Полная унификация главного экрана, Настроек и Windows x64:** внедрена единая строка сортировки в стиле STORM GCW (выпадающий список с иконками A-Z, Недавние, По времени, Платформа + счетчик игр + Сетка/Список), двойные выпадающие фильтры Категорий и Платформ с иконками, единый 12-раздельный хаб Настроек, 5 канонических профилей STORM COMPILER, 4 профиля производительности, очищенные рабочие шейдеры и уникальные безели.
+- **Платформенные улучшения STORM DREAM:** пересоздание Vulkan-семафоров и safe_close_vk_lib, ленивое выделение единственной видеоповерхности, активация защиты ADPF на устройствах Android 13 / Rockchip, удаление двойного затухания Oboe, откалиброванная перемотка 0.5x=0.10f на Android и Windows, портретная прямоугольная панель док-бара и крупные симметричные крылья 46dp без наложений и наклонов, раздельные фильтры Категорий и Платформ с иконками, строка сортировки STORM GCW и полная зачистка чужих токенов для Dreamcast/NAOMI/Atomiswave/Hikaru/System SP/VMU
 
 ## English (EN)
-- **Unified Overlays, 3D Press Animations & 8-Way Arcade Lever:** upgraded inward-depress D-Pad animations across all emulators, added an animated 8-way arcade lever for arcade systems, and unified hotkeys into a hidden-by-default 2-row drawer with 1-tap D-Pad/Stick toggle and position swap.
-- **Stable Vulkan 1.0 & Landscape Rotation:** eliminated false Vulkan-to-OpenGL fallbacks during landscape rotation and added safe Vulkan 1.0 fallbacks for older devices.
-- **Core, Performance & Fixes:** fixed exit crash, fixed Sega VMU graphics (RAM bank switching and stack), fixed Coaster Works boot, staged Sega Hikaru BIOS for Odin (mie.zip/jvs13551.zip), fixed 8-way arcade lever for Naomi/Naomi 2/Atomiswave/Hikaru/System SP, and added full English titles.
+- **Crystal-Clear Audio & Android 13 / TV Box Stability:** eliminated forced muffled audio low-pass filters and Oboe DRC issues (restoring crystal-clear 1.3.0-grade fidelity), deployed Vulkan acquire semaphore recreation, safe custom ICD lifecycle (`safe_close_vk_lib`), single active video surface allocation, and throttled ADPF to eliminate 2-3 minute white-screen exits on Android 13 TV boxes.
+- **True Slow-Motion Rewind Calibration:** calibrated 0.5x rewind to smooth millisecond-accurate slow motion (~6 game frames/sec backward, capture-interval compensated) with unified 3-gesture controls (tap toggle, hold momentary, double-tap radial speed wheel) for both Fast-Forward and Rewind.
+- **Larger Landscape Hotkeys & Authentic Overlays:** enlarged landscape wing hotkeys by 1.5x+ (>= 44dp) with dedicated clearance preventing MIC/COIN/shoulder overlap, unified edge-to-edge rectangular portrait hotkey bars, and authentic straight real-hardware controller geometry across all platforms.
+- **Full Home, Settings & Windows x64 Unification:** unified STORM GCW-style Sort Bar (icon dropdown + game counter + Grid/List toggle), dual Category + Platform icon dropdowns, 12-section Settings hub, 5 canonical STORM COMPILER modes, 4 Performance modes, deduplicated working shaders, and unique platform bezels.
+- **STORM DREAM Highlights:** Vulkan semaphore recreation and safe_close_vk_lib, lazy single video surface allocation, active Android 13 / Rockchip ADPF guard, clean click-free Oboe audio without double fade-out, calibrated 0.5x=0.10f slow-motion rewind on Android and Windows, full-width rectangular portrait dock bar and 46dp symmetric landscape hotkey wings with zero overlap or crooked tilt, dual Category + Platform icon dropdowns, STORM GCW Sort Bar, and clean Dreamcast/NAOMI/Atomiswave/Hikaru/System SP/VMU settings
 
 ## Español (ES)
-- **STORM DREAM 1.2.0:** Animaciones unificadas de cruceta hundida, palanca arcade de 8 direcciones, panel desplegable de 2 filas para teclas rapidas con intercambio de cruceta y stick, correccion de Vulkan 1.0 en horizontal y mejoras de rendimiento y estabilidad.
+- **STORM DREAM 1.3.2:** Audio cristalino sin filtro low-pass forzado, estabilidad total en Android 13 y TV Box (semaforos Vulkan y superficie unica), rebobinado 0.5x en camara lenta real, teclas rapidas horizontales 1.5x mas grandes sin solapamiento, barra de ordenacion unificada estilo STORM GCW, 12 secciones de Ajustes y paridad completa en Windows x64.
 
 ## Français (FR)
-- **STORM DREAM 1.2.0:** Animations unifiees de croix directionnelle, levier arcade 8 directions, tiroir de raccourcis sur 2 lignes masque par defaut avec permutation croix/stick, correctif Vulkan 1.0 en mode paysage et optimisations de performances.
+- **STORM DREAM 1.3.2:** Audio cristallin sans filtre passe-bas force, stabilite Android 13 / TV Box (semaphores Vulkan et surface unique), rembobinage 0.5x au ralenti precis, raccourcis paysage agrandis 1.5x sans chevauchement, barre de tri unifiee style STORM GCW, 12 sections de Parametres et parite Windows x64 complete.
 
 ## Deutsch (DE)
-- **STORM DREAM 1.2.0:** Einheitliche 3D-Steuerkreuz-Animationen, animierter 8-Wege-Arcade-Hebel, standardmaessig ausgeblendete 2-zeilige Hotkey-Leiste mit D-Pad/Stick-Tausch, Vulkan-1.0-Querformat-Fix sowie Leistungs- und Stabilitaetsverbesserungen.
+- **STORM DREAM 1.3.2:** Kristallklarer Ton ohne erzwungenen Tiefpassfilter, volle Android 13 / TV-Box-Stabilitaet (Vulkan-Semaphoren und Einzelflaeche), echtes Zeitlupen-Rewind bei 0.5x, 1.5x groessere Querformat-Hotkeys ohne Ueberlappung, einheitliche STORM GCW-Sortierleiste, 12 Einstellungsbereiche und Windows x64 Paritaet.
 
 ## Italiano (IT)
-- **STORM DREAM 1.2.0:** Animazioni unificate del D-Pad, leva arcade a 8 direzioni, pannello tasti rapidi su 2 righe nascosto di default con scambio D-Pad/Stick, correzione Vulkan 1.0 in orizzontale e miglioramenti di prestazioni e stabilita.
+- **STORM DREAM 1.3.2:** Audio cristallino senza filtro passa-basso forzato, stabilita completa su Android 13 e TV Box (semafori Vulkan e superficie singola), riavvolgimento 0.5x al rallentatore reale, tasti rapidi orizzontali 1.5x piu grandi senza sovrapposizioni, barra ordinamento stile STORM GCW, 12 sezioni Impostazioni e parita Windows x64.
 
 ## Português (PT-BR)
-- **STORM DREAM 1.2.0:** Animacoes unificadas do D-Pad, alavanca arcade de 8 direcoes, painel recolhivel de atalhos em 2 linhas com troca de posicao D-Pad/Stick, correcao do Vulkan 1.0 no modo paisagem e melhorias de desempenho e estabilidade.
+- **STORM DREAM 1.3.2:** Audio cristalino sem filtro passa-baixa forcado, estabilidade total no Android 13 e TV Box (semaforos Vulkan e superficie unica), retrocesso 0.5x em camera lenta real, atalhos horizontais 1.5x maiores sem sobreposicao, barra de ordenacao unificada estilo STORM GCW, 12 secoes de Configuracoes e paridade Windows x64.
 
 ## Bahasa Indonesia (ID)
-- **STORM DREAM 1.2.0:** Animasi D-Pad terpadu, tuas arkade 8 arah, panel tombol pintas 2 baris tersembunyi secara default dengan penukaran posisi D-Pad/Stick, perbaikan Vulkan 1.0 mode lanskap, serta peningkatan performa dan stabilitas.
+- **STORM DREAM 1.3.2:** Audio jernih tanpa filter low-pass paksa, stabilitas penuh Android 13 / TV Box (semafor Vulkan dan permukaan tunggal), rewind 0.5x gerak lambat presisi, tombol pintas lanskap 1.5x lebih besar tanpa tumpang tindih, bilah urut terpadu gaya STORM GCW, 12 halaman Pengaturan, dan paritas Windows x64.
 
 ## 日本語 (JA)
-- **STORM DREAM 1.2.0:** 全エミュレータ共通の十字キー押し込みアニメーション、8方向アーケードレバー、標準非表示の2段ホットキーパネル(十字キー/スティック切替・位置入替対応)、横画面Vulkan 1.0修正、パフォーマンスと安定性の向上を実施しました。
+- **STORM DREAM 1.3.2:** 強制ローパスフィルタを除去したクリアな音質、Android 13 / TV Box向けVulkanセマフォ再生成・単一サーフェスによる安定化、真のスローモーション0.5x巻き戻し、重なりのない1.5倍大型横画面ホットキー、STORM GCW形式の並び替えバー、12カテゴリ統一設定およびWindows x64完全統一を実現しました。
 
 ## 한국어 (KO)
-- **STORM DREAM 1.2.0:** 통합 십자키 눌림 애니메이션, 8방향 아케이드 레버, 기본 숨김 2줄 단축키 패널(십자키/스틱 전환 및 위치 교환 지원), 가로 화면 Vulkan 1.0 수정 및 성능/안정성 개선을 적용했습니다.
+- **STORM DREAM 1.3.2:** 강제 로우패스 필터를 제거한 선명한 오디오, Android 13 / TV 박스 안정화(Vulkan 세마포어 재생성 및 단일 서피스), 진정한 슬로우모션 0.5x 되감기, 겹침 없는 1.5배 대형 가로 핫키, STORM GCW 스타일 정렬 바, 12개 통합 설정 페이지 및 Windows x64 완전 통일을 적용했습니다.
 
 ## 简体中文 (ZH-Hans)
-- **STORM DREAM 1.2.0:** 统一十字键下沉按压动画与8方向街机摇杆，新增默认隐藏的双行快捷键抽屉(支持十字键与摇杆切换及位置互换)，修复横屏 Vulkan 1.0 回退问题并全面优化核心性能与稳定性。
+- **STORM DREAM 1.3.2:** 彻底移除强制闷音低通滤波并恢复清澈音质，全面加固 Android 13 与电视盒子稳定性（Vulkan 信号量重建与单一画面层），精准校准 0.5x 慢动作倒带，横屏快捷键放大 1.5 倍以上且零重叠，统一 STORM GCW 风格排序栏、12 大设置页面及 Windows x64 完整体验。
 
 ## हिन्दी (HI)
-- **STORM DREAM 1.2.0:** एकीकृत D-Pad एनिमेशन, 8-दिशा आर्केड लीवर, डिफॉल्ट रूप से छिपा हुआ 2-पंक्ति हॉटकी पैनल (D-Pad/स्टिक स्विच और स्थान अदला-बदली सहित), लैंडस्केप Vulkan 1.0 सुधार तथा प्रदर्शन और स्थिरता अनुकूलन शामिल हैं।
-
----
-
-# STORM DREAM 1.1.0
-
-## Русский (RU)
-- **Vulkan 1.0 и поддержка драйвера MaliSX2 0.7.0:** снижено минимальное требование Vulkan с 1.1 до 1.0 для старых устройств и внедрена полная поддержка драйвера `bmdhacks/malisx2` 0.7.0 (включая GPU Mali 5-го поколения и Android 9+).
-- **Гибкая настройка управления и оверлеев:** расширены настройки оверлея (иконки, цветовые акценты, стили стиков и кнопок) и исправлено срабатывание анимации левого стика при нажатии на крестовину.
-- **Оптимизация и исправления платформы:** встроено нативное ядро Sega Hikaru (`odin-libretro` ARM64 GLES 3.2), исправлен шаг строк LCD Sega VMU и добавлена синхронизация сохранений VMU <-> Dreamcast, разделены списки `Naomi` и `Naomi 2`, ускорена загрузка GD-ROM.
-
-## English (EN)
-- **Vulkan 1.0 & MaliSX2 0.7.0 Driver Support:** lowered minimum Vulkan requirement from 1.1 to 1.0 for older devices and integrated full `bmdhacks/malisx2` 0.7.0 driver support (including 5th-gen Mali GPUs and Android 9+).
-- **Flexible Controls & Overlay Customization:** expanded touch overlay customization (icons, accent colors, stick and button styles) and fixed D-Pad presses triggering left stick animation.
-- **Platform Optimizations & Fixes:** integrated the native Sega Hikaru core (`odin-libretro` ARM64 GLES 3.2), fixed Sega VMU LCD row stride and added VMU <-> Dreamcast save sync, split `Naomi` and `Naomi 2` game lists, and accelerated GD-ROM loading.
-
-## Español (ES)
-- **STORM DREAM 1.1.0:** Soporte completo de Vulkan 1.0 y controlador `bmdhacks/malisx2` 0.7.0, personalizacion flexible de controles y superposiciones, ademas de mejoras de rendimiento y estabilidad de plataforma.
-
-## Français (FR)
-- **STORM DREAM 1.1.0:** Prise en charge de Vulkan 1.0 et du pilote `bmdhacks/malisx2` 0.7.0, personnalisation avancee des commandes tactiles, ainsi que des optimisations de performances et correctifs de plateforme.
-
-## Deutsch (DE)
-- **STORM DREAM 1.1.0:** Volle Vulkan-1.0-Unterstuetzung und `bmdhacks/malisx2` 0.7.0 Treiberintegration, flexible Overlay- und Steuerungsanpassung sowie Plattform-Optimierungen und Fehlerbehebungen.
-
-## Italiano (IT)
-- **STORM DREAM 1.1.0:** Supporto completo Vulkan 1.0 e driver `bmdhacks/malisx2` 0.7.0, personalizzazione avanzata dei controlli e degli overlay, insieme a miglioramenti di prestazioni e stabilita.
-
-## Português (PT-BR)
-- **STORM DREAM 1.1.0:** Suporte a Vulkan 1.0 e driver `bmdhacks/malisx2` 0.7.0, personalizacao flexivel de controles e overlays, alem de otimizacoes de desempenho e correcoes de plataforma.
-
-## Bahasa Indonesia (ID)
-- **STORM DREAM 1.1.0:** Dukungan penuh Vulkan 1.0 dan driver `bmdhacks/malisx2` 0.7.0, kustomisasi kontrol dan overlay yang fleksibel, serta optimasi performa dan perbaikan platform.
-
-## 日本語 (JA)
-- **STORM DREAM 1.1.0:** Vulkan 1.0対応および `bmdhacks/malisx2` 0.7.0 ドライバー統合、柔軟なオーバーレイ・操作カスタマイズ、プラットフォーム最適化と不具合修正を実施しました。
-
-## 한국어 (KO)
-- **STORM DREAM 1.1.0:** Vulkan 1.0 지원 및 `bmdhacks/malisx2` 0.7.0 드라이버 통합, 유연한 오버레이 및 컨트롤 사용자 지정, 플랫폼 성능 최적화와 오류 수정을 적용했습니다.
-
-## 简体中文 (ZH-Hans)
-- **STORM DREAM 1.1.0:** 完整支持 Vulkan 1.0 与 `bmdhacks/malisx2` 0.7.0 驱动，新增灵活的触控覆盖层与按键定制，并进行平台性能优化与问题修复。
-
-## हिन्दी (HI)
-- **STORM DREAM 1.1.0:** Vulkan 1.0 और `bmdhacks/malisx2` 0.7.0 ड्राइवर समर्थन, लचीला कंट्रोल व ओवरले कस्टमाइजेशन, तथा प्लेटफॉर्म प्रदर्शन अनुकूलन और बग सुधार शामिल किए गए हैं।
-
----
-
-# STORM DREAM 1.0.1
-
-## English (en)
-- Fixed Dreamcast / Arcade BIOS root path resolution (`/dc/dc/` bug) across Android, Windows, and C++ core, bundled complete MAME arcade BIOS sets (`naomi.zip`, `naomi2.zip`, `hikaru.zip`, `segasp.zip`, `awbios.zip`) plus `vmu_bios.bin` and `dc_nvmem.bin`.
-- Upgraded OpenGL / GLES host with `clear_current()`, Android GLES 3.2 -> 3.1 -> 3.0 fallback, deferred `context_reset()` on the emulation thread, clean `libretro` unload between games, and dynamic FBO resolution scaling.
-- Fixed 7-platform auto-discovery, arcade multi-ROM `.zip` loading without breaking `.bin` extraction, case-insensitive `.VMS`/`.zip` VMU routing, and added an interactive SH-4/BIOS/JVS telemetry frame renderer in `StormHikaruBridge`.
-- Upgraded virtual & physical gamepad overlays for Dreamcast (analog stick + D-Pad, A/B/X/Y, L/R, START, DISC), 6-button Arcade (A/B/C/X/Y/Z, COIN, 1P, TEST, SVC), and VMU (D-Pad, A/B, MODE, SLEEP).
-- Added compact `RA` badges, SGW "All" / "Все" default filter tab, bundled `boxart_index/` across Dreamcast, Naomi, Naomi 2, Atomiswave, and MAME, and cleaned up localization strings.
-
-## Русский (ru)
-- Исправлена ошибка двойного пути BIOS (`/dc/dc/`) на Android, Windows и в нативном ядре C++; обновлены полные наборы BIOS MAME (`naomi.zip`, `naomi2.zip`, `hikaru.zip`, `segasp.zip`, `awbios.zip`), `vmu_bios.bin` и `dc_nvmem.bin`.
-- Обновлен OpenGL/GLES рендер ядра: добавлен `clear_current()`, fallback GLES 3.2 -> 3.1 -> 3.0, перенос `context_reset()` на поток эмуляции, чистая выгрузка `libretro` при смене игры и динамическое масштабирование FBO.
-- Исправлено автосканирование всех 7 папок платформ, запуск аркадных `.zip` без извлечения одиночных `.bin`, маршрутизация `.VMS` и VMU внутри `.zip`, а также добавлен интерактивный вывод телеметрии SH-4/BIOS/JVS в `StormHikaruBridge`.
-- Полностью обновлены экранные и физические раскладки геймпада для Dreamcast (стик + крестовина, A/B/X/Y, L/R, START, DISC), 6-кнопочных аркад (A/B/C/X/Y/Z, COIN, 1P, TEST, SVC) и VMU (крестовина, A/B, MODE, SLEEP).
-- Добавлен компактный значок `RA`, вкладка фильтра "Все" в каталоге SGW по умолчанию, локальные индексы обложек `boxart_index/` и очищены строки локализации.
-
-## Español (es)
-- Corregida la ruta raiz de BIOS (`/dc/dc/`) en Android, Windows y el nucleo C++; incluidos los BIOS completos de MAME (`naomi.zip`, `naomi2.zip`, `hikaru.zip`, `segasp.zip`, `awbios.zip`), `vmu_bios.bin` y `dc_nvmem.bin`.
-- Actualizado el host OpenGL/GLES con `clear_current()`, respaldo GLES 3.2 -> 3.1 -> 3.0, `context_reset()` en el hilo de emulacion y escalado dinamico de FBO.
-- Corregido el escaneo de las 7 plataformas, carga de `.zip` arcade multi-ROM, soporte `.VMS`/VMU en `.zip` y puente interactivo SH-4/JVS para Sega Hikaru.
-- Controles completos para Dreamcast (stick analogico + cruceta, A/B/X/Y, L/R, START, DISC), Arcade de 6 botones (A/B/C/X/Y/Z, COIN, 1P, TEST, SVC) y VMU.
-- Insignia compacta `RA`, filtro predeterminado "All" en SGW, indice de caratulas `boxart_index/` y textos actualizados.
-
-## Français (fr)
-- Correction du chemin racine BIOS (`/dc/dc/`) sur Android, Windows et C++, avec jeux BIOS MAME complets (`naomi.zip`, `naomi2.zip`, `hikaru.zip`, `segasp.zip`, `awbios.zip`), `vmu_bios.bin` et `dc_nvmem.bin`.
-- Mise a niveau OpenGL/GLES avec `clear_current()`, repli GLES 3.2 -> 3.1 -> 3.0, `context_reset()` sur le thread d'emulation et mise a l'echelle FBO dynamique.
-- Decouverte automatique des 7 plateformes, chargement intact des archives `.zip` arcade, routage `.VMS`/VMU en `.zip` et rendu interactif SH-4/JVS pour Sega Hikaru.
-- Manettes completes Dreamcast (stick + croix, A/B/X/Y, L/R, START, DISC), Arcade 6 boutons (A/B/C/X/Y/Z, COIN, 1P, TEST, SVC) et VMU.
-- Badge compact `RA`, filtre SGW "All" par defaut, index `boxart_index/` et chaines nettoyees.
-
-## Deutsch (de)
-- Doppelpfad-Fehler (`/dc/dc/`) fur BIOS unter Android, Windows und C++ behoben; vollstandige MAME-BIOS-Sets (`naomi.zip`, `naomi2.zip`, `hikaru.zip`, `segasp.zip`, `awbios.zip`), `vmu_bios.bin` und `dc_nvmem.bin` gebundelt.
-- OpenGL/GLES-Host mit `clear_current()`, GLES 3.2 -> 3.1 -> 3.0 Fallback, `context_reset()` im Emulationsthread und dynamischer FBO-Skalierung verbessert.
-- Automatische Erkennung aller 7 Plattformen, fehlerfreies Laden von Arcade-Multi-ROM-`.zip`, `.VMS`/`.zip` VMU-Routing und interaktive SH-4/JVS-Vorschau in `StormHikaruBridge`.
-- Vollstandige Dreamcast-, 6-Tasten-Arcade- und VMU-Steuerung sowie kompaktes `RA`-Badge, SGW-"All"-Filter und `boxart_index/`.
-
-## Italiano (it)
-- Risolto il bug del percorso BIOS (`/dc/dc/`) su Android, Windows e C++; inclusi set BIOS MAME completi (`naomi.zip`, `naomi2.zip`, `hikaru.zip`, `segasp.zip`, `awbios.zip`), `vmu_bios.bin` e `dc_nvmem.bin`.
-- Aggiornato OpenGL/GLES con `clear_current()`, fallback GLES 3.2 -> 3.1 -> 3.0, `context_reset()` sul thread di emulazione e FBO dinamico.
-- Scansione automatica di tutte e 7 le piattaforme, caricamento `.zip` arcade multi-ROM, supporto `.VMS`/VMU in `.zip` e telemetria SH-4/JVS in `StormHikaruBridge`.
-- Overlay completi Dreamcast, Arcade a 6 pulsanti e VMU, badge compatto `RA`, filtro predefinito SGW "All" e indice copertine `boxart_index/`.
-
-## Português (pt)
-- Corrigido erro de caminho BIOS (`/dc/dc/`) no Android, Windows e C++; adicionados pacotes BIOS MAME completos (`naomi.zip`, `naomi2.zip`, `hikaru.zip`, `segasp.zip`, `awbios.zip`), `vmu_bios.bin` e `dc_nvmem.bin`.
-- OpenGL/GLES aprimorado com `clear_current()`, fallback GLES 3.2 -> 3.1 -> 3.0, `context_reset()` na thread de emulacao e FBO dinamico.
-- Descoberta das 7 plataformas, carregamento de `.zip` arcade multi-ROM, roteamento `.VMS`/VMU em `.zip` e ponte SH-4/JVS interativa para Sega Hikaru.
-- Controles completos para Dreamcast, Arcade 6 botoes e VMU, emblema compacto `RA`, filtro SGW "All" e indice `boxart_index/`.
-
-## Bahasa Indonesia (id)
-- Memperbaiki bug jalur BIOS (`/dc/dc/`) di Android, Windows, dan C++; menyertakan set BIOS MAME lengkap (`naomi.zip`, `naomi2.zip`, `hikaru.zip`, `segasp.zip`, `awbios.zip`), `vmu_bios.bin`, dan `dc_nvmem.bin`.
-- Meningkatkan host OpenGL/GLES dengan `clear_current()`, fallback GLES 3.2 -> 3.1 -> 3.0, `context_reset()` di thread emulasi, dan penskalaan FBO dinamis.
-- Deteksi 7 platform, pemuatan `.zip` arkade multi-ROM, perutean `.VMS`/VMU dalam `.zip`, dan jembatan SH-4/JVS interaktif untuk Sega Hikaru.
-- Kontrol penuh Dreamcast, Arkade 6-tombol, dan VMU, lencana ringkas `RA`, filter SGW "All", serta indeks sampul `boxart_index/`.
-
-## 日本語 (ja)
-- Android、Windows、C++ コアの BIOS パス二重化不具合 (`/dc/dc/`) を修正し、完全な MAME アーケード BIOS (`naomi.zip`, `naomi2.zip`, `hikaru.zip`, `segasp.zip`, `awbios.zip`)、`vmu_bios.bin`、`dc_nvmem.bin` を同梱しました。
-- OpenGL/GLES ホストに `clear_current()`、GLES 3.2 -> 3.1 -> 3.0 フォールバック、エミュレーションスレッドでの `context_reset()` 遅延実行、動的 FBO スケーリングを実装しました。
-- 7 プラットフォームの自動検出、アーケード用マルチ ROM `.zip` の直接読み込み、`.VMS`/`.zip` 内 VMU 判定、`StormHikaruBridge` による SH-4/JVS テレメトリ表示を修正しました。
-- Dreamcast、6 ボタンアーケード、VMU の各種コントローラ、コンパクトな `RA` バッジ、SGW デフォルト「All」タブ、`boxart_index/` を整備しました。
-
-## 한국어 (ko)
-- Android, Windows 및 C++ 코어의 BIOS 경로 중복 버그(`/dc/dc/`)를 수정하고 완전한 MAME 아케이드 BIOS(`naomi.zip`, `naomi2.zip`, `hikaru.zip`, `segasp.zip`, `awbios.zip`), `vmu_bios.bin`, `dc_nvmem.bin`을 포함했습니다.
-- OpenGL/GLES 호스트에 `clear_current()`, GLES 3.2 -> 3.1 -> 3.0 폴백, 에뮬레이션 스레드 `context_reset()` 지연 호출 및 동적 FBO 스케일링을 적용했습니다.
-- 7개 플랫폼 자동 탐색, 아케이드 멀티 ROM `.zip` 직접 로드, `.VMS`/`.zip` 내부 VMU 라우팅 및 `StormHikaruBridge` SH-4/JVS 텔레메트리 프레임을 추가했습니다.
-- Dreamcast, 6버튼 아케이드 및 VMU 패드 레이아웃, 축약 `RA` 배지, SGW 기본 "All" 필터 및 `boxart_index/`를 업데이트했습니다.
-
-## 中文 (zh)
-- 修复了 Android、Windows 与 C++ 核心中的 BIOS 路径重复问题 (`/dc/dc/`)，内置完整 MAME 街机 BIOS (`naomi.zip`、`naomi2.zip`、`hikaru.zip`、`segasp.zip`、`awbios.zip`)、`vmu_bios.bin` 与 `dc_nvmem.bin`。
-- 升级 OpenGL/GLES 宿主：新增 `clear_current()`、GLES 3.2 -> 3.1 -> 3.0 回退、仿真线程延迟 `context_reset()`、切换游戏干净卸载 `libretro` 以及动态 FBO 分辨率缩放。
-- 修复 7 大平台自动扫描、街机多 ROM `.zip` 完整加载、`.VMS` 及 `.zip` 内 VMU 路由，并在 `StormHikaruBridge` 中实现交互式 SH-4/JVS 遥测画面。
-- 完善 Dreamcast、6 键街机与 VMU 虚拟/实体手柄布局，启用紧凑 `RA` 徽章、SGW 默认 "All" 筛选以及 `boxart_index/` 封面索引。
-
-## हिन्दी (hi)
-- Android, Windows और C++ कोर में BIOS पथ बग (`/dc/dc/`) को ठीक किया गया और पूर्ण MAME आर्केड BIOS (`naomi.zip`, `naomi2.zip`, `hikaru.zip`, `segasp.zip`, `awbios.zip`), `vmu_bios.bin` और `dc_nvmem.bin` जोड़े गए।
-- `clear_current()`, GLES 3.2 -> 3.1 -> 3.0 फॉलबैक, एमुलेशन थ्रेड पर `context_reset()` और डायनामिक FBO स्केलिंग के साथ OpenGL/GLES होस्ट अपग्रेड किया गया।
-- सभी 7 प्लेटफ़ॉर्म की ऑटो-खोज, मल्टी-ROM आर्केड `.zip` लोडिंग, `.VMS`/`.zip` VMU रूटिंग और `StormHikaruBridge` में इंटरैक्टिव SH-4/JVS टेलीमेट्री फ़्रेम जोड़े गए।
-- Dreamcast, 6-बटन आर्केड और VMU गेमपैड ओवरले, कॉम्पैक्ट `RA` बैज, SGW "All" फ़िल्टर और `boxart_index/` अपडेट किए गए।
+- **STORM DREAM 1.3.2:** जबरन मफल लो-पास ऑडियो हटाकर साफ ध्वनि, Android 13 और TV Box स्थिरता (Vulkan सेमाफोर और सिंगल सरफेस), सटीक स्लो-मोशन 0.5x रिवाइंड, बिना ओवरलैप 1.5x बड़े लैंडस्केप हॉटकी, STORM GCW शैली की सॉर्ट बार, 12 एकीकृत सेटिंग पेज और Windows x64 पूर्ण समानता जोड़ी गई है।

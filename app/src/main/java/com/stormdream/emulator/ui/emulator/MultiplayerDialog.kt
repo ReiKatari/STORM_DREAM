@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.stormdream.emulator.R
-import com.stormdream.emulator.data.GbcaPrefs
+import com.stormdream.emulator.data.DreamPrefs
 import com.stormdream.emulator.ui.common.StormBottomBackBar
 import com.stormdream.emulator.ui.common.StormDialogImmersiveEffect
 import com.stormdream.emulator.ui.common.StormDsDialogScaffold
@@ -152,7 +152,7 @@ fun MultiplayerPanelContent(
     val colors = watermelon
     val accent = colors.green
     val onAccent = if (accent.luminance() > 0.45f) Color(0xFF0B0F14) else Color.White
-    val cfg = GbcaPrefs.coreConfigState.value
+    val cfg = DreamPrefs.coreConfigState.value
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         UnifiedNetplay4ModeSection(nativeHandle = nativeHandle, romTitle = romTitle)
@@ -188,7 +188,7 @@ fun MultiplayerPanelContent(
                                 .background(if (sel) accent else colors.surface2)
                                 .border(1.dp, if (sel) accent else colors.green.copy(alpha = 0.28f), RoundedCornerShape(8.dp))
                                 .clickable {
-                                    GbcaPrefs.updateCoreConfig { it.copy(vmuPalette = pal) }
+                                    DreamPrefs.updateCoreConfig { it.copy(vmuPalette = pal) }
                                     onConfigChanged?.invoke()
                                 }
                                 .padding(vertical = 8.dp, horizontal = 4.dp),
@@ -214,7 +214,7 @@ fun MultiplayerPanelContent(
                     StormDsSwitch(
                         checked = cfg.showVmuPip,
                         onCheckedChange = { c ->
-                            GbcaPrefs.updateCoreConfig { it.copy(showVmuPip = c, enableVmuAudio = c) }
+                            DreamPrefs.updateCoreConfig { it.copy(showVmuPip = c, enableVmuAudio = c) }
                             onConfigChanged?.invoke()
                         },
                     )

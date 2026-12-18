@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit
  * 2. RetroAchievements official boxart / title art via independent toggle.
  * 3. Custom user-selected cover image.
  *
- * All automatic cover sources default to OFF in GbcaCoreConfig (matching STORM DS).
+ * All automatic cover sources default to OFF in DreamCoreConfig (matching STORM DS).
  */
 object BoxArtRepository {
     private const val TAG = "BoxArtRepository"

@@ -1,4 +1,6 @@
 package com.stormdream.emulator.ui.emulator
+import com.stormdream.emulator.ui.common.stormGamepadTextField
+import androidx.compose.ui.focus.FocusRequester
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,6 +67,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Eject
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.GridView
@@ -119,6 +123,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.stormdream.emulator.R
 import com.stormdream.emulator.ui.common.StormBackButtonBottomPadding
+import com.stormdream.emulator.ui.common.StormModalBackBarLandscapeReservedHeight
 import com.stormdream.emulator.ui.common.StormChoiceOption
 import com.stormdream.emulator.ui.common.StormDsDialogScaffold
 import com.stormdream.emulator.ui.common.StormDsPreferenceCard
@@ -127,7 +132,7 @@ import com.stormdream.emulator.ui.common.StormModalBackBarReservedHeight
 import com.stormdream.emulator.ui.common.StormSettingsChoiceDialog
 import com.stormdream.emulator.ui.common.stormHorizontalSafePadding
 import com.stormdream.emulator.ui.common.stormTopSystemBarPadding
-import com.stormdream.emulator.data.GbcaPrefs
+import com.stormdream.emulator.data.DreamPrefs
 import com.stormdream.emulator.data.RaGameSession
 import com.stormdream.emulator.data.RomRepository
 import com.stormdream.emulator.model.CheatItem
@@ -243,17 +248,15 @@ fun PauseMenuOverlay(
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
-    val cfg = GbcaPrefs.coreConfigState.value
+    val cfg = DreamPrefs.coreConfigState.value
     val uiPrefs = remember(context) { context.getSharedPreferences("gbca_ui_prefs", Context.MODE_PRIVATE) }
 
     var subDialog by remember { mutableStateOf(PauseSubDialog.NONE) }
     var confirmAction by remember { mutableStateOf(ConfirmAction.NONE) }
-    var activeQuickSlot by remember { mutableIntStateOf(GbcaPrefs.getActiveQuickSlot()) }
-    var hiddenKeys by remember { mutableStateOf(GbcaPrefs.getHiddenPauseTiles()) }
-    var tileOrder by remember {
-        val raw = uiPrefs.getString("pause_tile_order", "") ?: ""
-        mutableStateOf(raw.split(',').map { it.trim() }.filter { it.isNotEmpty() })
-    }
+    var activeQuickSlot by remember { mutableIntStateOf(DreamPrefs.getActiveQuickSlot()) }
+    val hiddenKeys by DreamPrefs.hiddenPauseTilesState
+    val tileOrder by DreamPrefs.pauseTileOrderState
+    val prefsRev by DreamPrefs.prefsRevisionState
     val isExtended = cfg.extendedPauseMenu
 
     // Live Telemetry (Clock + Battery % + Session Duration - Identical to STORM DS!)
@@ -386,21 +389,7 @@ fun PauseMenuOverlay(
                 onOpenRamFinder()
             }
         },
-        PauseTileItem(
-            key = "patch",
-            label = stringResource(R.string.pause_patch),
-            icon = Icons.Filled.Build,
-            badge = if (raHardcoreActive) "HC" else null,
-            extendedOnly = true,
-            lockedInHardcore = raHardcoreActive,
-        ) {
-            if (raHardcoreActive) {
-                onHardcoreBlocked(context.getString(R.string.ra_hardcore_blocked_patch))
-            } else {
-                onApplySoftPatch()
-            }
-        },
-        PauseTileItem("sensors", stringResource(R.string.pause_sensors), Icons.Filled.Sensors, extendedOnly = true) {
+PauseTileItem("sensors", stringResource(R.string.pause_sensors), Icons.Filled.Sensors, extendedOnly = true) {
             subDialog = PauseSubDialog.SENSORS
         },
         *(if (system == ConsoleSystem.DREAMCAST && onFdsFlipSide != null && onFdsEjectInsert != null) {
@@ -506,15 +495,16 @@ fun PauseMenuOverlay(
                 .stormTopSystemBarPadding()
                 .stormHorizontalSafePadding()
                 .padding(
-                    top = if (isLandscape) 4.dp else 8.dp,
-                    bottom = if (isLandscape) 8.dp else StormModalBackBarReservedHeight,
+                    top = if (isLandscape) 4.dp else 6.dp,
+                    bottom = if (isLandscape) StormModalBackBarLandscapeReservedHeight else StormModalBackBarReservedHeight,
                 ),
-            contentAlignment = if (isLandscape) Alignment.Center else Alignment.BottomCenter,
+            contentAlignment = if (isLandscape) Alignment.TopCenter else Alignment.BottomCenter,
         ) {
             Column(
                 modifier = Modifier
                     .widthIn(max = panelMaxWidth)
                     .fillMaxWidth()
+                    .then(if (isLandscape) Modifier.fillMaxHeight() else Modifier)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { /* consume */ },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -715,7 +705,7 @@ fun PauseMenuOverlay(
                 }
             }
 
-            val pauseOverlayProf = GbcaPrefs.getOverlayProfile(system)
+            val pauseOverlayProf = DreamPrefs.getOverlayProfile(system)
             val isVulkanActive = activeBackendLabel.startsWith("Vulkan", ignoreCase = true) || cfg.graphicsBackend == 1
             val pauseRefreshHz = remember { readDisplayRefreshHz(context) }
             val pauseVideoInterlock = computeVideoInterlockState(
@@ -736,33 +726,27 @@ fun PauseMenuOverlay(
             // 3. STORM DS Compact Customizable Icon Tile Grid (Zero Section Headers!)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(gridColumns),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 6.dp else 7.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isLandscape) 6.dp else 7.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .heightIn(max = if (isLandscape) 260.dp else 430.dp)
-                    .padding(horizontal = horizontalEdge, vertical = 4.dp),
+                    .then(if (isLandscape) Modifier.weight(1f, fill = true) else Modifier.weight(1f, fill = false).heightIn(max = 430.dp))
+                    .padding(horizontal = horizontalEdge, vertical = if (isLandscape) 2.dp else 4.dp),
             ) {
                 items(displayedTiles, key = { it.key }) { tile ->
                     PauseTileCard(tile = tile, compactHeight = compactHeight)
                 }
             }
 
-            // 4. Bottom Controls Row: Back (Landscape) + Quick Slot (Landscape) + Extended Menu Toggle + Customize
+            // 4. Bottom Controls Row: Quick Slot (Landscape) + Rewind Speed + Extended Menu Toggle + Customize
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = horizontalEdge, vertical = 4.dp),
+                    .padding(horizontal = horizontalEdge, vertical = if (isLandscape) 2.dp else 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (isLandscape) {
-                    UnifiedBackButton(
-                        onClick = onResume,
-                        size = 38.dp,
-                        iconSize = 18.dp,
-                    )
                     Row(
                         modifier = Modifier
                             .height(38.dp)
@@ -779,6 +763,29 @@ fun PauseMenuOverlay(
                     }
                 }
 
+                if (cfg.rewindEnabled && !raHardcoreActive) {
+                    val rwSpeeds = listOf(0.5f, 1.0f, 2.0f, 3.0f, 4.0f)
+                    val rwLabel = if (cfg.rewindSpeed < 0.75f) "0.5x" else "${cfg.rewindSpeed.roundToInt().coerceIn(1, 4)}x"
+                    Row(
+                        modifier = Modifier
+                            .height(if (isLandscape) 38.dp else 40.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(colors.surface2)
+                            .border(1.dp, colors.line, RoundedCornerShape(11.dp))
+                            .clickable {
+                                val curIdx = rwSpeeds.indexOfFirst { kotlin.math.abs(it - cfg.rewindSpeed) < 0.1f }.let { if (it >= 0) it else 1 }
+                                val nextSp = rwSpeeds[(curIdx + 1) % rwSpeeds.size]
+                                DreamPrefs.updateCoreConfig { it.copy(rewindSpeed = nextSp) }
+                            }
+                            .padding(horizontal = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(Icons.Filled.FastRewind, contentDescription = null, tint = Color(0xFF00E5FF), modifier = Modifier.size(14.dp))
+                        Text(rwLabel, color = Color(0xFF00E5FF), fontFamily = WatermelonMono, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
                 // Extended Menu Switch Pill
                 Row(
                     modifier = Modifier
@@ -787,7 +794,7 @@ fun PauseMenuOverlay(
                         .clip(RoundedCornerShape(11.dp))
                         .background(colors.surface2)
                         .border(1.dp, colors.line, RoundedCornerShape(11.dp))
-                        .clickable { GbcaPrefs.updateCoreConfig { it.copy(extendedPauseMenu = !isExtended) } }
+                        .clickable { DreamPrefs.updateCoreConfig { it.copy(extendedPauseMenu = !isExtended) } }
                         .padding(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -806,7 +813,7 @@ fun PauseMenuOverlay(
                     }
                     Switch(
                         checked = isExtended,
-                        onCheckedChange = { v -> GbcaPrefs.updateCoreConfig { it.copy(extendedPauseMenu = v) } },
+                        onCheckedChange = { v -> DreamPrefs.updateCoreConfig { it.copy(extendedPauseMenu = v) } },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = colors.green,
                             checkedTrackColor = colors.greenDim,
@@ -837,16 +844,14 @@ fun PauseMenuOverlay(
             }
         }
 
-        if (!isLandscape) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .stormHorizontalSafePadding()
-                    .padding(bottom = StormBackButtonBottomPadding),
-                contentAlignment = Alignment.Center,
-            ) {
-                UnifiedBackButton(onClick = onResume)
-            }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .stormHorizontalSafePadding()
+                .padding(bottom = if (isLandscape) 4.dp else StormBackButtonBottomPadding),
+            contentAlignment = Alignment.Center,
+        ) {
+            UnifiedBackButton(onClick = onResume)
         }
     }
 
@@ -873,16 +878,16 @@ fun PauseMenuOverlay(
             onHardcoreBlocked = onHardcoreBlocked,
             onSelectActive = { slot ->
                 activeQuickSlot = slot
-                GbcaPrefs.setActiveQuickSlot(slot)
+                DreamPrefs.setActiveQuickSlot(slot)
             },
             onSaveSlot = { slot ->
                 activeQuickSlot = slot
-                GbcaPrefs.setActiveQuickSlot(slot)
+                DreamPrefs.setActiveQuickSlot(slot)
                 onSaveSlot(slot)
             },
             onLoadSlot = { slot ->
                 activeQuickSlot = slot
-                GbcaPrefs.setActiveQuickSlot(slot)
+                DreamPrefs.setActiveQuickSlot(slot)
                 onLoadSlot(slot)
                 subDialog = PauseSubDialog.NONE
                 onResume()
@@ -923,8 +928,7 @@ fun PauseMenuOverlay(
                 if (key == "settings") return@PauseCustomizerDialog
                 val next = hiddenKeys.toMutableSet()
                 if (next.contains(key)) next.remove(key) else next.add(key)
-                hiddenKeys = next
-                GbcaPrefs.setHiddenPauseTiles(next)
+                DreamPrefs.setHiddenPauseTiles(next)
             },
             onMoveTile = { fromIndex, delta ->
                 val targetIndex = fromIndex + delta
@@ -932,14 +936,13 @@ fun PauseMenuOverlay(
                     val keys = orderedTiles.map { it.key }.toMutableList()
                     val moved = keys.removeAt(fromIndex)
                     keys.add(targetIndex, moved)
-                    tileOrder = keys
+                    DreamPrefs.setPauseTileOrder(keys)
                     uiPrefs.edit().putString("pause_tile_order", keys.joinToString(",")).apply()
                 }
             },
             onResetAll = {
-                hiddenKeys = emptySet()
-                tileOrder = emptyList()
-                GbcaPrefs.setHiddenPauseTiles(emptySet())
+                DreamPrefs.setHiddenPauseTiles(emptySet())
+                DreamPrefs.setPauseTileOrder(emptyList())
                 uiPrefs.edit().remove("pause_tile_order").apply()
             },
             onDismiss = { subDialog = PauseSubDialog.NONE },
@@ -976,7 +979,7 @@ private fun PauseTileCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (compactHeight) 62.dp else 72.dp)
+            .height(if (compactHeight) 68.dp else 78.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(tileSurface)
             .border(if (isFocused) 1.5.dp else 1.dp, borderCol, RoundedCornerShape(14.dp))
@@ -1004,7 +1007,7 @@ private fun PauseTileCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(tile.icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(if (compactHeight) 20.dp else 22.dp))
+            StormPauseTileIcon(tileKey = tile.key, fallback = tile.icon, destructive = tile.destructive, locked = tile.lockedInHardcore, badgeSize = if (compactHeight) 28.dp else 32.dp, iconSize = if (compactHeight) 16.dp else 18.dp)
             Spacer(Modifier.height(4.dp))
             Text(
                 text = tile.label,
@@ -1497,8 +1500,8 @@ private fun VideoSettingsDialog(
 ) {
     val colors = watermelon
     val context = LocalContext.current
-    val cfg = GbcaPrefs.coreConfigState.value
-    val overlayProf = GbcaPrefs.getOverlayProfile(system)
+    val cfg = DreamPrefs.coreConfigState.value
+    val overlayProf = DreamPrefs.getOverlayProfile(system)
     val activeFilter = overlayProf.shaderOverlay
     val displayRefreshHz = remember { readDisplayRefreshHz(context) }
     val interlock = computeVideoInterlockState(
@@ -1511,7 +1514,7 @@ private fun VideoSettingsDialog(
         fsrSharpness = cfg.fsrSharpness,
     )
     val clearSlangp: () -> Unit = {
-        GbcaPrefs.updateOverlayProfile(system) { it.copy(retroArchShaderPath = "") }
+        DreamPrefs.updateOverlayProfile(system) { it.copy(retroArchShaderPath = "") }
         runCatching { NativeCore.nativeSetRetroArchShader("") }
         onConfigApplied()
     }
@@ -1557,7 +1560,7 @@ val fsrQualities = listOf(
             val targetSys = pendingBezelSys
             bezelScope.launch {
                 com.stormdream.emulator.ui.emulator.skin.BezelRepository.importCustomBezel(bezelCtx, uri, targetSys)?.let { path ->
-                    GbcaPrefs.updateOverlayProfile(targetSys) {
+                    DreamPrefs.updateOverlayProfile(targetSys) {
                         it.copy(
                             bezelStyle = com.stormdream.emulator.ui.emulator.skin.SystemBezelStyle.CUSTOM.key,
                             customBezelPath = path,
@@ -1591,7 +1594,7 @@ val fsrQualities = listOf(
                 )
 
                 val curBezelStyle = com.stormdream.emulator.ui.emulator.skin.SystemBezelStyle.fromKey(
-                    GbcaPrefs.getOverlayProfile(system).bezelStyle,
+                    DreamPrefs.getOverlayProfile(system).bezelStyle,
                 )
                 val pmBezelActive = curBezelStyle != com.stormdream.emulator.ui.emulator.skin.SystemBezelStyle.NONE
                 val pmSkinLocked = pmBezelActive || cfg.aspectMode == 2 || cfg.depth3dMode != 0
@@ -1602,9 +1605,9 @@ val fsrQualities = listOf(
                         .fillMaxWidth()
                         .clickable(enabled = !pmSkinLocked) {
                             val nextOn = !cfg.consoleSkinEnabled
-                            GbcaPrefs.setConsoleSkinEnabled(nextOn)
+                            DreamPrefs.setConsoleSkinEnabled(nextOn)
                             if (nextOn) {
-                                GbcaPrefs.updateOverlayProfile(system) { it.copy(bezelStyle = "none") }
+                                DreamPrefs.updateOverlayProfile(system) { it.copy(bezelStyle = "none") }
                             }
                             onConfigApplied()
                         },
@@ -1627,9 +1630,9 @@ val fsrQualities = listOf(
                         checked = cfg.consoleSkinEnabled && !pmBezelActive,
                         enabled = !pmSkinLocked,
                         onCheckedChange = { c ->
-                            GbcaPrefs.setConsoleSkinEnabled(c)
+                            DreamPrefs.setConsoleSkinEnabled(c)
                             if (c) {
-                                GbcaPrefs.updateOverlayProfile(system) { it.copy(bezelStyle = "none") }
+                                DreamPrefs.updateOverlayProfile(system) { it.copy(bezelStyle = "none") }
                             }
                             onConfigApplied()
                         },
@@ -1655,7 +1658,7 @@ val fsrQualities = listOf(
                                 .background(if (sel) colors.green else colors.surface2)
                                 .border(1.dp, if (sel) colors.green else colors.line, RoundedCornerShape(9.dp))
                                 .clickable {
-                                    GbcaPrefs.updateCoreConfig {
+                                    DreamPrefs.updateCoreConfig {
                                         val nextMode = if (sc > 1 && it.upscaleMode == NativeCore.UPSCALE_NONE) NativeCore.UPSCALE_XBRZ else it.upscaleMode
                                         it.copy(resolutionScale = sc, upscaleMode = nextMode)
                                     }
@@ -1681,7 +1684,7 @@ val fsrQualities = listOf(
                                     .background(if (sel) colors.greenDim else colors.surface2)
                                     .border(1.dp, if (sel) colors.green else colors.line, RoundedCornerShape(9.dp))
                                     .clickable {
-                                        GbcaPrefs.updateCoreConfig {
+                                        DreamPrefs.updateCoreConfig {
                                             val nextScale = if (id != NativeCore.UPSCALE_NONE && it.resolutionScale < 2) 2 else it.resolutionScale
                                             it.copy(upscaleMode = id, resolutionScale = nextScale)
                                         }
@@ -1701,7 +1704,7 @@ val fsrQualities = listOf(
                     WatermelonSwitch(
                         checked = cfg.perPixelAlpha,
                         onCheckedChange = { c ->
-                            GbcaPrefs.updateCoreConfig { it.copy(perPixelAlpha = c) }
+                            DreamPrefs.updateCoreConfig { it.copy(perPixelAlpha = c) }
                             onConfigApplied()
                         },
                     )
@@ -1711,7 +1714,7 @@ val fsrQualities = listOf(
                     WatermelonSwitch(
                         checked = cfg.widescreenHack,
                         onCheckedChange = { c ->
-                            GbcaPrefs.updateCoreConfig { it.copy(widescreenHack = c) }
+                            DreamPrefs.updateCoreConfig { it.copy(widescreenHack = c) }
                             onConfigApplied()
                         },
                     )
@@ -1797,8 +1800,8 @@ val fsrQualities = listOf(
                             .background(if (sel) colors.greenDim else colors.surface2)
                             .border(1.dp, if (sel) colors.green else colors.line, RoundedCornerShape(9.dp))
                             .clickable(enabled = rowEnabled) {
-                                GbcaPrefs.updateOverlayProfile(system) { it.copy(shaderOverlay = id, retroArchShaderPath = "") }
-                                GbcaPrefs.updateCoreConfig { it.copy(videoFilter = id) }
+                                DreamPrefs.updateOverlayProfile(system) { it.copy(shaderOverlay = id, retroArchShaderPath = "") }
+                                DreamPrefs.updateCoreConfig { it.copy(videoFilter = id) }
                                 runCatching { NativeCore.nativeSetRetroArchShader("") }
                                 onConfigApplied()
                             }
@@ -1868,7 +1871,7 @@ val fsrQualities = listOf(
                         onValueChangeFinished = {
                             val clamped = fsrSharpnessSlider.roundToInt().coerceIn(0, 100)
                             fsrSharpnessSlider = clamped.toFloat()
-                            GbcaPrefs.updateCoreConfig { it.copy(fsrSharpness = clamped) }
+                            DreamPrefs.updateCoreConfig { it.copy(fsrSharpness = clamped) }
                             onConfigApplied()
                         },
                         enabled = !interlock.fsrParamsLocked,
@@ -1883,7 +1886,7 @@ val fsrQualities = listOf(
                         .fillMaxWidth()
                         .alpha(if (frameGenEnabled) 1f else 0.48f)
                         .clickable(enabled = frameGenEnabled) {
-                            GbcaPrefs.updateCoreConfig { it.copy(frameGenerationEnabled = !cfg.frameGenerationEnabled) }
+                            DreamPrefs.updateCoreConfig { it.copy(frameGenerationEnabled = !cfg.frameGenerationEnabled) }
                             onConfigApplied()
                         },
                     verticalAlignment = Alignment.CenterVertically,
@@ -1903,7 +1906,7 @@ val fsrQualities = listOf(
                         checked = cfg.frameGenerationEnabled && frameGenEnabled,
                         enabled = frameGenEnabled,
                         onCheckedChange = { c ->
-                            GbcaPrefs.updateCoreConfig { it.copy(frameGenerationEnabled = c) }
+                            DreamPrefs.updateCoreConfig { it.copy(frameGenerationEnabled = c) }
                             onConfigApplied()
                         },
                     )
@@ -1961,7 +1964,7 @@ val fsrQualities = listOf(
             options = fsrQualities.map { (_, resId) -> StormChoiceOption(title = stringResource(resId)) },
             selectedIndex = cfg.fsrQualityMode.coerceIn(0, 5),
             onSelect = { idx ->
-                GbcaPrefs.updateCoreConfig { it.copy(fsrQualityMode = idx) }
+                DreamPrefs.updateCoreConfig { it.copy(fsrQualityMode = idx) }
                 onConfigApplied()
             },
             onDismiss = { showFsrQualityChoice = false },
@@ -1980,7 +1983,7 @@ val fsrQualities = listOf(
             ),
             selectedIndex = cfg.depth3dMode.coerceIn(0, 3),
             onSelect = { idx ->
-                GbcaPrefs.updateCoreConfig { it.copy(depth3dMode = idx) }
+                DreamPrefs.updateCoreConfig { it.copy(depth3dMode = idx) }
                 onConfigApplied()
             },
             onDismiss = { showDepth3dModeChoice = false },
@@ -1997,7 +2000,7 @@ val fsrQualities = listOf(
             selectedIndex = selIdx,
             onSelect = { idx ->
                 val chosen = strengths.getOrElse(idx) { 50 }
-                GbcaPrefs.updateCoreConfig { it.copy(depth3dStrength = chosen) }
+                DreamPrefs.updateCoreConfig { it.copy(depth3dStrength = chosen) }
                 onConfigApplied()
             },
             onDismiss = { showDepth3dStrengthChoice = false },
@@ -2022,7 +2025,7 @@ private fun AudioMixerDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = watermelon
-    val cfg = GbcaPrefs.coreConfigState.value
+    val cfg = DreamPrefs.coreConfigState.value
     val chNameResIds = listOf(
         R.string.audio_ch_psg1,
         R.string.audio_ch_psg2,
@@ -2049,7 +2052,7 @@ private fun AudioMixerDialog(
                     checked = !cfg.audioMuted,
                     onCheckedChange = { enabled ->
                         val muted = !enabled
-                        GbcaPrefs.updateCoreConfig { it.copy(audioMuted = muted) }
+                        DreamPrefs.updateCoreConfig { it.copy(audioMuted = muted) }
                         NativeCore.nativeAudioPause(muted)
                     },
                 )
@@ -2066,7 +2069,7 @@ private fun AudioMixerDialog(
                 value = masterVolSlider,
                 onValueChange = { v -> masterVolSlider = v },
                 onValueChangeFinished = {
-                    GbcaPrefs.updateCoreConfig { it.copy(masterVolume = masterVolSlider) }
+                    DreamPrefs.updateCoreConfig { it.copy(masterVolume = masterVolSlider) }
                     onConfigApplied()
                 },
                 valueRange = 0f..1.5f,
@@ -2084,10 +2087,10 @@ private fun AudioMixerDialog(
                     value = chVolSlider,
                     onValueChange = { v -> chVolSlider = v },
                     onValueChangeFinished = {
-                        val next = GbcaPrefs.coreConfigState.value.channelVolumes.toMutableList()
+                        val next = DreamPrefs.coreConfigState.value.channelVolumes.toMutableList()
                         while (next.size < 6) next.add(1f)
                         next[idx] = chVolSlider
-                        GbcaPrefs.updateCoreConfig { it.copy(channelVolumes = next) }
+                        DreamPrefs.updateCoreConfig { it.copy(channelVolumes = next) }
                         onConfigApplied()
                     },
                     valueRange = 0f..1.5f,
@@ -2107,8 +2110,10 @@ private fun CheatsDialog(
     val colors = watermelon
     val context = LocalContext.current
     val key = remember(rom) { RomRepository.getRomStorageKey(rom) }
-    var cheats by remember { mutableStateOf(GbcaPrefs.getCheatsForRom(key)) }
+    var cheats by remember { mutableStateOf(DreamPrefs.getCheatsForRom(key)) }
     var newName by remember { mutableStateOf("") }
+    val nameFocus = remember { FocusRequester() }
+    val codeFocus = remember { FocusRequester() }
     var newCode by remember { mutableStateOf("") }
 
     StormDsDialogScaffold(
@@ -2128,8 +2133,8 @@ private fun CheatsDialog(
                 focusedLabelColor = colors.green,
                 unfocusedLabelColor = colors.text2,
             )
-            OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text(stringResource(R.string.cheat_name_hint)) }, singleLine = true, colors = tfColors, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = newCode, onValueChange = { newCode = it }, label = { Text(stringResource(R.string.cheat_code_hint)) }, colors = tfColors, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text(stringResource(R.string.cheat_name_hint)) }, singleLine = true, colors = tfColors, modifier = Modifier.fillMaxWidth().stormGamepadTextField(nameFocus, singleLine = true))
+            OutlinedTextField(value = newCode, onValueChange = { newCode = it }, label = { Text(stringResource(R.string.cheat_code_hint)) }, colors = tfColors, modifier = Modifier.fillMaxWidth().stormGamepadTextField(codeFocus, singleLine = false))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2139,7 +2144,7 @@ private fun CheatsDialog(
                         if (newCode.isNotBlank()) {
                             val next = cheats + CheatItem(UUID.randomUUID().toString(), newName.ifBlank { context.getString(R.string.cheat_default_name_fmt, cheats.size + 1) }, newCode.trim(), true)
                             cheats = next
-                            GbcaPrefs.saveCheatsForRom(key, next)
+                            DreamPrefs.saveCheatsForRom(key, next)
                             onCheatsUpdated(next)
                             newName = ""; newCode = ""
                         }
@@ -2164,12 +2169,12 @@ private fun CheatsDialog(
                     }
                     StormDsSwitch(checked = item.enabled, onCheckedChange = { c ->
                         val next = cheats.map { if (it.id == item.id) it.copy(enabled = c) else it }
-                        cheats = next; GbcaPrefs.saveCheatsForRom(key, next); onCheatsUpdated(next)
+                        cheats = next; DreamPrefs.saveCheatsForRom(key, next); onCheatsUpdated(next)
                     })
                     Spacer(Modifier.width(8.dp))
                     Icon(Icons.Filled.Delete, contentDescription = null, tint = colors.red, modifier = Modifier.size(20.dp).clickable {
                         val next = cheats.filterNot { it.id == item.id }
-                        cheats = next; GbcaPrefs.saveCheatsForRom(key, next); onCheatsUpdated(next)
+                        cheats = next; DreamPrefs.saveCheatsForRom(key, next); onCheatsUpdated(next)
                     })
                 }
             }
@@ -2186,7 +2191,7 @@ private fun SensorsDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = watermelon
-    val cfg = GbcaPrefs.coreConfigState.value
+    val cfg = DreamPrefs.coreConfigState.value
     StormDsDialogScaffold(
         onDismiss = onDismiss,
         title = stringResource(R.string.pause_sensors),
@@ -2234,7 +2239,7 @@ private fun SensorsDialog(
                 WatermelonSwitch(
                     checked = cfg.showVmuPip,
                     onCheckedChange = { c ->
-                        GbcaPrefs.updateCoreConfig { it.copy(showVmuPip = c) }
+                        DreamPrefs.updateCoreConfig { it.copy(showVmuPip = c) }
                         onConfigApplied()
                     },
                 )

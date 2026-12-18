@@ -454,9 +454,12 @@ class StormInternetRelayClient(
                     )
                 }
             }
-            parsed
+            if (nativeHandle != 0L) {
+            NativeCore.nativeNetplaySetRelayInfo(nativeHandle, parsed.playerCount, lastPingMs)
         }
+        parsed
     }
+}
 
     suspend fun closeRoom(): Result<Unit> {
         val code = activeRoomCode
@@ -483,6 +486,9 @@ class StormInternetRelayClient(
                 }
                 if (tick % 40 == 0) {
                     heartbeat().onSuccess { (players, _) ->
+                        if (nativeHandle != 0L) {
+                            NativeCore.nativeNetplaySetRelayInfo(nativeHandle, players, lastPingMs)
+                        }
                         onTelemetry?.invoke(players, lastPingMs)
                     }
                 }
@@ -497,5 +503,29 @@ class StormInternetRelayClient(
         relayJob = null
         outboundQueue.clear()
         activeRoomCode = ""
+    }
+}
+
+object StormNetplaySessionHub {
+    val relayClient: StormInternetRelayClient = StormInternetRelayClient(defaultEmulator = "DREAM")
+    private val relayScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    init {
+        NativeCore.onNetplayRelaySendCallback = { frame, channel, playerSlot, flags, payload ->
+            if (relayClient.activeRoomCode.isNotBlank()) {
+                relayClient.enqueueOutboundPacket(frame, channel, playerSlot, flags, payload)
+            }
+        }
+    }
+
+    fun startRelaySession(
+        nativeHandle: Long,
+        onTelemetry: ((playerCount: Int, pingMs: Int) -> Unit)? = null,
+    ) {
+        relayClient.startRelayLoop(relayScope, nativeHandle, onTelemetry)
+    }
+
+    fun stopRelaySession() {
+        relayClient.stopRelayLoop()
     }
 }

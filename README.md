@@ -1,8 +1,8 @@
 # STORM DREAM
 
-Version: **1.2.0**
+Version: **1.3.2**
 
-Cross-platform Sega Dreamcast, VMU, and NAOMI-family arcade emulator for **Windows (x64)** and **Android (ARM64)** powered by `Flycast`.
+Cross-platform Sega Dreamcast, VMU, Naomi, Naomi 2, Atomiswave, Hikaru, and System SP emulator for **Windows (x64)** and **Android (ARM64)** powered by `STORM CORE` and `STORM COMPILER`.
 
 - GitHub: https://github.com/ReiKatari/STORM_DREAM
 - STORM GAMES WORLD Catalog: https://stormgamesworld.ru/programs?repo=STORM_DREAM

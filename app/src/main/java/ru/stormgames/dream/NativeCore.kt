@@ -385,8 +385,19 @@ object NativeCore {
     @JvmStatic external fun nativeNetplayStartInternet(handle: Long, mode: Int, roomCode: String, playerSlot: Int, gameTitle: String): Int
     @JvmStatic external fun nativeNetplayDiscoverLan(timeoutMs: Int): Array<String>?
     @JvmStatic external fun nativeNetplayPushRelayPacket(handle: Long, frame: Int, channel: Int, playerSlot: Int, flags: Int, payload: ByteArray?): Int
+    @JvmStatic external fun nativeNetplaySetRelayInfo(handle: Long, playerCount: Int, pingMs: Int): Int
     @JvmStatic external fun nativeNetplayGetStatus(handle: Long): String?
     @JvmStatic external fun nativeNetplayStop(handle: Long)
+
+    @Volatile
+    @JvmField
+    var onNetplayRelaySendCallback: ((frame: Int, channel: Int, playerSlot: Int, flags: Int, payload: ByteArray) -> Unit)? = null
+
+    @JvmStatic
+    @Suppress("unused")
+    fun onNativeNetplayRelaySend(frame: Int, channel: Int, playerSlot: Int, flags: Int, payload: ByteArray?) {
+        onNetplayRelaySendCallback?.invoke(frame, channel, playerSlot, flags, payload ?: ByteArray(0))
+    }
 
     data class NetplayStatusInfo(
         val mode: Int = NETPLAY_MODE_NONE,

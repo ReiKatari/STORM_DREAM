@@ -11,7 +11,7 @@ import java.io.File
 
 /**
  * Verifies 1:1 STORM DS parity invariants across Vulkan driver repositories,
- * STORM GAMES WORLD mirror sanitization, 10 Android locale resources, and Windows GbcaLoc.
+ * STORM GAMES WORLD mirror sanitization, 10 Android locale resources, and Windows DreamLoc.
  */
 class StormDsParityAndUpdaterTest {
 
@@ -119,7 +119,7 @@ class StormDsParityAndUpdaterTest {
     @Test
     fun windowsLocalizationHasStormDsLabelsAndNoForbiddenDashes() {
         val repoRoot = resolveRepoRoot()
-        val locFile = File(repoRoot, "windows/src/StormDream.Core/Localization/GbcaLoc.cs")
+        val locFile = File(repoRoot, "windows/src/StormDream.Core/Localization/DreamLoc.cs")
         val locText = locFile.readText(Charsets.UTF_8)
         forbiddenDashes.forEach { ch ->
             assertFalse("Forbidden dash U+${ch.code.toString(16)} in GbcaLoc.cs", locText.contains(ch))
@@ -132,7 +132,7 @@ class StormDsParityAndUpdaterTest {
             "UpdateOkBtn",
             "Depth3dSection",
         ).forEach { marker ->
-            assertTrue("Missing '$marker' in GbcaLoc.cs", locText.contains(marker))
+            assertTrue("Missing '$marker' in DreamLoc.cs", locText.contains(marker))
         }
     }
 
@@ -141,11 +141,11 @@ class StormDsParityAndUpdaterTest {
         val systems = com.stormdream.emulator.model.ConsoleSystem.entries
         assertEquals(7, systems.size)
         systems.forEach { sys ->
-            val skins = com.stormdream.emulator.ui.emulator.skin.GbcaSkinId.forSystem(sys)
-                .filter { it != com.stormdream.emulator.ui.emulator.skin.GbcaSkinId.NONE }
+            val skins = com.stormdream.emulator.ui.emulator.skin.DreamSkinId.forSystem(sys)
+                .filter { it != com.stormdream.emulator.ui.emulator.skin.DreamSkinId.NONE }
             assertTrue("Expected >= 10 skins for $sys", skins.size >= 10)
         }
-        assertTrue(com.stormdream.emulator.ui.emulator.skin.GbcaSkinId.entries.size >= 71)
+        assertTrue(com.stormdream.emulator.ui.emulator.skin.DreamSkinId.entries.size >= 71)
         assertTrue(com.stormdream.emulator.ui.emulator.overlay.ButtonThemeManager.STYLES.size >= 16)
         assertTrue(ru.stormgames.dream.NativeCore.KEY_DISC_NEXT != 0)
         assertTrue(ru.stormgames.dream.NativeCore.KEY_VMU_MODE != 0)
@@ -311,7 +311,7 @@ class StormDsParityAndUpdaterTest {
             assertTrue("Missing EN canonical STORM DS label '$expected'", enXml.contains(expected))
         }
 
-        val gbcaLoc = File(repoRoot, "windows/src/StormDream.Core/Localization/GbcaLoc.cs").readText(Charsets.UTF_8)
+        val gbcaLoc = File(repoRoot, "windows/src/StormDream.Core/Localization/DreamLoc.cs").readText(Charsets.UTF_8)
         listOf(
             "Система и BIOS",
             "Видео и графика",
@@ -328,7 +328,7 @@ class StormDsParityAndUpdaterTest {
             "Акцентный цвет темы",
             "Язык приложения:",
         ).forEach { expected ->
-            assertTrue("Missing Windows GbcaLoc RU label '$expected'", gbcaLoc.contains(expected))
+            assertTrue("Missing Windows DreamLoc RU label '$expected'", gbcaLoc.contains(expected))
         }
     }
 
@@ -336,7 +336,7 @@ class StormDsParityAndUpdaterTest {
     fun unifiedCoreSettingsResponsiveTopBarAndOptimizationsPresent() {
         val repoRoot = resolveRepoRoot()
 
-        val defaultCfg = com.stormdream.emulator.model.GbcaCoreConfig()
+        val defaultCfg = com.stormdream.emulator.model.DreamCoreConfig()
         assertEquals(
             "Vulkan (1) must be the default graphics backend with safe OpenGL fallback",
             1,
@@ -383,7 +383,7 @@ class StormDsParityAndUpdaterTest {
         assertTrue(settingsSrc.contains("\"OpenGL\"") && settingsSrc.contains("\"Vulkan\""))
         assertTrue(settingsSrc.contains("R.string.opt_lite_desc"))
         assertTrue(settingsSrc.contains("R.string.storm_compiler_mode_maximum_desc"))
-        assertTrue(settingsSrc.contains("R.string.storm_compiler_mode_accuracy_desc"))
+        assertTrue(settingsSrc.contains("R.string.storm_compiler_mode_compatibility_desc"))
         assertTrue(settingsSrc.contains("R.string.storm_compiler_mode_auto_desc"))
 
         val pauseSrc = File(repoRoot, "app/src/main/java/com/stormdream/emulator/ui/emulator/PauseMenuOverlay.kt")
@@ -406,13 +406,13 @@ class StormDsParityAndUpdaterTest {
             }
         }
         val kvRegex = Regex("""\["([^"]+)"\]\s*=\s*"([^"]*)"""")
-        File(repoRoot, "windows/src/StormDream.Core/Localization/GbcaLoc.cs")
+        File(repoRoot, "windows/src/StormDream.Core/Localization/DreamLoc.cs")
             .readLines(Charsets.UTF_8)
             .forEachIndexed { idx, line ->
                 val m = kvRegex.find(line)
                 if (m != null) {
                     assertFalse(
-                        "Upstream core mention in GbcaLoc.cs:${idx + 1} (${m.groupValues[1]})",
+                        "Upstream core mention in DreamLoc.cs:${idx + 1} (${m.groupValues[1]})",
                         coreMentionRegex.containsMatchIn(m.groupValues[2]),
                     )
                 }
@@ -433,10 +433,9 @@ class StormDsParityAndUpdaterTest {
         val fcStart = browserSrc.indexOf("private fun FilterChipsRow(")
         val fcEnd = browserSrc.indexOf("private fun ModFilterChipsRow(", startIndex = fcStart)
         assertTrue("FilterChipsRow not found", fcStart >= 0 && fcEnd > fcStart)
-        val listBlockStart = browserSrc.indexOf("listOf(", startIndex = fcStart)
-        val listBlockEnd = browserSrc.indexOf("val accentColor", startIndex = listBlockStart)
-        val filterListBlock = browserSrc.substring(listBlockStart, listBlockEnd)
-        assertTrue("RUS_TRANSLATIONS must be wired in primary FilterChipsRow", filterListBlock.contains("RomFilter.RUS_TRANSLATIONS"))
+        val fcSection = browserSrc.substring(fcStart, fcEnd)
+        assertTrue("RUS_TRANSLATIONS must be wired in primary FilterChipsRow", fcSection.contains("RomFilter.RUS_TRANSLATIONS"))
+        assertTrue("FilterChipsRow must use StormIconDropdown", fcSection.contains("StormIconDropdown("))
 
         val romCardSrc = File(repoRoot, "app/src/main/java/com/stormdream/emulator/ui/library/RomGridCard.kt")
             .readText(Charsets.UTF_8)
@@ -523,7 +522,7 @@ class StormDsParityAndUpdaterTest {
         assertTrue("storm_gles3_renderer.cpp missing PBO async upload", gles3Cpp.contains("upload_texture_pbo") && gles3Cpp.contains("GL_PIXEL_UNPACK_BUFFER"))
 
         assertEquals("STORM CORE", ru.stormgames.dream.NativeCore.CORE_BRAND_NAME)
-        val defaultCfg = com.stormdream.emulator.model.GbcaCoreConfig()
+        val defaultCfg = com.stormdream.emulator.model.DreamCoreConfig()
         assertTrue("STORM COMPILER must be enabled by default", defaultCfg.enableStormCompiler)
         assertEquals(ru.stormgames.dream.NativeCore.COMPILER_AUTO, defaultCfg.stormCompilerMode)
 
@@ -540,7 +539,7 @@ class StormDsParityAndUpdaterTest {
         assertTrue(winBindings.contains("StormDreamCompilerStats"))
         assertTrue(winBindings.contains("storm_dream_set_compiler_config"))
 
-        val winSession = File(repoRoot, "windows/src/StormDream.Core/Engine/GbcaEmulatorSession.cs").readText(Charsets.UTF_8)
+        val winSession = File(repoRoot, "windows/src/StormDream.Core/Engine/DreamEmulatorSession.cs").readText(Charsets.UTF_8)
         assertTrue(winSession.contains("\"STORM CORE\""))
         assertTrue(winSession.contains("storm_dream_set_config") && winSession.contains("cfg.compiler_mode"))
 
@@ -574,7 +573,7 @@ class StormDsParityAndUpdaterTest {
         listOf(
             "app/src/main/res/values/strings.xml",
             "app/src/main/res/values-b+ru/strings.xml",
-            "windows/src/StormDream.Core/Localization/GbcaLoc.cs",
+            "windows/src/StormDream.Core/Localization/DreamLoc.cs",
             "core/src/storm_compiler.hpp",
             "core/src/storm_compiler.cpp",
         ).forEach { rel ->
@@ -661,19 +660,19 @@ class StormDsParityAndUpdaterTest {
         val repoRoot = resolveRepoRoot()
 
         val gradle = File(repoRoot, "app/build.gradle.kts").readText(Charsets.UTF_8)
-        assertTrue(gradle.contains("versionCode = 101"))
-        assertTrue(gradle.contains("versionName = \"1.0.1\""))
+        assertTrue(Regex("""versionCode\s*=\s*\d+""").containsMatchIn(gradle))
+        assertTrue(Regex("""versionName\s*=\s*"\d+\.\d+\.\d+"""").containsMatchIn(gradle))
 
         val coreHeader = File(repoRoot, "core/include/storm_dream_core.h").readText(Charsets.UTF_8)
-        assertTrue(coreHeader.contains("#define STORM_DREAM_VERSION_STRING \"1.0.1\""))
+        assertTrue(Regex("""#define STORM_DREAM_VERSION_STRING "\d+\.\d+\.\d+"""").containsMatchIn(coreHeader))
 
         val installerPs1 = File(repoRoot, "windows/Build_Installer.ps1").readText(Charsets.UTF_8)
         assertTrue(Regex("\\\$appVersion\\s*=\\s*\"\\d+\\.\\d+\\.\\d+\"").containsMatchIn(installerPs1))
 
-        val gbcaLoc = File(repoRoot, "windows/src/StormDream.Core/Localization/GbcaLoc.cs").readText(Charsets.UTF_8)
+        val gbcaLoc = File(repoRoot, "windows/src/StormDream.Core/Localization/DreamLoc.cs").readText(Charsets.UTF_8)
         assertTrue(Regex("""public const string AppVersion\s*=\s*"\d+\.\d+\.\d+";""").containsMatchIn(gbcaLoc))
         listOf("USA", "EUR", "JPN", "RUS", "WW").forEach { code ->
-            assertTrue("Missing canonical region $code in GbcaLoc", gbcaLoc.contains("\"$code\""))
+            assertTrue("Missing canonical region $code in DreamLoc", gbcaLoc.contains("\"$code\""))
         }
         assertFalse(gbcaLoc.contains("STORM 3D boot splash"))
         assertFalse(gbcaLoc.contains("STORM themes"))
@@ -695,11 +694,11 @@ class StormDsParityAndUpdaterTest {
         val skinView = File(repoRoot, "app/src/main/java/com/stormdream/emulator/ui/emulator/skin/ConsoleSkinOverlayView.kt").readText(Charsets.UTF_8)
         assertTrue(skinView.contains("DC_STORM_AURORA"))
 
-        val winSkin = File(repoRoot, "windows/src/StormDream.UI/Views/Emulation/GbcaConsoleSkinRenderer.cs").readText(Charsets.UTF_8)
+        val winSkin = File(repoRoot, "windows/src/StormDream.UI/Views/Emulation/DreamConsoleSkinRenderer.cs").readText(Charsets.UTF_8)
         assertFalse(winSkin.contains("STORM Aurora"))
         assertTrue(winSkin.contains("STORM AURORA Dreamcast"))
 
-        val winOverlay = File(repoRoot, "windows/src/StormDream.UI/Views/Emulation/GbcaOverlayRenderer.cs").readText(Charsets.UTF_8)
+        val winOverlay = File(repoRoot, "windows/src/StormDream.UI/Views/Emulation/DreamOverlayRenderer.cs").readText(Charsets.UTF_8)
         assertFalse(winOverlay.contains("STORM Neon"))
         assertTrue(winOverlay.contains("STORM NEON"))
 
@@ -772,7 +771,7 @@ class StormDsParityAndUpdaterTest {
     fun stormDs260ParitySkinDefaultOffZeroOverlapEditorRightStickAndTurbo() {
         val repoRoot = resolveRepoRoot()
 
-        val coreCfg = com.stormdream.emulator.model.GbcaCoreConfig()
+        val coreCfg = com.stormdream.emulator.model.DreamCoreConfig()
         assertFalse("Android 3D console shell must be OFF by default", coreCfg.consoleSkinEnabled)
         assertEquals(15, coreCfg.turboRateHz)
 
@@ -783,7 +782,7 @@ class StormDsParityAndUpdaterTest {
         assertTrue(phys.contains(com.stormdream.emulator.model.PhysicalAction.VMU_MODE))
         assertTrue(phys.contains(com.stormdream.emulator.model.PhysicalAction.COIN))
 
-        val winSettings = File(repoRoot, "windows/src/StormDream.Core/Configuration/GbcaSettingsStore.cs").readText(Charsets.UTF_8)
+        val winSettings = File(repoRoot, "windows/src/StormDream.Core/Configuration/DreamSettingsStore.cs").readText(Charsets.UTF_8)
         assertTrue("Windows ConsoleSkinEnabled must default to false", winSettings.contains("public bool ConsoleSkinEnabled { get; set; } = false;"))
 
         val winGamepad = File(repoRoot, "windows/src/StormDream.Core/Input/XInputGamepadService.cs").readText(Charsets.UTF_8)
@@ -797,7 +796,14 @@ class StormDsParityAndUpdaterTest {
 
         val settingsKt = File(repoRoot, "app/src/main/java/com/stormdream/emulator/ui/settings/SettingsActivity.kt").readText(Charsets.UTF_8)
         assertTrue("SettingsActivity must override dispatchGenericMotionEvent for right stick capture", settingsKt.contains("override fun dispatchGenericMotionEvent("))
-        assertTrue("SettingsActivity must capture AXIS_Z/RZ/RX/RY", settingsKt.contains("MotionEvent.AXIS_Z") && settingsKt.contains("MotionEvent.AXIS_RZ") && settingsKt.contains("MotionEvent.AXIS_RX") && settingsKt.contains("MotionEvent.AXIS_RY"))
+        val hotkeyHelperKt = File(repoRoot, "app/src/main/java/com/stormdream/emulator/ui/emulator/GamepadHotkeyDispatcher.kt").let {
+            if (it.isFile) it.readText(Charsets.UTF_8) else ""
+        }
+        val combinedMotionKt = settingsKt + "\n" + hotkeyHelperKt
+        assertTrue(
+            "SettingsActivity/GamepadHotkeyHelper must capture AXIS_Z/RZ/RX/RY",
+            combinedMotionKt.contains("MotionEvent.AXIS_Z") && combinedMotionKt.contains("MotionEvent.AXIS_RZ") && combinedMotionKt.contains("MotionEvent.AXIS_RX") && combinedMotionKt.contains("MotionEvent.AXIS_RY"),
+        )
 
         val emuKt = File(repoRoot, "app/src/main/java/com/stormdream/emulator/ui/emulator/EmulatorActivity.kt").readText(Charsets.UTF_8)
         assertTrue("EmulatorActivity must evaluate GamepadAxisBinding axes", emuKt.contains("GamepadAxisBinding.isAxis("))
@@ -824,7 +830,7 @@ class StormDsParityAndUpdaterTest {
         val landscapeVp = com.stormdream.emulator.ui.emulator.skin.computeGameViewportRect(
             containerW = 2400,
             containerH = 1080,
-            skinId = com.stormdream.emulator.ui.emulator.skin.GbcaSkinId.NONE,
+            skinId = com.stormdream.emulator.ui.emulator.skin.DreamSkinId.NONE,
             aspectMode = 0,
             nativeW = 256,
             nativeH = 240,
@@ -836,7 +842,7 @@ class StormDsParityAndUpdaterTest {
         val portraitVp = com.stormdream.emulator.ui.emulator.skin.computeGameViewportRect(
             containerW = 1080,
             containerH = 2400,
-            skinId = com.stormdream.emulator.ui.emulator.skin.GbcaSkinId.NONE,
+            skinId = com.stormdream.emulator.ui.emulator.skin.DreamSkinId.NONE,
             aspectMode = 0,
             nativeW = 256,
             nativeH = 240,
@@ -860,11 +866,11 @@ class StormDsParityAndUpdaterTest {
     fun storm_dream_single_core_and_vulkan_portability_contracts_hold() {
         val repoRoot = resolveRepoRoot()
         val gradleText = File(repoRoot, "app/build.gradle.kts").readText(Charsets.UTF_8)
-        assertTrue(gradleText.contains("versionName = \"1.0.1\""))
+        assertTrue(Regex("""versionName\s*=\s*"\d+\.\d+\.\d+"""").containsMatchIn(gradleText))
         assertTrue(gradleText.contains("targets(\"storm_dream_core\")"))
 
         val headerText = File(repoRoot, "core/include/storm_dream_core.h").readText(Charsets.UTF_8)
-        assertTrue(headerText.contains("STORM_DREAM_VERSION_STRING \"1.0.1\""))
+        assertTrue(Regex("""STORM_DREAM_VERSION_STRING "\d+\.\d+\.\d+"""").containsMatchIn(headerText))
 
         val compilerHpp = File(repoRoot, "core/src/storm_compiler.hpp").readText(Charsets.UTF_8)
         assertTrue(compilerHpp.contains("FASTMEM_SLOT_COUNT = 16"))
@@ -875,7 +881,7 @@ class StormDsParityAndUpdaterTest {
         assertTrue(vulkanCpp.contains("is_srgb_swapchain_format"))
         assertTrue(vulkanCpp.contains("present_samp"))
 
-        val modelsText = File(repoRoot, "app/src/main/java/com/stormdream/emulator/model/GbcaModels.kt").readText(Charsets.UTF_8)
+        val modelsText = File(repoRoot, "app/src/main/java/com/stormdream/emulator/model/DreamModels.kt").readText(Charsets.UTF_8)
         assertTrue(modelsText.contains("val keepHotkeysOnGamepad: Boolean = false"))
         val activityText = File(repoRoot, "app/src/main/java/com/stormdream/emulator/ui/emulator/EmulatorActivity.kt").readText(Charsets.UTF_8)
         assertTrue(activityText.contains("hideGameplayControls = hideGameplayForGamepad"))

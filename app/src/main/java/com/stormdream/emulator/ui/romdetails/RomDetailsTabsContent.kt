@@ -78,7 +78,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormdream.emulator.R
-import com.stormdream.emulator.data.GbcaPrefs
+import com.stormdream.emulator.data.DreamPrefs
 import com.stormdream.emulator.data.RaAchievementBadge
 import com.stormdream.emulator.data.RaGameSession
 import com.stormdream.emulator.data.RetroAchievementsClient
@@ -130,6 +130,7 @@ fun RomConfigTab(
     hasCustomCover: Boolean,
     hasSaveFile: Boolean,
     onToggleFavorite: () -> Unit,
+    onDeleteRom: () -> Unit = {},
     onSetCustomName: (String) -> Unit,
     @Suppress("UNUSED_PARAMETER") onSetCoreOverride: (Int) -> Unit,
     onPickSoftPatch: () -> Unit,
@@ -144,7 +145,7 @@ fun RomConfigTab(
 ) {
     val colors = watermelon
     val context = LocalContext.current
-    val cfg = GbcaPrefs.coreConfigState.value
+    val cfg = DreamPrefs.coreConfigState.value
     val romKey = remember(rom.uriString) { RomRepository.getRomStorageKey(rom) }
     val romUiPrefs = remember(context) { context.getSharedPreferences("gbca_ui_prefs", Context.MODE_PRIVATE) }
 
@@ -167,7 +168,7 @@ fun RomConfigTab(
             val targetSys = pendingBezelSystem
             bezelScope.launch {
                 BezelRepository.importCustomBezel(context, uri, targetSys)?.let { path ->
-                    GbcaPrefs.updateOverlayProfile(targetSys) {
+                    DreamPrefs.updateOverlayProfile(targetSys) {
                         it.copy(bezelStyle = SystemBezelStyle.CUSTOM.key, customBezelPath = path)
                     }
                 }
@@ -312,59 +313,71 @@ fun RomConfigTab(
 
         if (showSystem) {
             ConfigSection(title = stringResource(R.string.rom_config_section_profile)) {
-                ConfigRow(
-                    title = stringResource(R.string.rom_config_custom_name),
-                    value = rom.customName.ifBlank { rom.displayTitle },
-                    showDivider = false,
-                    onClick = { showRenameDialog = true },
-                )
+                if (!rom.isCloudSgw) {
+                    ConfigRow(
+                        title = stringResource(R.string.rom_config_custom_name),
+                        value = rom.customName.ifBlank { rom.displayTitle },
+                        showDivider = false,
+                        onClick = { showRenameDialog = true },
+                    )
+                }
                 ConfigToggleRow(
                     title = stringResource(R.string.filter_favorites),
                     subtitle = stringResource(R.string.v870_ctx_sub_pin),
                     isOn = rom.isFavorite,
-                    showDivider = true,
+                    showDivider = !rom.isCloudSgw,
                     onToggle = { onToggleFavorite() },
                 )
-                ConfigRow(
-                    title = stringResource(R.string.custom_cover_pick),
-                    value = stringResource(R.string.v870_ctx_sub_set_cover),
-                    showDivider = true,
-                    onClick = onPickCustomCover,
-                )
-                ConfigRow(
-                    title = stringResource(R.string.ctx_refresh_cover),
-                    value = stringResource(R.string.ctx_sub_refresh_cover),
-                    showDivider = true,
-                    onClick = onRefreshAutoCover,
-                )
-                if (hasCustomCover) {
+                if (!rom.isCloudSgw) {
                     ConfigRow(
-                        title = stringResource(R.string.custom_cover_reset),
-                        value = stringResource(R.string.reset),
+                        title = stringResource(R.string.custom_cover_pick),
+                        value = stringResource(R.string.v870_ctx_sub_set_cover),
                         showDivider = true,
-                        onClick = onResetCustomCover,
+                        onClick = onPickCustomCover,
+                    )
+                    ConfigRow(
+                        title = stringResource(R.string.ctx_refresh_cover),
+                        value = stringResource(R.string.ctx_sub_refresh_cover),
+                        showDivider = true,
+                        onClick = onRefreshAutoCover,
+                    )
+                    if (hasCustomCover) {
+                        ConfigRow(
+                            title = stringResource(R.string.custom_cover_reset),
+                            value = stringResource(R.string.reset),
+                            showDivider = true,
+                            onClick = onResetCustomCover,
+                        )
+                    }
+                    ConfigRow(
+                        title = stringResource(R.string.rom_action_delete_game),
+                        value = rom.fileName,
+                        showDivider = true,
+                        onClick = onDeleteRom,
                     )
                 }
             }
 
-            ConfigSection(title = stringResource(R.string.rom_config_section_system)) {
-                ConfigRow(
-                    title = stringResource(R.string.ctx_patch),
-                    value = if (rom.softPatchUri.isNotBlank()) {
-                        rom.softPatchUri.substringAfterLast('/')
-                    } else {
-                        stringResource(R.string.rom_config_patch_none)
-                    },
-                    showDivider = false,
-                    onClick = onPickSoftPatch,
-                )
-                if (rom.softPatchUri.isNotBlank()) {
+            if (!rom.isCloudSgw) {
+                ConfigSection(title = stringResource(R.string.rom_config_section_system)) {
                     ConfigRow(
-                        title = stringResource(R.string.rom_config_clear_patch),
-                        value = ".ips / .ups / .bps",
-                        showDivider = true,
-                        onClick = onClearSoftPatch,
+                        title = stringResource(R.string.ctx_patch),
+                        value = if (rom.softPatchUri.isNotBlank()) {
+                            rom.softPatchUri.substringAfterLast('/')
+                        } else {
+                            stringResource(R.string.rom_config_patch_none)
+                        },
+                        showDivider = false,
+                        onClick = onPickSoftPatch,
                     )
+                    if (rom.softPatchUri.isNotBlank()) {
+                        ConfigRow(
+                            title = stringResource(R.string.rom_config_clear_patch),
+                            value = ".ips / .ups / .bps",
+                            showDivider = true,
+                            onClick = onClearSoftPatch,
+                        )
+                    }
                 }
             }
         }
@@ -387,14 +400,14 @@ fun RomConfigTab(
         }
 
         if (showScreens) {
-            val skinEnabled = GbcaPrefs.coreConfigState.value.consoleSkinEnabled
+            val skinEnabled = DreamPrefs.coreConfigState.value.consoleSkinEnabled
             ConfigSection(title = stringResource(R.string.rom_config_cat_screens)) {
                 ConfigToggleRow(
                     title = stringResource(R.string.ctrl_skin_enabled),
                     subtitle = stringResource(R.string.ctrl_skin_enabled_sub),
                     isOn = skinEnabled,
                     showDivider = false,
-                    onToggle = { c -> GbcaPrefs.setConsoleSkinEnabled(c) },
+                    onToggle = { c -> DreamPrefs.setConsoleSkinEnabled(c) },
                 )
                 ConfigRow(
                     title = stringResource(R.string.ctrl_skin_fmt, rom.consoleSystem.label),
@@ -404,7 +417,7 @@ fun RomConfigTab(
                 )
                 ConfigRow(
                     title = stringResource(R.string.ctrl_bezel_fmt, rom.consoleSystem.label),
-                    value = stringResource(SystemBezelStyle.fromKey(GbcaPrefs.getOverlayProfile(rom.consoleSystem).bezelStyle).labelRes),
+                    value = stringResource(SystemBezelStyle.fromKey(DreamPrefs.getOverlayProfile(rom.consoleSystem).bezelStyle).labelRes),
                     showDivider = true,
                     onClick = { showBezelPicker = true },
                 )
@@ -679,14 +692,14 @@ fun RomCheatsTab(
 ) {
     val colors = watermelon
     val romKey = remember(rom.uriString, rom.md5) { RomRepository.getRomStorageKey(rom) }
-    var cheats by remember(romKey) { mutableStateOf(GbcaPrefs.getCheatsForRom(romKey)) }
+    var cheats by remember(romKey) { mutableStateOf(DreamPrefs.getCheatsForRom(romKey)) }
     var searchQuery by remember(romKey) { mutableStateOf("") }
     var editingCheat by remember { mutableStateOf<CheatItem?>(null) }
     var showEditor by remember { mutableStateOf(false) }
 
     fun persist(next: List<CheatItem>) {
         cheats = next
-        GbcaPrefs.saveCheatsForRom(romKey, next)
+        DreamPrefs.saveCheatsForRom(romKey, next)
     }
 
     val filteredCheats = remember(cheats, searchQuery) {
@@ -1114,7 +1127,7 @@ fun RomRetroAchievementsTab(
     val colors = watermelon
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var pendingQueueCount by remember { mutableIntStateOf(GbcaPrefs.getRaPendingQueueCount()) }
+    var pendingQueueCount by remember { mutableIntStateOf(DreamPrefs.getRaPendingQueueCount()) }
     var syncingPending by remember { mutableStateOf(false) }
     var detailAchievement by remember { mutableStateOf<RaAchievementBadge?>(null) }
 
@@ -1219,7 +1232,7 @@ fun RomRetroAchievementsTab(
                             scope.launch {
                                 syncingPending = true
                                 val flushed = RetroAchievementsClient.syncPendingSubmissions()
-                                pendingQueueCount = GbcaPrefs.getRaPendingQueueCount()
+                                pendingQueueCount = DreamPrefs.getRaPendingQueueCount()
                                 syncingPending = false
                                 val msg = if (flushed > 0) {
                                     context.getString(R.string.rom_offline_sync_done, flushed)
@@ -1287,16 +1300,16 @@ fun RomRetroAchievementsTab(
 
 @Composable
 fun RomOfflineAchievementsTab(
-    isRaLoggedIn: Boolean = GbcaPrefs.getRaUsername().isNotBlank() && GbcaPrefs.getRaToken().isNotBlank(),
-    hasCachedAchievements: Boolean = GbcaPrefs.getCachedRaGameIds().isNotEmpty(),
+    isRaLoggedIn: Boolean = DreamPrefs.getRaUsername().isNotBlank() && DreamPrefs.getRaToken().isNotBlank(),
+    hasCachedAchievements: Boolean = DreamPrefs.getCachedRaGameIds().isNotEmpty(),
     modifier: Modifier = Modifier,
 ) {
     val colors = watermelon
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var offlineSoftcore by remember { mutableStateOf(GbcaPrefs.isRaOfflineSoftcore()) }
-    var queueCount by remember { mutableIntStateOf(GbcaPrefs.getRaPendingQueueCount()) }
-    var queueRaw by remember { mutableStateOf(GbcaPrefs.getRaPendingQueueJson()) }
+    var offlineSoftcore by remember { mutableStateOf(DreamPrefs.isRaOfflineSoftcore()) }
+    var queueCount by remember { mutableIntStateOf(DreamPrefs.getRaPendingQueueCount()) }
+    var queueRaw by remember { mutableStateOf(DreamPrefs.getRaPendingQueueJson()) }
     var syncing by remember { mutableStateOf(false) }
 
     val queueEntries = remember(queueRaw) {
@@ -1471,7 +1484,7 @@ fun RomOfflineAchievementsTab(
             checked = offlineSoftcore,
             onCheckedChange = {
                 offlineSoftcore = it
-                GbcaPrefs.setRaOfflineSoftcore(it)
+                DreamPrefs.setRaOfflineSoftcore(it)
             },
             icon = Icons.Filled.CloudSync,
             horizontalPadding = 0.dp,
@@ -1537,8 +1550,8 @@ fun RomOfflineAchievementsTab(
                     scope.launch {
                         syncing = true
                         val flushed = RetroAchievementsClient.syncPendingSubmissions()
-                        queueCount = GbcaPrefs.getRaPendingQueueCount()
-                        queueRaw = GbcaPrefs.getRaPendingQueueJson()
+                        queueCount = DreamPrefs.getRaPendingQueueCount()
+                        queueRaw = DreamPrefs.getRaPendingQueueJson()
                         syncing = false
                         val msg = if (flushed > 0) {
                             context.getString(R.string.rom_offline_sync_done, flushed)

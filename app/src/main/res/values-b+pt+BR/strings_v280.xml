@@ -67,4 +67,5 @@
     <string name="remove_rom_directory_title">Remover diretório?</string>
     <string name="remove_rom_directory_message">Remover %1$s dos diretórios de pesquisa de ROMs?</string>
     <string name="action_remove">Remover</string>
+    <string name="input_assigned_controller">Controle atribuído</string>
 </resources>

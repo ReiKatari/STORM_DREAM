@@ -61,7 +61,8 @@ public static class StormPlatformExtensions
     {
         StormPlatform.Dreamcast => "dreamcast",
         StormPlatform.Vmu => "vmu",
-        StormPlatform.Naomi or StormPlatform.Naomi2 => "naomi_family",
+        StormPlatform.Naomi => "naomi",
+        StormPlatform.Naomi2 => "naomi2",
         StormPlatform.Atomiswave => "atomiswave",
         StormPlatform.Hikaru => "hikaru",
         StormPlatform.SystemSp => "system_sp",
@@ -432,7 +433,7 @@ public static unsafe class NativeCoreBindings
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)] public static extern void storm_dream_set_player_keys(nint ctx, int player_0_to_3, uint mask);
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)] public static extern void storm_dream_set_player_analog(nint ctx, int player_0_to_3, short stick_x, short stick_y, byte l_trig, byte r_trig);
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)] public static extern int storm_dream_get_vmu_lcd(nint ctx, uint* out_pixels, int scaled_10x);
-    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)] public static extern void storm_dream_vmu_set_buttons(nint ctx, byte vmu_btn_mask);
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)] public static extern void storm_dream_vmu_set_buttons(nint ctx, uint vmu_btn_mask);
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)] public static extern int storm_dream_vmu_sync_file(nint ctx, [MarshalAs(UnmanagedType.LPUTF8Str)] string vmu_path, int save_to_disk);
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)] public static extern int storm_dream_disc_swap(nint ctx, int disc_index);
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)] public static extern int storm_dream_disc_get_info(nint ctx, int* out_disc_idx, int* out_disc_count);

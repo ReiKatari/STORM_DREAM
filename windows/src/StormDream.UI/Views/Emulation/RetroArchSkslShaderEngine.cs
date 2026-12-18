@@ -44,6 +44,40 @@ public static partial class RetroArchSkslShaderEngine
         }
     }
 
+    public static string NormalizeShaderPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return string.Empty;
+        try
+        {
+            return Path.GetFullPath(path.Trim()).Replace('\\', '/').ToLowerInvariant();
+        }
+        catch
+        {
+            return path.Trim().Replace('\\', '/').ToLowerInvariant();
+        }
+    }
+
+    public static string CanonicalEffectKey(string filePath)
+    {
+        string stem = Path.GetFileNameWithoutExtension(filePath).ToLowerInvariant();
+        return stem switch
+        {
+            "dot" or "dot_glsl" or "dot-matrix" => "dot_matrix",
+            "lcd3x" or "lcd3x-sharp" => "lcd3x",
+            "lcd-grid-v2" => "lcd_grid_v2",
+            "crt-geom" or "crt-geom-mini" => "crt_geom",
+            "crt-lottes" or "crt-lottes-fast" => "crt_lottes",
+            "crt-easymode" => "crt_easymode",
+            "zfast-crt" => "zfast_crt",
+            "sabr" or "sabr-v3" => "sabr",
+            "vhs" or "vhs-retro" => "vhs",
+            "hq2x" or "hq4x" => "hqx",
+            "xbrz-smooth" or "xbrz-freescale" => "xbrz",
+            "fsr3-temporal-rcas" or "fsr31-super-quality" => "fsr3",
+            _ => stem,
+        };
+    }
+
     public static List<string> DiscoverAllShaders()
     {
         var dirs = new[]
@@ -55,33 +89,39 @@ public static partial class RetroArchSkslShaderEngine
         };
 
         var found = new List<string>();
-        var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenEffects = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var d in dirs)
         {
             if (!Directory.Exists(d)) continue;
             bool isCustom = string.Equals(d, CustomShadersDirectory, StringComparison.OrdinalIgnoreCase);
-            var opt = isCustom ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
-            foreach (var ext in new[] { "*.slangp", "*.glslp" })
+            var opt = SearchOption.AllDirectories;
+            foreach (var ext in new[] { "*.slangp", "*.glslp", "*.glsl" })
             {
                 foreach (var f in Directory.EnumerateFiles(d, ext, opt).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
                 {
-                    string name = Path.GetFileName(f);
-                    if (isCustom || seenNames.Add(name))
+                    if (ext == "*.glsl")
+                    {
+                        string rel = Path.GetRelativePath(d, f).Replace('\\', '/');
+                        if (!isCustom && rel.Contains("/shaders/", StringComparison.OrdinalIgnoreCase)) continue;
+                    }
+                    string normPath = NormalizeShaderPath(f);
+                    if (!seenPaths.Add(normPath)) continue;
+
+                    if (isCustom)
+                    {
+                        found.Add(f);
+                        continue;
+                    }
+
+                    string stem = Path.GetFileNameWithoutExtension(f);
+                    string eff = CanonicalEffectKey(f);
+                    if (seenStems.Add(stem) && seenEffects.Add(eff))
                     {
                         found.Add(f);
                     }
-                }
-            }
-            // Standalone dot.glsl / standalone custom .glsl if no matching .slangp/.glslp
-            foreach (var f in Directory.EnumerateFiles(d, "*.glsl", opt).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
-            {
-                string name = Path.GetFileName(f);
-                if (!seenNames.Contains(Path.GetFileNameWithoutExtension(f) + ".slangp") &&
-                    !seenNames.Contains(Path.GetFileNameWithoutExtension(f) + ".glslp") &&
-                    (isCustom || seenNames.Add(name)))
-                {
-                    found.Add(f);
                 }
             }
         }

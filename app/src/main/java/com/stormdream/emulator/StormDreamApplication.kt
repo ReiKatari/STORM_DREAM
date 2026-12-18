@@ -9,7 +9,7 @@ import android.os.Build
 import android.os.LocaleList
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
-import com.stormdream.emulator.data.GbcaPrefs
+import com.stormdream.emulator.data.DreamPrefs
 import com.stormdream.emulator.ui.theme.AppOrientationManager
 import com.stormdream.emulator.ui.theme.AppThemeManager
 
@@ -41,7 +41,7 @@ class StormDreamApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        GbcaPrefs.init(this)
+        DreamPrefs.init(this)
         AppOrientationManager.registerLifecycleCallbacks(this)
         AppThemeManager.init(this)
         createNotificationChannels()

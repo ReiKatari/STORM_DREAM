@@ -342,7 +342,7 @@ Java_ru_stormgames_dream_NativeCore_nativeGetVmuLcd(JNIEnv* env, jclass, jlong h
 
 JNIEXPORT void JNICALL
 Java_ru_stormgames_dream_NativeCore_nativeVmuSetButtons(JNIEnv*, jclass, jlong handle, jint mask) {
-    storm_dream_vmu_set_buttons(reinterpret_cast<StormDreamContext*>(handle), static_cast<uint8_t>(mask));
+    storm_dream_vmu_set_buttons(reinterpret_cast<StormDreamContext*>(handle), static_cast<uint32_t>(mask));
 }
 
 JNIEXPORT jint JNICALL
@@ -386,8 +386,8 @@ JNIEXPORT jfloat JNICALL
 Java_ru_stormgames_dream_NativeCore_nativeGetVideoInfo(JNIEnv* env, jclass, jlong handle, jintArray outWH) {
     auto* ctx = reinterpret_cast<StormDreamContext*>(handle);
     if (!ctx) return 0.0f;
-    int w = 256, h = 240;
-    float fps = 60.0988f;
+    int w = 640, h = 480;
+    float fps = 60.0f;
     if (storm_dream_get_video_info(ctx, &w, &h, &fps) != 0) return 0.0f;
     if (outWH && env->GetArrayLength(outWH) >= 2) {
         jint buf[2] = {w, h};
@@ -1073,13 +1073,60 @@ Java_ru_stormgames_dream_NativeCore_nativeNetplayStartLanClient(JNIEnv* env, jcl
     return static_cast<jint>(storm_dream_netplay_start_lan_client(ctx, ip.c_str(), static_cast<uint16_t>(tcpPort)));
 }
 
+static JavaVM* g_netplay_jvm = nullptr;
+static jclass g_netplay_native_core_cls = nullptr;
+static jmethodID g_netplay_relay_send_mid = nullptr;
+
+static int jni_netplay_relay_send_cb(const char*, uint32_t frame, uint16_t channel, uint8_t player_slot,
+                                     uint8_t flags, const uint8_t* payload, uint16_t payload_len, void*) {
+    if (!g_netplay_jvm || !g_netplay_native_core_cls || !g_netplay_relay_send_mid) return 0;
+    JNIEnv* env = nullptr;
+    bool attached = false;
+    jint res = g_netplay_jvm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
+    if (res == JNI_EDETACHED) {
+        if (g_netplay_jvm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) return 0;
+        attached = true;
+    } else if (res != JNI_OK || !env) {
+        return 0;
+    }
+    jbyteArray arr = env->NewByteArray(static_cast<jsize>(payload_len));
+    if (arr && payload && payload_len > 0) {
+        env->SetByteArrayRegion(arr, 0, static_cast<jsize>(payload_len), reinterpret_cast<const jbyte*>(payload));
+    }
+    env->CallStaticVoidMethod(
+        g_netplay_native_core_cls,
+        g_netplay_relay_send_mid,
+        static_cast<jint>(frame),
+        static_cast<jint>(channel),
+        static_cast<jint>(player_slot),
+        static_cast<jint>(flags),
+        arr);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (arr) env->DeleteLocalRef(arr);
+    if (attached) g_netplay_jvm->DetachCurrentThread();
+    return 1;
+}
+
 JNIEXPORT jint JNICALL
-Java_ru_stormgames_dream_NativeCore_nativeNetplayStartInternet(JNIEnv* env, jclass, jlong handle, jint mode, jstring roomCode, jint playerSlot, jstring gameTitle) {
+Java_ru_stormgames_dream_NativeCore_nativeNetplayStartInternet(JNIEnv* env, jclass cls, jlong handle, jint mode, jstring roomCode, jint playerSlot, jstring gameTitle) {
     auto* ctx = reinterpret_cast<StormDreamContext*>(handle);
+    if (!g_netplay_jvm) env->GetJavaVM(&g_netplay_jvm);
+    if (!g_netplay_native_core_cls) {
+        g_netplay_native_core_cls = reinterpret_cast<jclass>(env->NewGlobalRef(cls));
+    }
+    if (!g_netplay_relay_send_mid && g_netplay_native_core_cls) {
+        g_netplay_relay_send_mid = env->GetStaticMethodID(g_netplay_native_core_cls, "onNativeNetplayRelaySend", "(IIII[B)V");
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            g_netplay_relay_send_mid = nullptr;
+        }
+    }
     std::string rc = b2_netplay_jstr(env, roomCode);
     std::string gt = b2_netplay_jstr(env, gameTitle);
     return static_cast<jint>(storm_dream_netplay_start_internet(ctx, static_cast<int>(mode), rc.c_str(),
-                                                            static_cast<int>(playerSlot), gt.c_str(), nullptr, nullptr));
+                                                            static_cast<int>(playerSlot), gt.c_str(),
+                                                            g_netplay_relay_send_mid ? jni_netplay_relay_send_cb : nullptr,
+                                                            nullptr));
 }
 
 JNIEXPORT jobjectArray JNICALL
@@ -1128,6 +1175,12 @@ Java_ru_stormgames_dream_NativeCore_nativeNetplayGetStatus(JNIEnv* env, jclass, 
                   static_cast<unsigned long long>(st.rx_packets),
                   st.room_code, st.status_text);
     return safe_new_string_utf(env, buf);
+}
+
+JNIEXPORT jint JNICALL
+Java_ru_stormgames_dream_NativeCore_nativeNetplaySetRelayInfo(JNIEnv*, jclass, jlong handle, jint playerCount, jint pingMs) {
+    auto* ctx = reinterpret_cast<StormDreamContext*>(handle);
+    return static_cast<jint>(storm_dream_netplay_set_relay_info(ctx, static_cast<int>(playerCount), static_cast<int>(pingMs)));
 }
 
 JNIEXPORT void JNICALL

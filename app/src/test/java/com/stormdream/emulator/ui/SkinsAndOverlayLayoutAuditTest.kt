@@ -1,17 +1,17 @@
 package com.stormdream.emulator.ui
 
 import androidx.compose.ui.geometry.Rect
-import com.stormdream.emulator.data.GbcaPrefs
+import com.stormdream.emulator.data.DreamPrefs
 import com.stormdream.emulator.data.RomRepository
 import com.stormdream.emulator.model.ConsoleSystem
-import com.stormdream.emulator.model.GbcaCoreConfig
+import com.stormdream.emulator.model.DreamCoreConfig
 import com.stormdream.emulator.model.OverlayLayoutPreset
 import com.stormdream.emulator.model.RomEntry
 import com.stormdream.emulator.model.ScreenRectConfig
 import com.stormdream.emulator.model.SystemOverlayProfile
 import com.stormdream.emulator.ui.emulator.overlay.ResolvedControlRects
 import com.stormdream.emulator.ui.emulator.overlay.computeOverlayControlRects
-import com.stormdream.emulator.ui.emulator.skin.GbcaSkinId
+import com.stormdream.emulator.ui.emulator.skin.DreamSkinId
 import com.stormdream.emulator.ui.emulator.skin.computeGameViewportRect
 import com.stormdream.emulator.ui.library.resolveRomRegionBadge
 import org.junit.Assert.assertEquals
@@ -23,12 +23,12 @@ import java.io.File
 
 /**
  * Audits:
- * - >= 10 unique 3D console skins per all 7 NES platforms (>= 70 total) on Android and Windows
+ * - >= 10 unique 3D console skins per all 7 STORM DREAM platforms (>= 70 total) on Android and Windows
  * - 0 pairwise overlaps and 0 out-of-bounds touch controls in portrait (1080x2400) & landscape (2400x1080)
- *   across all 7 platforms (NES, Famicom, FDS, Dendy, Vs. System, PlayChoice-10, NESmaker)
+ *   across all 7 platforms (Dreamcast, VMU, Naomi, Naomi 2, Atomiswave, Hikaru, System SP)
  * - Translate button hidden by default (false) on Android and Windows
- * - Portal URL (stormgamesworld.ru) uses STORM_NEW slug everywhere
- * - Zero upstream core names (FCEUmm, Nestopia, mGBA, SameBoy, PokeMini) in user-facing UI strings
+ * - Portal URL (stormgamesworld.ru) uses STORM_DREAM slug everywhere
+ * - Zero third-party core names in user-facing UI strings
  * - Zero forbidden dashes U+2012..U+2015 anywhere
  */
 class SkinsAndOverlayLayoutAuditTest {
@@ -41,7 +41,7 @@ class SkinsAndOverlayLayoutAuditTest {
             }
             cur = cur.parentFile
         }
-        error("Could not locate STORM NES repository root from ${File(".").canonicalPath}")
+        error("Could not locate STORM DREAM repository root from ${File(".").canonicalPath}")
     }
 
     private data class PlatformSpec(
@@ -108,6 +108,8 @@ class SkinsAndOverlayLayoutAuditTest {
         if (profile.showStartSelect && !isVmu) {
             if (isDreamcast) {
                 out += "DISC" to pillBox(r.selectCenter.x, r.selectCenter.y, r.selectW, r.selectH)
+            } else if (isArcade) {
+                out += "2P" to pillBox(r.selectCenter.x, r.selectCenter.y, r.selectW, r.selectH)
             }
             out += "START" to pillBox(r.startCenter.x, r.startCenter.y, r.startW, r.startH)
         }
@@ -145,7 +147,7 @@ class SkinsAndOverlayLayoutAuditTest {
     @Test
     fun everyPlatformHasAtLeastTenUniqueConsoleSkinsOnAndroidAndWindows() {
         val androidCounts = ConsoleSystem.entries.associateWith { sys ->
-            GbcaSkinId.forSystem(sys).filter { it != GbcaSkinId.NONE }
+            DreamSkinId.forSystem(sys).filter { it != DreamSkinId.NONE }
         }
         androidCounts.forEach { (sys, skins) ->
             assertTrue("Android $sys skins must be >= 10 (found ${skins.size})", skins.size >= 10)
@@ -155,7 +157,7 @@ class SkinsAndOverlayLayoutAuditTest {
         assertEquals(allAndroidNonNone.size, allAndroidNonNone.map { it.key }.distinct().size)
 
         val repoRoot = resolveRepoRoot()
-        val storeCs = File(repoRoot, "windows/src/StormDream.Core/Configuration/GbcaSettingsStore.cs")
+        val storeCs = File(repoRoot, "windows/src/StormDream.Core/Configuration/DreamSettingsStore.cs")
             .readText(Charsets.UTF_8)
 
         fun countEnumMembers(enumName: String): Int {
@@ -204,7 +206,7 @@ class SkinsAndOverlayLayoutAuditTest {
         )
 
         for (plat in allPlatforms) {
-            val baseProfile = GbcaPrefs.defaultOverlayFor(plat.system)
+            val baseProfile = DreamPrefs.defaultOverlayFor(plat.system)
             for (preset in presets) {
                 for (turboEnabled in listOf(false, true)) {
                     val profile = baseProfile.copy(
@@ -262,7 +264,7 @@ class SkinsAndOverlayLayoutAuditTest {
                                 val vp = computeGameViewportRect(
                                     containerW = w.toInt(),
                                     containerH = h.toInt(),
-                                    skinId = GbcaSkinId.NONE,
+                                    skinId = DreamSkinId.NONE,
                                     aspectMode = 0,
                                     nativeW = plat.nativeW,
                                     nativeH = plat.nativeH,
@@ -291,9 +293,9 @@ class SkinsAndOverlayLayoutAuditTest {
         val repoRoot = resolveRepoRoot()
 
         // 1. Translate button hidden by default (false) on Android & Windows
-        val cfg = GbcaCoreConfig()
+        val cfg = DreamCoreConfig()
         assertFalse("Android showTranslateButton must default to false", cfg.showTranslateButton)
-        val winStore = File(repoRoot, "windows/src/StormDream.Core/Configuration/GbcaSettingsStore.cs").readText(Charsets.UTF_8)
+        val winStore = File(repoRoot, "windows/src/StormDream.Core/Configuration/DreamSettingsStore.cs").readText(Charsets.UTF_8)
         assertTrue(
             "Windows ShowTranslateButton must default to false",
             winStore.contains("public bool ShowTranslateButton { get; set; } = false;"),
@@ -305,7 +307,7 @@ class SkinsAndOverlayLayoutAuditTest {
         listOf("\"FCEUmm\"", "\"Nestopia\"", "\"mGBA\"", "\"SameBoy\"", "\"PokeMini\"").forEach { forbidden ->
             assertFalse("SettingsActivity must not mention $forbidden", settingsKt.contains(forbidden))
         }
-        assertTrue("SettingsActivity credits must list STORM CORE", settingsKt.contains("\"STORM CORE\""))
+        assertFalse("SettingsActivity credits must NOT list STORM CORE", settingsKt.contains("\"STORM CORE\""))
 
         // 3. Windows SettingsView wires STORM COMPILER profiles
         val winSettings = File(repoRoot, "windows/src/StormDream.UI/Views/Settings/SettingsView.cs")
@@ -320,7 +322,7 @@ class SkinsAndOverlayLayoutAuditTest {
             assertTrue("Windows SettingsView missing $key", winSettings.contains(key))
         }
 
-        // 4. Portal URLs use STORM_NEW across Android, Windows, and Docs
+        // 4. Portal URLs use STORM_DREAM across Android, Windows, and Docs
         val portalBadRegex = Regex("""stormgamesworld\.ru[^"'\s]*STORM_NEW""")
         listOf(
             "app/src/main/java/com/stormdream/emulator/update/StormUpdateMirrorClient.kt",
@@ -334,7 +336,7 @@ class SkinsAndOverlayLayoutAuditTest {
             assertFalse("Portal URL in $rel must use STORM_DREAM, not STORM_NEW", portalBadRegex.containsMatchIn(txt))
         }
 
-        // 5. Region badge resolution across NES / Famicom / FDS / Dendy / Vs. System / PlayChoice-10 / NESmaker
+        // 5. Region badge resolution across Dreamcast / VMU / Naomi / Naomi 2 / Atomiswave / Hikaru / System SP
         val testRoms = listOf(
             RomEntry("u1", "Sonic Adventure 2 (USA).chd", "SA2", NativeCore.PLATFORM_DREAMCAST, "", RomRepository.resolveNormalizedRomRegion("WW", "Sonic Adventure 2 (USA).chd"), 1L, "m1", 500000000L, 0) to "USA",
             RomEntry("u2", "Chao Adventure (Japan).vms", "CHAO", NativeCore.PLATFORM_VMU, "", RomRepository.resolveNormalizedRomRegion("JPN", "Chao Adventure (Japan).vms"), 2L, "m2", 65536L, NativeCore.HW_VMU) to "JPN",

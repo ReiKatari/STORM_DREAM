@@ -99,7 +99,9 @@ import com.stormdream.emulator.ui.common.StormBottomBackBar
 import com.stormdream.emulator.ui.common.StormBoxArtAspectRatio
 import com.stormdream.emulator.ui.common.StormColorPill
 import com.stormdream.emulator.ui.common.StormCoverPlatformPill
+import com.stormdream.emulator.ui.common.StormDropdownOption
 import com.stormdream.emulator.ui.common.StormDsDialogScaffold
+import com.stormdream.emulator.ui.common.StormIconDropdown
 import com.stormdream.emulator.ui.common.StormModalDialog
 import com.stormdream.emulator.ui.common.StormPillPalette
 import com.stormdream.emulator.ui.common.WatermelonRowSeparator
@@ -115,19 +117,22 @@ import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Locale
 
-private enum class SgwStatusFilter(val labelRes: Int?) {
-    ALL(R.string.sgw_filter_all),
-    STORM_TEAM(null),
-    TRANSLATIONS(R.string.sgw_filter_translations),
-    INSTALLED(R.string.sgw_filter_installed),
+private sealed interface SgwSourceFilter {
+    data object All : SgwSourceFilter
+    data object StormTeam : SgwSourceFilter
+    data object Translations : SgwSourceFilter
+    data object Installed : SgwSourceFilter
+    data class OtherTeam(val teamName: String) : SgwSourceFilter
 }
 
-private enum class SgwRegionFilter(val code: String?) {
-    ALL(null),
-    US("US"),
-    EU("EU"),
-    JP("JP"),
-    WW("WW"),
+private enum class SgwRegionFilter(val code: String?, val labelRes: Int?, val fallbackLabel: String) {
+    ALL(null, R.string.sgw_filter_region_all, "All regions"),
+    USA("US", R.string.region_usa, "USA"),
+    EUR("EU", R.string.region_europe, "EUR"),
+    JPN("JP", R.string.region_japan, "JPN"),
+    WW("WW", R.string.region_world, "WW"),
+    BRA("BR", null, "BRA"),
+    KOR("KR", null, "KOR"),
 }
 
 private enum class SgwSortMode(val labelRes: Int) {
@@ -181,7 +186,7 @@ fun StormGamesWorldScreen(
             .build()
     }
 
-    var statusFilter by remember { mutableStateOf(SgwStatusFilter.ALL) }
+    var statusFilter by remember { mutableStateOf<SgwSourceFilter>(SgwSourceFilter.All) }
     var regionFilter by remember { mutableStateOf(SgwRegionFilter.ALL) }
     var sortMode by remember { mutableStateOf(SgwSortMode.NAME_ASC) }
     var showSortDialog by remember { mutableStateOf(false) }
@@ -258,12 +263,14 @@ fun StormGamesWorldScreen(
                 e.regions.any { it.lowercase(Locale.ROOT).contains(q) }
             if (!queryOk) return@filter false
 
-            val statusOk = when (statusFilter) {
-                SgwStatusFilter.ALL -> true
-                SgwStatusFilter.STORM_TEAM -> e.isStormTeam
-                SgwStatusFilter.TRANSLATIONS -> e.hasTranslation
-                SgwStatusFilter.INSTALLED -> item.installStatus == SgwEntryStatus.INSTALLED ||
+            val statusOk = when (val src = statusFilter) {
+                is SgwSourceFilter.All -> true
+                is SgwSourceFilter.StormTeam -> e.isStormTeam
+                is SgwSourceFilter.Translations -> e.hasTranslation
+                is SgwSourceFilter.Installed -> item.installStatus == SgwEntryStatus.INSTALLED ||
                     item.installStatus == SgwEntryStatus.UPDATE_AVAILABLE
+                is SgwSourceFilter.OtherTeam -> !e.isStormTeam &&
+                    e.translatorTeam?.trim()?.equals(src.teamName, ignoreCase = true) == true
             }
             if (!statusOk) return@filter false
 
@@ -323,13 +330,13 @@ fun StormGamesWorldScreen(
         }
     }
 
-    val hasActiveFilter = statusFilter != SgwStatusFilter.ALL ||
+    val hasActiveFilter = statusFilter != SgwSourceFilter.All ||
         regionFilter != SgwRegionFilter.ALL ||
         searchQuery.isNotBlank() ||
         sortMode != SgwSortMode.NAME_ASC
 
     val onResetFilters: () -> Unit = {
-        statusFilter = SgwStatusFilter.ALL
+        statusFilter = SgwSourceFilter.All
         regionFilter = SgwRegionFilter.ALL
         sortMode = SgwSortMode.NAME_ASC
         onSearchChange("")
@@ -490,112 +497,115 @@ fun StormGamesWorldScreen(
                 }
             }
 
-            // Platform & Section Segmented Tabs with Live Counts ("All" first + 7 supported systems)
+            // Platform Dropdown Selector with left platform icons ("All" first + 7 supported systems)
             val tabs = listOf(
-                SgwStoreTab.ALL to "${stringResource(R.string.sgw_filter_all)} (${snapshot.allMainGames.size})",
-                SgwStoreTab.DREAMCAST to "${stringResource(R.string.sgw_tab_dreamcast)} (${snapshot.dreamcastGames.size})",
-                SgwStoreTab.VMU to "${stringResource(R.string.sgw_tab_vmu)} (${snapshot.vmuGames.size})",
-                SgwStoreTab.NAOMI to "${stringResource(R.string.sgw_tab_naomi)} (${snapshot.naomiGames.size})",
-                SgwStoreTab.NAOMI2 to "${stringResource(R.string.sgw_tab_naomi2)} (${snapshot.naomi2Games.size})",
-                SgwStoreTab.ATOMISWAVE to "${stringResource(R.string.sgw_tab_atomiswave)} (${snapshot.atomiswaveGames.size})",
-                SgwStoreTab.HIKARU to "${stringResource(R.string.sgw_tab_hikaru)} (${snapshot.hikaruGames.size})",
-                SgwStoreTab.SYSTEM_SP to "${stringResource(R.string.sgw_tab_system_sp)} (${snapshot.systemSpGames.size})",
+                SgwStoreTab.ALL to (stringResource(R.string.sgw_filter_all) to snapshot.allMainGames.size),
+                SgwStoreTab.DREAMCAST to (stringResource(R.string.sgw_tab_dreamcast) to snapshot.dreamcastGames.size),
+                SgwStoreTab.VMU to (stringResource(R.string.sgw_tab_vmu) to snapshot.vmuGames.size),
+                SgwStoreTab.NAOMI to (stringResource(R.string.sgw_tab_naomi) to snapshot.naomiGames.size),
+                SgwStoreTab.NAOMI2 to (stringResource(R.string.sgw_tab_naomi2) to snapshot.naomi2Games.size),
+                SgwStoreTab.ATOMISWAVE to (stringResource(R.string.sgw_tab_atomiswave) to snapshot.atomiswaveGames.size),
+                SgwStoreTab.HIKARU to (stringResource(R.string.sgw_tab_hikaru) to snapshot.hikaruGames.size),
+                SgwStoreTab.SYSTEM_SP to (stringResource(R.string.sgw_tab_system_sp) to snapshot.systemSpGames.size),
             )
+            StormIconDropdown(
+                options = tabs.map { (tab, titleAndCount) ->
+                    StormDropdownOption(
+                        value = tab,
+                        label = titleAndCount.first,
+                        iconRes = SgwPlatformIcons.iconResForTab(tab),
+                        badgeText = "(${titleAndCount.second})",
+                    )
+                },
+                selectedValue = if (tabs.any { it.first == selectedTab }) selectedTab else SgwStoreTab.ALL,
+                onSelect = { tab ->
+                    selectedItemKey = null
+                    onSelectTab(tab)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+            )
+
+            // Unified SGW Source/Team & Region Dropdowns with bespoke icons on left (Rule 25)
+            val otherTeamNames = remember(rawItemsForTab) {
+                rawItemsForTab
+                    .mapNotNull { item ->
+                        val e = item.entry
+                        val team = e.translatorTeam?.trim()
+                        if (!e.isStormTeam && !team.isNullOrBlank() && !team.equals("STORM TEAM", ignoreCase = true)) {
+                            team
+                        } else null
+                    }
+                    .distinctBy { it.lowercase(Locale.ROOT) }
+                    .sortedBy { it.lowercase(Locale.ROOT) }
+            }
+            val sourceOptions = buildList {
+                add(
+                    StormDropdownOption<SgwSourceFilter>(
+                        value = SgwSourceFilter.All,
+                        label = stringResource(R.string.sgw_filter_all),
+                        iconRes = SgwPlatformIcons.iconResForSourceFilter("ALL"),
+                    ),
+                )
+                add(
+                    StormDropdownOption<SgwSourceFilter>(
+                        value = SgwSourceFilter.StormTeam,
+                        label = "STORM TEAM",
+                        iconRes = SgwPlatformIcons.iconResForSourceFilter("STORM_TEAM"),
+                    ),
+                )
+                add(
+                    StormDropdownOption<SgwSourceFilter>(
+                        value = SgwSourceFilter.Translations,
+                        label = stringResource(R.string.sgw_filter_translations),
+                        iconRes = SgwPlatformIcons.iconResForSourceFilter("TRANSLATIONS"),
+                    ),
+                )
+                add(
+                    StormDropdownOption<SgwSourceFilter>(
+                        value = SgwSourceFilter.Installed,
+                        label = stringResource(R.string.sgw_filter_installed),
+                        iconRes = SgwPlatformIcons.iconResForSourceFilter("INSTALLED"),
+                    ),
+                )
+                otherTeamNames.forEach { team ->
+                    add(
+                        StormDropdownOption<SgwSourceFilter>(
+                            value = SgwSourceFilter.OtherTeam(team),
+                            label = team,
+                            iconRes = SgwPlatformIcons.iconResForSourceFilter(team),
+                        ),
+                    )
+                }
+            }
+            val effectiveSourceFilter = if (sourceOptions.any { it.value == statusFilter }) statusFilter else SgwSourceFilter.All
+            val regionOptions = SgwRegionFilter.entries.map { reg ->
+                StormDropdownOption(
+                    value = reg,
+                    label = reg.labelRes?.let { stringResource(it) } ?: reg.fallbackLabel,
+                    iconRes = SgwPlatformIcons.iconResForRegion(reg.code ?: "ALL"),
+                )
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                tabs.forEach { (tab, label) ->
-                    val selected = selectedTab == tab
-                    val activeBorder = when {
-                        selected && tab == SgwStoreTab.HIKARU -> pills.purpleText
-                        selected -> colors.green
-                        else -> colors.line
-                    }
-                    val activeBg = when {
-                        selected && tab == SgwStoreTab.HIKARU -> pills.purpleBg
-                        selected -> colors.red
-                        else -> colors.surface
-                    }
-                    val activeTextColor = when {
-                        selected && tab == SgwStoreTab.HIKARU -> pills.purpleText
-                        selected -> Color.White
-                        else -> colors.text2
-                    }
-                    Box(
-                        modifier = Modifier
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(activeBg)
-                            .border(1.dp, activeBorder, RoundedCornerShape(10.dp))
-                            .clickable {
-                                selectedItemKey = null
-                                onSelectTab(tab)
-                            }
-                            .padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label,
-                            color = activeTextColor,
-                            fontFamily = Manrope,
-                            fontSize = 11.5.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                }
-            }
-
-            // Unified Single-Row Horizontal Filter Chips Strip (STORM DS exact parity)
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                items(SgwStatusFilter.entries) { flt ->
-                    val label = when (flt) {
-                        SgwStatusFilter.STORM_TEAM -> "STORM TEAM"
-                        else -> flt.labelRes?.let { stringResource(it) } ?: flt.name
-                    }
-                    SgwFilterChip(
-                        label = label,
-                        selected = statusFilter == flt,
-                        onClick = { statusFilter = flt },
-                    )
-                }
-
-                item {
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 2.dp)
-                            .width(1.dp)
-                            .height(20.dp)
-                            .background(colors.line),
-                    )
-                }
-
-                items(SgwRegionFilter.entries) { reg ->
-                    val label = when (reg) {
-                        SgwRegionFilter.ALL -> stringResource(R.string.sgw_filter_region_all)
-                        SgwRegionFilter.US -> stringResource(R.string.region_usa)
-                        SgwRegionFilter.EU -> stringResource(R.string.region_europe)
-                        SgwRegionFilter.JP -> stringResource(R.string.region_japan)
-                        SgwRegionFilter.WW -> stringResource(R.string.region_world)
-                    }
-                    SgwFilterChip(
-                        label = label,
-                        selected = regionFilter == reg,
-                        onClick = { regionFilter = reg },
-                    )
-                }
+                StormIconDropdown(
+                    options = sourceOptions,
+                    selectedValue = effectiveSourceFilter,
+                    onSelect = { statusFilter = it },
+                    modifier = Modifier.weight(1f),
+                )
+                StormIconDropdown(
+                    options = regionOptions,
+                    selectedValue = regionFilter,
+                    onSelect = { regionFilter = it },
+                    modifier = Modifier.weight(1f),
+                )
             }
 
             // Active Download Progress Card (hidden if selectedItem already displays it, matching STORM DS)
@@ -1041,13 +1051,6 @@ private fun SgwGameCard(
                 isUpdate = installStatus == SgwEntryStatus.UPDATE_AVAILABLE,
                 modifier = Modifier.fillMaxSize(),
             )
-            StormCoverPlatformPill(
-                text = platShort,
-                accent = platAccent,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(3.dp),
-            )
         }
 
         Spacer(Modifier.width(11.dp))
@@ -1338,13 +1341,6 @@ private fun SgwSelectedDetailsCard(
                     onResolveCover = onResolveCover,
                     isUpdate = item.installStatus == SgwEntryStatus.UPDATE_AVAILABLE,
                     modifier = Modifier.fillMaxSize(),
-                )
-                StormCoverPlatformPill(
-                    text = platShort,
-                    accent = platAccent,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(3.dp),
                 )
             }
 

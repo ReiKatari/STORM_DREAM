@@ -61,7 +61,7 @@ import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.stormdream.emulator.R
 import com.stormdream.emulator.data.BoxArtRepository
-import com.stormdream.emulator.data.GbcaPrefs
+import com.stormdream.emulator.data.DreamPrefs
 import com.stormdream.emulator.model.RomEntry
 import com.stormdream.emulator.ui.common.StormDialogImmersiveEffect
 import com.stormdream.emulator.ui.common.stormBottomSystemBarPadding
@@ -89,7 +89,7 @@ fun FullScreenCoverDialog(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val colors = watermelon
-    val cfg = GbcaPrefs.coreConfigState.value
+    val cfg = DreamPrefs.coreConfigState.value
     val title = rom.formattedTitle(cfg.romDisplayNameMode == 1)
 
     var scale by remember { mutableFloatStateOf(1f) }

@@ -67,4 +67,5 @@
     <string name="remove_rom_directory_title">निर्देशिका हटाएँ?</string>
     <string name="remove_rom_directory_message">ROM खोज निर्देशिकाओं से %1$s को हटाएँ?</string>
     <string name="action_remove">हटाएँ</string>
+    <string name="input_assigned_controller">नियत नियंत्रक</string>
 </resources>

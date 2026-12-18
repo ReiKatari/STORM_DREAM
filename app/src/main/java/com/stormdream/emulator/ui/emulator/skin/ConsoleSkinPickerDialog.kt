@@ -49,14 +49,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import com.stormdream.emulator.R
+import com.stormdream.emulator.ui.common.StormDropdownOption
 import com.stormdream.emulator.ui.common.StormDsDialogScaffold
+import com.stormdream.emulator.ui.common.StormIconDropdown
 import com.stormdream.emulator.ui.common.WatermelonSwitch
+import com.stormdream.emulator.ui.sgw.SgwPlatformIcons
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.stormdream.emulator.data.GbcaPrefs
+import com.stormdream.emulator.data.DreamPrefs
 import com.stormdream.emulator.model.ConsoleSystem
 import com.stormdream.emulator.ui.theme.SpaceGrotesk
 import com.stormdream.emulator.ui.theme.WatermelonMono
@@ -71,10 +74,10 @@ fun ConsoleSkinPickerDialog(
     val context = LocalContext.current
     var activeTab by remember { mutableStateOf(initialSystem) }
 
-    val selectedKey = GbcaPrefs.skinStateFor(activeTab).value
-    val dimming = GbcaPrefs.skinDimmingStateFor(activeTab).intValue
-    val skinEnabled = GbcaPrefs.coreConfigState.value.consoleSkinEnabled
-    val skins = remember(activeTab) { GbcaSkinId.forSystem(activeTab) }
+    val selectedKey = DreamPrefs.skinStateFor(activeTab).value
+    val dimming = DreamPrefs.skinDimmingStateFor(activeTab).intValue
+    val skinEnabled = DreamPrefs.coreConfigState.value.consoleSkinEnabled
+    val skins = remember(activeTab) { DreamSkinId.forSystem(activeTab) }
 
     StormDsDialogScaffold(
         onDismiss = onDismiss,
@@ -82,8 +85,7 @@ fun ConsoleSkinPickerDialog(
         subtitle = stringResource(R.string.skin_subtitle),
         icon = Icons.Filled.Devices,
         iconTint = colors.green,
-        maxWidth = 760.dp,
-        maxHeightFraction = 0.85f,
+        fullScreen = true,
         showBottomBackButton = true,
     ) {
         Spacer(Modifier.height(10.dp))
@@ -97,7 +99,7 @@ fun ConsoleSkinPickerDialog(
                 .clip(RoundedCornerShape(12.dp))
                 .background(colors.surface2)
                 .border(1.dp, if (skinEnabled) colors.green.copy(alpha = 0.6f) else colors.line, RoundedCornerShape(12.dp))
-                .clickable { GbcaPrefs.setConsoleSkinEnabled(!skinEnabled) }
+                .clickable { DreamPrefs.setConsoleSkinEnabled(!skinEnabled) }
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
@@ -116,42 +118,27 @@ fun ConsoleSkinPickerDialog(
             }
             WatermelonSwitch(
                 checked = skinEnabled,
-                onCheckedChange = { c -> GbcaPrefs.setConsoleSkinEnabled(c) },
+                onCheckedChange = { c -> DreamPrefs.setConsoleSkinEnabled(c) },
             )
         }
 
         Spacer(Modifier.height(8.dp))
 
-        // Scrollable [GB] [GBC] [GBA] [MINI] Tabs
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        // Platform Dropdown Selector with left platform icon
+        StormIconDropdown(
+            options = ConsoleSystem.entries.map { sys ->
+                StormDropdownOption(
+                    value = sys,
+                    label = sys.fullName,
+                    iconRes = SgwPlatformIcons.iconResForSystem(sys),
+                )
+            },
+            selectedValue = activeTab,
+            onSelect = { activeTab = it },
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp),
-        ) {
-            ConsoleSystem.entries.forEach { sys ->
-                val selected = sys == activeTab
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (selected) colors.green else colors.surface2)
-                        .border(1.dp, if (selected) colors.green else colors.line, RoundedCornerShape(10.dp))
-                        .clickable { activeTab = sys }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = sys.label,
-                        color = if (selected) Color(0xFF05060A) else colors.text,
-                        fontFamily = WatermelonMono,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
+        )
 
         // Night dimming slider
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -164,7 +151,7 @@ fun ConsoleSkinPickerDialog(
             }
             Slider(
                 value = dimming.toFloat(),
-                onValueChange = { GbcaPrefs.setSkinDimming(activeTab, it.toInt()) },
+                onValueChange = { DreamPrefs.setSkinDimming(activeTab, it.toInt()) },
                 valueRange = 30f..100f,
                 colors = SliderDefaults.colors(
                     thumbColor = colors.green,
@@ -186,7 +173,7 @@ fun ConsoleSkinPickerDialog(
         ) {
             items(skins, key = { "${activeTab.name}_${it.key}" }) { skin ->
                 val isSelected = if (!skinEnabled) {
-                    skin == GbcaSkinId.NONE
+                    skin == DreamSkinId.NONE
                 } else {
                     skin.key.equals(selectedKey, ignoreCase = true)
                 }
@@ -201,13 +188,13 @@ fun ConsoleSkinPickerDialog(
                             shape = RoundedCornerShape(14.dp),
                         )
                         .clickable {
-                            if (skin == GbcaSkinId.NONE) {
-                                GbcaPrefs.setSkinKey(activeTab, GbcaSkinId.NONE.key)
-                                GbcaPrefs.setConsoleSkinEnabled(false)
+                            if (skin == DreamSkinId.NONE) {
+                                DreamPrefs.setSkinKey(activeTab, DreamSkinId.NONE.key)
+                                DreamPrefs.setConsoleSkinEnabled(false)
                             } else {
-                                GbcaPrefs.setSkinKey(activeTab, skin.key)
-                                GbcaPrefs.setConsoleSkinEnabled(true)
-                                GbcaPrefs.updateOverlayProfile(activeTab) { it.copy(bezelStyle = "none") }
+                                DreamPrefs.setSkinKey(activeTab, skin.key)
+                                DreamPrefs.setConsoleSkinEnabled(true)
+                                DreamPrefs.updateOverlayProfile(activeTab) { it.copy(bezelStyle = "none") }
                             }
                         }
                         .padding(8.dp),
@@ -264,7 +251,7 @@ fun ConsoleSkinPickerDialog(
 @Composable
 private fun SkinMiniPreview(
     system: ConsoleSystem,
-    skinId: GbcaSkinId,
+    skinId: DreamSkinId,
     dimming: Int,
     modifier: Modifier = Modifier,
 ) {

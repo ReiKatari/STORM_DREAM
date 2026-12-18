@@ -8512,6 +8512,20 @@ const Game Games[] =
 		"mda-c0056a",
     },
 	{
+		// Aminosan (Sega System SP)
+		"aminosan",
+		nullptr,
+		"Aminosan",
+		0x08000000,
+		0x5502,
+		"segasp",
+		M4,
+		ROT0,
+		{
+			{ "ic62", 0x00000000, 0x04000000, 0 },
+		},
+	},
+	{
 		nullptr
 	}
 };

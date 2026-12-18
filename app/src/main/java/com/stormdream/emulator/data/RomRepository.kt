@@ -95,30 +95,37 @@ object RomRepository {
     }
 
     fun hasAnyScanSource(context: Context): Boolean =
-        GbcaPrefs.getRomFolders().isNotEmpty() ||
+        DreamPrefs.getRomFolders().isNotEmpty() ||
             hasLocalFallbackRoms(context) ||
             getAutoDiscoveredDirs().isNotEmpty()
 
     suspend fun scanFolders(context: Context, forceRescan: Boolean = false): List<RomEntry> = withContext(Dispatchers.IO) {
-        val existingByUri = GbcaPrefs.getCachedRoms().associateBy { it.uriString }
+        val existingList = DreamPrefs.getCachedRoms().filterNot { it.isCloudSgw || it.uriString.startsWith("sgw://") }
+        val existingByUri = existingList.associateBy { it.uriString }
         val result = mutableListOf<RomEntry>()
-        val folders = GbcaPrefs.getRomFolders()
+        val folders = DreamPrefs.getRomFolders()
+        val unreachableFolders = mutableListOf<String>()
         val scannedLocalDirKeys = HashSet<String>()
 
         for (folderStr in folders) {
             val treeUri = runCatching { Uri.parse(folderStr) }.getOrNull() ?: continue
             if (treeUri.scheme == "file") {
-                val dir = treeUri.path?.let { File(it) } ?: continue
-                if (dir.isDirectory && dir.canRead()) {
+                val dir = treeUri.path?.let { File(it) }
+                if (dir != null && dir.isDirectory && dir.canRead()) {
                     val canonical = runCatching { dir.canonicalPath }.getOrDefault(dir.absolutePath)
                     if (scannedLocalDirKeys.add(canonical)) {
                         scanLocalDir(context, dir, existingByUri, result, depth = 0, forceRescan = forceRescan)
                     }
+                } else {
+                    unreachableFolders.add(folderStr)
                 }
                 continue
             }
-            val rootDoc = DocumentFile.fromTreeUri(context, treeUri) ?: continue
-            if (!rootDoc.exists() || !rootDoc.isDirectory) continue
+            val rootDoc = runCatching { DocumentFile.fromTreeUri(context, treeUri) }.getOrNull()
+            if (rootDoc == null || !rootDoc.exists() || !rootDoc.isDirectory) {
+                unreachableFolders.add(folderStr)
+                continue
+            }
             scanDocumentDir(
                 context = context,
                 dir = rootDoc,
@@ -127,6 +134,15 @@ object RomRepository {
                 depth = 0,
                 forceRescan = forceRescan,
             )
+        }
+
+        // Preserve cached ROMs belonging to temporarily detached MicroSD / USB OTG volumes
+        if (unreachableFolders.isNotEmpty()) {
+            for (prev in existingList) {
+                if (RomDeletionHelper.belongsToUnreachableFolder(prev.uriString, unreachableFolders)) {
+                    result.add(prev)
+                }
+            }
         }
 
         val fallbackDir = File(context.getExternalFilesDir(null) ?: context.filesDir, "roms")
@@ -153,7 +169,7 @@ object RomRepository {
             if (physicalKey != null && !seenPhysicalKeys.add(physicalKey)) continue
             deduped.add(entry)
         }
-        GbcaPrefs.saveCachedRoms(deduped)
+        DreamPrefs.saveCachedRoms(deduped)
         deduped
     }
 
@@ -308,6 +324,13 @@ object RomRepository {
     }
 
     suspend fun materializeRomToCache(context: Context, rom: RomEntry): File? = withContext(Dispatchers.IO) {
+        val isArcade = rom.platform in setOf(
+            NativeCore.PLATFORM_NAOMI,
+            NativeCore.PLATFORM_NAOMI2,
+            NativeCore.PLATFORM_ATOMISWAVE,
+            NativeCore.PLATFORM_HIKARU,
+            NativeCore.PLATFORM_SYSTEM_SP,
+        )
         val uri = Uri.parse(rom.uriString)
         if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
             val localFile = File(uri.path!!)
@@ -316,6 +339,10 @@ object RomRepository {
                 if (localExt in ARCHIVE_EXTENSIONS && rom.platform == NativeCore.PLATFORM_DREAMCAST) {
                     val unpacked = unpackDreamcastArchiveToDir(context, Uri.fromFile(localFile), localFile.name, localExt)
                     if (unpacked != null) return@withContext unpacked
+                }
+                if (isArcade) {
+                    val targetDir = localFile.parentFile ?: File(context.cacheDir, "active_roms").apply { mkdirs() }
+                    stageArcadeParentAndBiosZips(context, uri, targetDir)
                 }
                 return@withContext localFile
             }
@@ -331,18 +358,12 @@ object RomRepository {
             return@withContext outFile
         }
         // Arcade platforms (Naomi, Naomi 2, Atomiswave, Hikaru, System SP) use full multi-ROM .zip/.7z intact
-        val isArcade = rom.platform in setOf(
-            NativeCore.PLATFORM_NAOMI,
-            NativeCore.PLATFORM_NAOMI2,
-            NativeCore.PLATFORM_ATOMISWAVE,
-            NativeCore.PLATFORM_HIKARU,
-            NativeCore.PLATFORM_SYSTEM_SP,
-        )
         if (isArcade) {
             val outFile = File(cacheDir, safeBase)
             context.contentResolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(outFile).use { output -> input.copyTo(output) }
             } ?: return@withContext null
+            stageArcadeParentAndBiosZips(context, uri, cacheDir)
             return@withContext outFile
         }
         if (rom.platform == NativeCore.PLATFORM_DREAMCAST) {
@@ -356,6 +377,94 @@ object RomRepository {
         FileOutputStream(outFile).use { it.write(bytes) }
         outFile
     }
+
+    private val ARCADE_BIOS_ZIPS = listOf(
+        "awbios.zip",
+        "naomi.zip",
+        "naomi2.zip",
+        "hikaru.zip",
+        "mie.zip",
+        "jvs13551.zip",
+        "segasp.zip",
+        "airlbios.zip",
+        "f355bios.zip",
+        "f355dlx.zip",
+        "hod2bios.zip",
+    )
+
+    internal fun stageArcadeParentAndBiosZips(context: Context, romUri: Uri?, targetDir: File) {
+        val biosRoots = buildList {
+            val cfgBios = DreamPrefs.coreConfigState.value.biosDcDir.trim()
+            if (cfgBios.isNotEmpty()) {
+                add(File(cfgBios))
+                add(File(cfgBios, "dc"))
+            }
+            val bundled = File(context.filesDir, "bios")
+            add(bundled)
+            add(File(bundled, "dc"))
+        }.filter { it.isDirectory }
+
+        for (biosName in ARCADE_BIOS_ZIPS) {
+            val dst = File(targetDir, biosName)
+            if (dst.isFile && dst.length() > 0L) continue
+            val src = biosRoots.asSequence()
+                .map { File(it, biosName) }
+                .firstOrNull { it.isFile && it.length() > 0L }
+            if (src != null) {
+                runCatching { src.copyTo(dst, overwrite = true) }
+            }
+        }
+
+        // Also stage any sibling BIOS/parent zips from the ROM's SAF folder if present
+        if (romUri != null && romUri.scheme == "content") {
+            val parentDoc = runCatching {
+                com.stormdream.emulator.sgw.RomFileReplacementManager.findSafParentDirectory(context, romUri)
+            }.getOrNull()
+            if (parentDoc != null) {
+                val needed = ARCADE_BIOS_ZIPS.mapTo(HashSet()) { it.lowercase() }
+                for (child in runCatching { parentDoc.listFiles().toList() }.getOrDefault(emptyList())) {
+                    val cname = child.name ?: continue
+                    if (cname.lowercase() !in needed) continue
+                    val dst = File(targetDir, cname)
+                    if (dst.isFile && dst.length() > 0L) continue
+                    runCatching {
+                        context.contentResolver.openInputStream(child.uri)?.use { input ->
+                            FileOutputStream(dst).use { output -> input.copyTo(output) }
+                        }
+                        val dcBiosDir = File(File(context.filesDir, "bios"), "dc").apply { mkdirs() }
+                        val biosDst = File(dcBiosDir, cname)
+                        if (!biosDst.isFile || biosDst.length() == 0L) {
+                            dst.copyTo(biosDst, overwrite = true)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    internal fun parseCueReferencedFiles(cueText: String): List<String> {
+        val quoted = Regex("""(?i)\bFILE\s+"([^"]+)"\s+""")
+        val unquoted = Regex("""(?i)\bFILE\s+(\S+)\s+""")
+        val out = LinkedHashSet<String>()
+        for (line in cueText.lineSequence()) {
+            val trimmed = line.trim()
+            val m1 = quoted.find(trimmed)
+            if (m1 != null) {
+                out.add(m1.groupValues[1].trim())
+            } else {
+                val m2 = unquoted.find(trimmed)
+                if (m2 != null) out.add(m2.groupValues[1].trim())
+            }
+        }
+        return out.toList()
+    }
+
+    internal fun parseM3uReferencedFiles(m3uText: String): List<String> =
+        m3uText.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .distinct()
+            .toList()
 
     private fun unpackDreamcastArchiveToDir(
         context: Context,
@@ -572,11 +681,11 @@ object RomRepository {
         File(getStateDir(context), "${getRomStorageKey(rom)}_slot$slot.png")
 
     fun updateRomInCache(uriString: String, transform: (RomEntry) -> RomEntry): List<RomEntry> {
-        val current = GbcaPrefs.getCachedRoms()
+        val current = DreamPrefs.getCachedRoms()
         val updated = current.map { entry ->
             if (entry.uriString == uriString) transform(entry) else entry
         }
-        GbcaPrefs.saveCachedRoms(updated)
+        DreamPrefs.saveCachedRoms(updated)
         return updated
     }
 

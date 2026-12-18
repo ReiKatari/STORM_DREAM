@@ -138,14 +138,14 @@ object RetroAchievementsClient {
     }
 
     fun isLoggedIn(): Boolean =
-        GbcaPrefs.isRaEnabled() && GbcaPrefs.getRaUsername().isNotBlank() && GbcaPrefs.getRaToken().isNotBlank()
+        DreamPrefs.isRaEnabled() && DreamPrefs.getRaUsername().isNotBlank() && DreamPrefs.getRaToken().isNotBlank()
 
-    fun isHardcore(): Boolean = GbcaPrefs.isRaHardcore()
+    fun isHardcore(): Boolean = DreamPrefs.isRaHardcore()
 
-    fun isLeaderboardPopupsEnabled(): Boolean = GbcaPrefs.isLeaderboardPopupsEnabled()
+    fun isLeaderboardPopupsEnabled(): Boolean = DreamPrefs.isLeaderboardPopupsEnabled()
 
     fun setLeaderboardPopupsEnabled(enabled: Boolean) {
-        GbcaPrefs.setLeaderboardPopupsEnabled(enabled)
+        DreamPrefs.setLeaderboardPopupsEnabled(enabled)
     }
 
     private data class HttpPostOutcome(
@@ -182,7 +182,7 @@ object RetroAchievementsClient {
         hash: String,
     ) {
         synchronized(queueLock) {
-            val arr = runCatching { JSONArray(GbcaPrefs.getRaPendingQueueJson()) }.getOrDefault(JSONArray())
+            val arr = runCatching { JSONArray(DreamPrefs.getRaPendingQueueJson()) }.getOrDefault(JSONArray())
             // Avoid exact duplicate queued item
             for (i in 0 until arr.length()) {
                 val existing = arr.optJSONObject(i) ?: continue
@@ -204,32 +204,32 @@ object RetroAchievementsClient {
                     put("timestamp", System.currentTimeMillis())
                 },
             )
-            GbcaPrefs.saveRaPendingQueueJson(arr.toString())
+            DreamPrefs.saveRaPendingQueueJson(arr.toString())
         }
     }
 
     suspend fun verifyRomHasAchievements(raHash: String): Boolean = withContext(Dispatchers.IO) {
         val clean = raHash.trim().lowercase()
         if (clean.length != 32) return@withContext false
-        val persisted = GbcaPrefs.getCachedRaGameIds()
+        val persisted = DreamPrefs.getCachedRaGameIds()
         persisted[clean]?.let { return@withContext it > 0 }
         val id = resolveGameId(clean)
         persisted[clean] = id
-        GbcaPrefs.saveCachedRaGameIds(persisted)
+        DreamPrefs.saveCachedRaGameIds(persisted)
         id > 0
     }
 
     fun getCachedProfile(): RaUserProfile {
-        val u = GbcaPrefs.getRaUsername()
-        val t = GbcaPrefs.getRaToken()
+        val u = DreamPrefs.getRaUsername()
+        val t = DreamPrefs.getRaToken()
         if (u.isBlank() || t.isBlank()) return RaUserProfile(connected = false)
         return RaUserProfile(
             connected = true,
             username = u,
-            points = GbcaPrefs.getRaPoints(),
-            softcorePoints = GbcaPrefs.getRaSoftcorePoints(),
-            rank = GbcaPrefs.getRaRank(),
-            motto = GbcaPrefs.getRaMotto(),
+            points = DreamPrefs.getRaPoints(),
+            softcorePoints = DreamPrefs.getRaSoftcorePoints(),
+            rank = DreamPrefs.getRaRank(),
+            motto = DreamPrefs.getRaMotto(),
             avatarUrl = "https://media.retroachievements.org/UserPic/${URLEncoder.encode(u, "UTF-8")}.png",
         )
     }
@@ -258,16 +258,16 @@ object RetroAchievementsClient {
             val score = obj.optInt("Score", 0)
             val softScore = obj.optInt("SoftcoreScore", 0)
             val messages = obj.optInt("Messages", 0)
-            GbcaPrefs.setRaCredentials(user, token)
-            GbcaPrefs.setRaProfileStats(score, softScore, GbcaPrefs.getRaRank(), GbcaPrefs.getRaMotto())
+            DreamPrefs.setRaCredentials(user, token)
+            DreamPrefs.setRaProfileStats(score, softScore, DreamPrefs.getRaRank(), DreamPrefs.getRaMotto())
             flushPendingQueue()
             val profile = RaUserProfile(
                 connected = true,
                 username = user,
                 points = score,
                 softcorePoints = softScore,
-                rank = GbcaPrefs.getRaRank(),
-                motto = GbcaPrefs.getRaMotto(),
+                rank = DreamPrefs.getRaRank(),
+                motto = DreamPrefs.getRaMotto(),
                 avatarUrl = "https://media.retroachievements.org/UserPic/${URLEncoder.encode(user, "UTF-8")}.png",
                 unreadMessages = messages,
             )
@@ -279,8 +279,8 @@ object RetroAchievementsClient {
     }
 
     suspend fun refreshProfileWithToken(): RaUserProfile = withContext(Dispatchers.IO) {
-        val user = GbcaPrefs.getRaUsername()
-        val token = GbcaPrefs.getRaToken()
+        val user = DreamPrefs.getRaUsername()
+        val token = DreamPrefs.getRaToken()
         if (user.isBlank() || token.isBlank()) return@withContext RaUserProfile(connected = false)
 
         val outcome = executeNativePost(NativeCore.raBuildLoginRequest(user, "", token))
@@ -289,17 +289,17 @@ object RetroAchievementsClient {
         )
         if (obj.optBoolean("Success", false)) {
             val realUser = obj.optString("User", user)
-            val score = obj.optInt("Score", GbcaPrefs.getRaPoints())
-            val softScore = obj.optInt("SoftcoreScore", GbcaPrefs.getRaSoftcorePoints())
+            val score = obj.optInt("Score", DreamPrefs.getRaPoints())
+            val softScore = obj.optInt("SoftcoreScore", DreamPrefs.getRaSoftcorePoints())
             val messages = obj.optInt("Messages", 0)
-            GbcaPrefs.setRaProfileStats(score, softScore, GbcaPrefs.getRaRank(), GbcaPrefs.getRaMotto())
+            DreamPrefs.setRaProfileStats(score, softScore, DreamPrefs.getRaRank(), DreamPrefs.getRaMotto())
             RaUserProfile(
                 connected = true,
                 username = realUser,
                 points = score,
                 softcorePoints = softScore,
-                rank = GbcaPrefs.getRaRank(),
-                motto = GbcaPrefs.getRaMotto(),
+                rank = DreamPrefs.getRaRank(),
+                motto = DreamPrefs.getRaMotto(),
                 avatarUrl = "https://media.retroachievements.org/UserPic/${URLEncoder.encode(realUser, "UTF-8")}.png",
                 unreadMessages = messages,
             )
@@ -310,8 +310,8 @@ object RetroAchievementsClient {
 
     suspend fun testConnection(): RaConnectionDiagnostics = withContext(Dispatchers.IO) {
         val startMs = System.currentTimeMillis()
-        val user = GbcaPrefs.getRaUsername()
-        val token = GbcaPrefs.getRaToken()
+        val user = DreamPrefs.getRaUsername()
+        val token = DreamPrefs.getRaToken()
         runCatching {
             val req = if (user.isNotBlank() && token.isNotBlank()) {
                 val reqPair = NativeCore.raBuildLoginRequest(user, "", token)
@@ -355,8 +355,8 @@ object RetroAchievementsClient {
     }
 
     suspend fun startSession(gameId: Int, gameHash: String, hardcore: Boolean): Boolean = withContext(Dispatchers.IO) {
-        val user = GbcaPrefs.getRaUsername()
-        val token = GbcaPrefs.getRaToken()
+        val user = DreamPrefs.getRaUsername()
+        val token = DreamPrefs.getRaToken()
         if (user.isBlank() || token.isBlank() || gameId <= 0) return@withContext false
         val reqPair = NativeCore.raBuildStartSessionRequest(user, token, gameId, gameHash, hardcore)
         val outcome = executeNativePost(reqPair)
@@ -373,8 +373,8 @@ object RetroAchievementsClient {
         richPresence: String,
         hardcore: Boolean,
     ): Boolean = withContext(Dispatchers.IO) {
-        val user = GbcaPrefs.getRaUsername()
-        val token = GbcaPrefs.getRaToken()
+        val user = DreamPrefs.getRaUsername()
+        val token = DreamPrefs.getRaToken()
         if (user.isBlank() || token.isBlank() || gameId <= 0) return@withContext false
         val reqPair = NativeCore.raBuildPingRequest(user, token, gameId, richPresence, gameHash, hardcore)
         val outcome = executeNativePost(reqPair)
@@ -390,8 +390,8 @@ object RetroAchievementsClient {
 
     suspend fun awardAchievement(achId: Int, hardcore: Boolean, gameHash: String): Boolean =
         withContext(Dispatchers.IO) {
-            val user = GbcaPrefs.getRaUsername()
-            val token = GbcaPrefs.getRaToken()
+            val user = DreamPrefs.getRaUsername()
+            val token = DreamPrefs.getRaToken()
             if (user.isBlank() || token.isBlank() || achId <= 0) return@withContext false
 
             val reqPair = NativeCore.raBuildAwardRequest(user, token, achId, hardcore, gameHash)
@@ -402,11 +402,11 @@ object RetroAchievementsClient {
                     val newScore = json.optInt("Score", -1)
                     val newSoftScore = json.optInt("SoftcoreScore", -1)
                     if (newScore >= 0 || newSoftScore >= 0) {
-                        GbcaPrefs.setRaProfileStats(
-                            if (newScore >= 0) newScore else GbcaPrefs.getRaPoints(),
-                            if (newSoftScore >= 0) newSoftScore else GbcaPrefs.getRaSoftcorePoints(),
-                            GbcaPrefs.getRaRank(),
-                            GbcaPrefs.getRaMotto(),
+                        DreamPrefs.setRaProfileStats(
+                            if (newScore >= 0) newScore else DreamPrefs.getRaPoints(),
+                            if (newSoftScore >= 0) newSoftScore else DreamPrefs.getRaSoftcorePoints(),
+                            DreamPrefs.getRaRank(),
+                            DreamPrefs.getRaMotto(),
                         )
                     }
                     return@withContext true
@@ -431,8 +431,8 @@ object RetroAchievementsClient {
     ): Boolean = withContext(Dispatchers.IO) {
         // RA standard policy: leaderboards are only submitted in Hardcore mode
         if (!hardcore) return@withContext false
-        val user = GbcaPrefs.getRaUsername()
-        val token = GbcaPrefs.getRaToken()
+        val user = DreamPrefs.getRaUsername()
+        val token = DreamPrefs.getRaToken()
         if (user.isBlank() || token.isBlank() || lboardId <= 0) return@withContext false
 
         val reqPair = NativeCore.raBuildLboardRequest(user, token, lboardId, score, gameHash)
@@ -453,12 +453,12 @@ object RetroAchievementsClient {
     }
 
     suspend fun flushPendingQueue(): Int = withContext(Dispatchers.IO) {
-        val user = GbcaPrefs.getRaUsername()
-        val token = GbcaPrefs.getRaToken()
+        val user = DreamPrefs.getRaUsername()
+        val token = DreamPrefs.getRaToken()
         if (user.isBlank() || token.isBlank()) return@withContext 0
 
         val snapshotItems: List<JSONObject> = synchronized(queueLock) {
-            val arr = runCatching { JSONArray(GbcaPrefs.getRaPendingQueueJson()) }.getOrDefault(JSONArray())
+            val arr = runCatching { JSONArray(DreamPrefs.getRaPendingQueueJson()) }.getOrDefault(JSONArray())
             (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
         }
         if (snapshotItems.isEmpty()) return@withContext 0
@@ -496,7 +496,7 @@ object RetroAchievementsClient {
 
         if (completedFingerprints.isNotEmpty()) {
             synchronized(queueLock) {
-                val currentArr = runCatching { JSONArray(GbcaPrefs.getRaPendingQueueJson()) }.getOrDefault(JSONArray())
+                val currentArr = runCatching { JSONArray(DreamPrefs.getRaPendingQueueJson()) }.getOrDefault(JSONArray())
                 val remaining = JSONArray()
                 for (i in 0 until currentArr.length()) {
                     val curItem = currentArr.optJSONObject(i) ?: continue
@@ -504,7 +504,7 @@ object RetroAchievementsClient {
                         remaining.put(curItem)
                     }
                 }
-                GbcaPrefs.saveRaPendingQueueJson(remaining.toString())
+                DreamPrefs.saveRaPendingQueueJson(remaining.toString())
             }
         }
         flushed
@@ -520,8 +520,8 @@ object RetroAchievementsClient {
             if (raHash.isBlank()) return@withContext null
             boxArtCache[raHash]?.let { return@withContext it.ifBlank { null } }
 
-            val user = GbcaPrefs.getRaUsername()
-            val token = GbcaPrefs.getRaToken()
+            val user = DreamPrefs.getRaUsername()
+            val token = DreamPrefs.getRaToken()
             val gameId = resolveGameId(raHash)
             if (gameId <= 0) {
                 boxArtCache[raHash] = ""
@@ -581,8 +581,8 @@ object RetroAchievementsClient {
     }
 
     suspend fun lookupGameSession(raHash: String): RaGameSession? = withContext(Dispatchers.IO) {
-        val user = GbcaPrefs.getRaUsername()
-        val token = GbcaPrefs.getRaToken()
+        val user = DreamPrefs.getRaUsername()
+        val token = DreamPrefs.getRaToken()
         if (user.isBlank() || token.isBlank() || raHash.isBlank()) return@withContext null
 
         val gameId = resolveGameId(raHash)
@@ -616,7 +616,7 @@ object RetroAchievementsClient {
                 val boxArtUrl = patchData.optString("ImageBoxArtURL", "").ifBlank { iconUrl }
                 val rp = patchData.optString("RichPresencePatch", "")
                 val arr = patchData.optJSONArray("Achievements")
-                val includeUnofficial = GbcaPrefs.isRaUnofficial()
+                val includeUnofficial = DreamPrefs.isRaUnofficial()
                 val list = mutableListOf<RaAchievementBadge>()
                 if (arr != null) {
                     for (i in 0 until arr.length()) {

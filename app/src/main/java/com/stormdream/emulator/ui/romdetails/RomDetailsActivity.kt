@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,15 +37,19 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import com.stormdream.emulator.R
 import com.stormdream.emulator.data.BoxArtRepository
-import com.stormdream.emulator.data.GbcaPrefs
+import com.stormdream.emulator.data.DreamPrefs
 import com.stormdream.emulator.data.RaGameSession
 import com.stormdream.emulator.data.RetroAchievementsClient
+import com.stormdream.emulator.data.RomDeleteStatus
+import com.stormdream.emulator.data.RomDeletionHelper
 import com.stormdream.emulator.data.RomRepository
 import com.stormdream.emulator.data.RomSaveFileManager
 import com.stormdream.emulator.model.RomEntry
 import com.stormdream.emulator.ui.common.StormDsCompactConfirmDialog
 import com.stormdream.emulator.ui.common.StormDsDialogScaffold
 import com.stormdream.emulator.ui.emulator.EmulatorActivity
+import com.stormdream.emulator.ui.library.SgwCloudLaunchController
+import com.stormdream.emulator.ui.library.showTopCenterToast
 import com.stormdream.emulator.ui.ra.RetroAchievementsAccountDialog
 import com.stormdream.emulator.ui.theme.AppThemeManager
 import com.stormdream.emulator.ui.theme.Manrope
@@ -86,12 +91,13 @@ class RomDetailsActivity : AppCompatActivity() {
     private val raLoadingState = mutableStateOf(false)
     private val showFullCoverState = mutableStateOf(false)
     private val showRaLoginState = mutableStateOf(false)
+    private val showDeleteConfirmState = mutableStateOf(false)
     private val pendingImportSaveUriState = mutableStateOf<Uri?>(null)
 
     private val patchPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val rom = romState.value ?: return@registerForActivityResult
         if (uri != null) {
-            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            com.stormdream.emulator.utils.DirectoryPickerContract.takePersistableUriPermissionSafe(contentResolver, uri)
             updateCurrentRom { it.copy(softPatchUri = uri.toString()) }
             Toast.makeText(this, getString(R.string.toast_patch_linked), Toast.LENGTH_SHORT).show()
         }
@@ -133,7 +139,7 @@ class RomDetailsActivity : AppCompatActivity() {
         }
 
         // Pull latest cached copy in case it was updated elsewhere
-        val latest = GbcaPrefs.getCachedRoms().firstOrNull { it.uriString == parsed.uriString } ?: parsed
+        val latest = DreamPrefs.getCachedRoms().firstOrNull { it.uriString == parsed.uriString } ?: parsed
         romState.value = latest
 
         val initialTab = intent.getStringExtra(EXTRA_INITIAL_TAB)?.let { name ->
@@ -147,9 +153,10 @@ class RomDetailsActivity : AppCompatActivity() {
             StormWatermelonTheme {
                 val rom = romState.value ?: return@StormWatermelonTheme
                 val installedMeta = remember(rom.uriString) {
-                    GbcaPrefs.getSgwInstalledMeta()[rom.uriString]
+                    DreamPrefs.getSgwInstalledMeta()[rom.uriString]
                 }
-                val isRaLoggedIn = GbcaPrefs.getRaUsername().isNotBlank() && GbcaPrefs.getRaToken().isNotBlank()
+                val isRaLoggedIn = DreamPrefs.getRaUsername().isNotBlank() && DreamPrefs.getRaToken().isNotBlank()
+                val cloudLauncher = remember { SgwCloudLaunchController(this@RomDetailsActivity, lifecycleScope, json) }
 
                 RomDetailsScreen(
                     rom = rom,
@@ -162,8 +169,16 @@ class RomDetailsActivity : AppCompatActivity() {
                     raSession = raSessionState.value,
                     raLoading = raLoadingState.value,
                     onNavigateBack = { finish() },
-                    onLaunchRom = { launchRom(rom) },
-                    onToggleFavorite = { updateCurrentRom { it.copy(isFavorite = !it.isFavorite) } },
+                    onLaunchRom = { cloudLauncher.launch(rom) },
+                    onToggleFavorite = {
+                        if (rom.isCloudSgw || rom.uriString.startsWith("sgw://")) {
+                            DreamPrefs.toggleCloudFavorite(rom.uriString)
+                            romState.value = rom.copy(isFavorite = !rom.isFavorite)
+                        } else {
+                            updateCurrentRom { it.copy(isFavorite = !it.isFavorite) }
+                        }
+                    },
+                    onDeleteRom = { showDeleteConfirmState.value = true },
                     onSetCustomName = { name -> updateCurrentRom { it.copy(customName = name) } },
                     onSetCoreOverride = { ov -> updateCurrentRom { it.copy(coreOverride = ov) } },
                     onPickSoftPatch = { patchPicker.launch(arrayOf("*/*")) },
@@ -201,9 +216,48 @@ class RomDetailsActivity : AppCompatActivity() {
                     )
                 }
 
+                if (showDeleteConfirmState.value) {
+                    val colors = watermelon
+                    val title = rom.formattedTitle(DreamPrefs.coreConfigState.value.romDisplayNameMode == 1)
+                    StormDsCompactConfirmDialog(
+                        onDismiss = { showDeleteConfirmState.value = false },
+                        onConfirm = {
+                            showDeleteConfirmState.value = false
+                            lifecycleScope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    RomDeletionHelper.deleteLocalRom(this@RomDetailsActivity, rom)
+                                }
+                                when (res.status) {
+                                    RomDeleteStatus.DELETED -> {
+                                        showTopCenterToast(this@RomDetailsActivity, getString(R.string.rom_delete_success))
+                                        finish()
+                                    }
+                                    RomDeleteStatus.BLOCKED_CLOUD -> {
+                                        showTopCenterToast(this@RomDetailsActivity, getString(R.string.rom_delete_cloud_blocked))
+                                    }
+                                    RomDeleteStatus.NO_WRITE_PERMISSION -> {
+                                        showTopCenterToast(this@RomDetailsActivity, getString(R.string.rom_delete_no_permission))
+                                    }
+                                    RomDeleteStatus.FAILED -> {
+                                        showTopCenterToast(this@RomDetailsActivity, res.errorMessage ?: getString(R.string.rom_delete_failed))
+                                    }
+                                }
+                            }
+                        },
+                        title = stringResource(R.string.rom_delete_confirm_title),
+                        subtitle = rom.fileName.ifBlank { title },
+                        message = stringResource(R.string.rom_delete_confirm_message, title),
+                        icon = Icons.Filled.Delete,
+                        iconTint = colors.red,
+                        cancelLabel = stringResource(R.string.cancel),
+                        confirmLabel = stringResource(R.string.rom_action_delete_game),
+                        confirmColor = colors.red,
+                    )
+                }
+
                 pendingImportSaveUriState.value?.let { importUri ->
                     val colors = watermelon
-                    val title = rom.formattedTitle(GbcaPrefs.coreConfigState.value.romDisplayNameMode == 1)
+                    val title = rom.formattedTitle(DreamPrefs.coreConfigState.value.romDisplayNameMode == 1)
                     StormDsCompactConfirmDialog(
                         onDismiss = { pendingImportSaveUriState.value = null },
                         onConfirm = {
@@ -240,7 +294,7 @@ class RomDetailsActivity : AppCompatActivity() {
         supportActionBar?.hide()
         AppThemeManager.applyImmersiveFullscreen(this)
         romState.value?.let { cur ->
-            val refreshed = GbcaPrefs.getCachedRoms().firstOrNull { it.uriString == cur.uriString } ?: cur
+            val refreshed = DreamPrefs.getCachedRoms().firstOrNull { it.uriString == cur.uriString } ?: cur
             romState.value = refreshed
             refreshArtAndSaveState(refreshed)
         }
@@ -261,7 +315,7 @@ class RomDetailsActivity : AppCompatActivity() {
     }
 
     private fun refreshArtAndSaveState(rom: RomEntry) {
-        val cfg = GbcaPrefs.coreConfigState.value
+        val cfg = DreamPrefs.coreConfigState.value
         lifecycleScope.launch(Dispatchers.IO) {
             val custom = BoxArtRepository.hasCustomCover(this@RomDetailsActivity, rom)
             val saveExists = RomSaveFileManager.hasSaveFile(this@RomDetailsActivity, rom)
@@ -285,7 +339,7 @@ class RomDetailsActivity : AppCompatActivity() {
                 this@RomDetailsActivity,
                 rom,
                 useLibretro = true,
-                useRa = GbcaPrefs.coreConfigState.value.showRaCovers,
+                useRa = DreamPrefs.coreConfigState.value.showRaCovers,
                 forceRefresh = true,
             )
             if (path != null) {
@@ -300,7 +354,7 @@ class RomDetailsActivity : AppCompatActivity() {
     private fun resetCustomCover(rom: RomEntry) {
         lifecycleScope.launch(Dispatchers.IO) {
             val removed = BoxArtRepository.clearCustomCover(this@RomDetailsActivity, rom)
-            val cfg = GbcaPrefs.coreConfigState.value
+            val cfg = DreamPrefs.coreConfigState.value
             val fallback = BoxArtRepository.getCachedBoxArtPath(
                 this@RomDetailsActivity,
                 rom,
@@ -318,7 +372,7 @@ class RomDetailsActivity : AppCompatActivity() {
     }
 
     private fun loadRaSession(rom: RomEntry) {
-        if (GbcaPrefs.getRaUsername().isBlank() || GbcaPrefs.getRaToken().isBlank()) {
+        if (DreamPrefs.getRaUsername().isBlank() || DreamPrefs.getRaToken().isBlank()) {
             raSessionState.value = null
             raLoadingState.value = false
             return

@@ -67,4 +67,5 @@
     <string name="remove_rom_directory_title">¿Eliminar directorio?</string>
     <string name="remove_rom_directory_message">¿Eliminar %1$s de los directorios de búsqueda de ROM?</string>
     <string name="action_remove">Eliminar</string>
+    <string name="input_assigned_controller">Mando asignado</string>
 </resources>

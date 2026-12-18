@@ -90,7 +90,8 @@ fun RamCheatFinderDialog(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .fillMaxWidth()
-                .padding(16.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
 
@@ -207,7 +208,7 @@ fun RamCheatFinderDialog(
 
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f, fill = false).heightIn(min = 100.dp, max = 260.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 220.dp),
                 ) {
                     items(hits, key = { it.offset }) { hit ->
                         val baseAddr = when (selectedRegion) {

@@ -24,7 +24,7 @@ namespace StormDream.UI.Views.Bento;
 /// </summary>
 public class BentoRomCard : AuroraGlassCard
 {
-    private readonly GbcaRomRecord _rom;
+    private readonly DreamRomRecord _rom;
     private readonly Border _box3D;
     private readonly Image _coverImage;
     private readonly Border _fallbackArt;
@@ -39,10 +39,11 @@ public class BentoRomCard : AuroraGlassCard
     private readonly Border _raPill;
     private readonly Border _updatePill;
     private readonly TextBlock _updatePillText;
+    private readonly Border _cloudPill;
 
-    public GbcaRomRecord Rom => _rom;
+    public DreamRomRecord Rom => _rom;
 
-    public BentoRomCard(GbcaRomRecord rom)
+    public BentoRomCard(DreamRomRecord rom)
     {
         _rom = rom;
         Width = 200;
@@ -155,7 +156,7 @@ public class BentoRomCard : AuroraGlassCard
 
         _updatePillText = new TextBlock
         {
-            Text = GbcaLoc.T("BadgeUpdatePrefix"),
+            Text = DreamLoc.T("BadgeUpdatePrefix"),
             FontSize = 9,
             FontWeight = FontWeight.Bold,
             Foreground = Brushes.White
@@ -172,6 +173,10 @@ public class BentoRomCard : AuroraGlassCard
             Child = _updatePillText
         };
         bottomLeftStack.Children.Add(_updatePill);
+
+        _cloudPill = CreateTagBadge(DreamLoc.T("SgwBadgeCloud"), Color.Parse("#06B6D4"), isSolid: true);
+        _cloudPill.IsVisible = rom.IsCloudSgw;
+        bottomLeftStack.Children.Add(_cloudPill);
 
         string? modTag = RomModTagExtractor.PrimaryModTag(rom.FileName, rom.Title);
         if (!string.IsNullOrEmpty(modTag))
@@ -298,14 +303,19 @@ public class BentoRomCard : AuroraGlassCard
 
         Content = rootGrid;
 
-        PointerPressed += (_, _) =>
+        PointerPressed += (_, e) =>
         {
             AuroraTactileFeedbackService.Instance.PlayClick();
             StormDreamUiState.Instance.SelectRom(_rom);
+            if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
+            {
+                ShowCardContextMenu();
+                e.Handled = true;
+            }
         };
         DoubleTapped += (_, _) => StormDreamUiState.Instance.StartEmulation(_rom);
 
-        void OnCoverArtUpdated(GbcaRomRecord updated)
+        void OnCoverArtUpdated(DreamRomRecord updated)
         {
             if (string.Equals(updated.FilePath, _rom.FilePath, StringComparison.OrdinalIgnoreCase))
             {
@@ -328,8 +338,8 @@ public class BentoRomCard : AuroraGlassCard
             StormDreamUiState.Instance.SettingsSaved += OnSettingsSaved;
             StormDreamUiState.Instance.RomUpdatesChanged -= OnUpdatesChanged;
             StormDreamUiState.Instance.RomUpdatesChanged += OnUpdatesChanged;
-            GbcaLoc.LanguageChanged -= OnLanguageChanged;
-            GbcaLoc.LanguageChanged += OnLanguageChanged;
+            DreamLoc.LanguageChanged -= OnLanguageChanged;
+            DreamLoc.LanguageChanged += OnLanguageChanged;
             _sizeText.Text = FormatRomSize(_rom.RomSize);
             RefreshUpdateBadge();
         };
@@ -338,7 +348,7 @@ public class BentoRomCard : AuroraGlassCard
             StormDreamUiState.Instance.Library.CoverArtUpdated -= OnCoverArtUpdated;
             StormDreamUiState.Instance.SettingsSaved -= OnSettingsSaved;
             StormDreamUiState.Instance.RomUpdatesChanged -= OnUpdatesChanged;
-            GbcaLoc.LanguageChanged -= OnLanguageChanged;
+            DreamLoc.LanguageChanged -= OnLanguageChanged;
         };
 
         StormThemeBrushes.BindTheme(this, () =>
@@ -374,6 +384,36 @@ public class BentoRomCard : AuroraGlassCard
         UpdateSelectionVisual();
     }
 
+    private void ShowCardContextMenu()
+    {
+        var flyout = new MenuFlyout();
+        var playItem = new MenuItem { Header = DreamLoc.T("HeroLaunchGame") };
+        playItem.Click += (_, _) => StormDreamUiState.Instance.StartEmulation(_rom);
+        flyout.Items.Add(playItem);
+
+        var detailsItem = new MenuItem { Header = DreamLoc.T("HeroGameDetails") };
+        detailsItem.Click += (_, _) => StormDreamUiState.Instance.RequestRomModal(_rom, 0);
+        flyout.Items.Add(detailsItem);
+
+        var favItem = new MenuItem { Header = DreamLoc.T("FilterFavorites") };
+        favItem.Click += (_, _) =>
+        {
+            StormDreamUiState.Instance.ToggleFavorite(_rom);
+            UpdateFavoriteVisual();
+        };
+        flyout.Items.Add(favItem);
+
+        if (!_rom.IsCloudSgw)
+        {
+            flyout.Items.Add(new Separator());
+            var delItem = new MenuItem { Header = DreamLoc.T("RomActionDeleteGame") };
+            delItem.Click += (_, _) => StormDreamUiState.Instance.RequestDeleteRom(_rom);
+            flyout.Items.Add(delItem);
+        }
+
+        flyout.ShowAt(this, true);
+    }
+
     private void RefreshUpdateBadge()
     {
         var upd = StormDreamUiState.Instance.GetUpdateForRom(_rom);
@@ -382,8 +422,8 @@ public class BentoRomCard : AuroraGlassCard
             _updatePill.IsVisible = false;
             return;
         }
-        _updatePillText.Text = $"{Core.Localization.GbcaLoc.T("BadgeUpdatePrefix")} {upd.RemoteVersion}";
-        ToolTip.SetTip(_updatePill, Core.Localization.GbcaLoc.T("CatalogUpdateTooltip"));
+        _updatePillText.Text = $"{Core.Localization.DreamLoc.T("BadgeUpdatePrefix")} {upd.RemoteVersion}";
+        ToolTip.SetTip(_updatePill, Core.Localization.DreamLoc.T("CatalogUpdateTooltip"));
         _updatePill.IsVisible = true;
     }
 
@@ -425,7 +465,7 @@ public class BentoRomCard : AuroraGlassCard
         _fallbackArt.IsVisible = bmp == null;
     }
 
-    private static StackPanel BuildProceduralBoxPlaceholder(GbcaRomRecord rom, Color platColor, out TextBlock titleBlock)
+    private static StackPanel BuildProceduralBoxPlaceholder(DreamRomRecord rom, Color platColor, out TextBlock titleBlock)
     {
         var s = new StackPanel
         {
@@ -495,8 +535,8 @@ public class BentoRomCard : AuroraGlassCard
 
     public static string FormatRomSize(uint bytes)
     {
-        if (bytes >= 1024 * 1024) return GbcaLoc.Format("SizeMbFmt", bytes / (1024.0 * 1024.0));
-        return GbcaLoc.Format("SizeKbFmt", Math.Max(1, bytes / 1024.0));
+        if (bytes >= 1024 * 1024) return DreamLoc.Format("SizeMbFmt", bytes / (1024.0 * 1024.0));
+        return DreamLoc.Format("SizeKbFmt", Math.Max(1, bytes / 1024.0));
     }
 
     private void UpdateFavoriteVisual()

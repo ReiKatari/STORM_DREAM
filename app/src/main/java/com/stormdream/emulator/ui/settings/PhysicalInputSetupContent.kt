@@ -1,6 +1,13 @@
 package com.stormdream.emulator.ui.settings
 
+import android.content.Context
+import android.hardware.input.InputManager
+import android.os.Handler
+import android.os.Looper
+import android.view.InputDevice
 import android.view.KeyEvent
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +48,7 @@ import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,13 +73,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormdream.emulator.R
-import com.stormdream.emulator.data.GbcaPrefs
+import com.stormdream.emulator.data.DreamPrefs
 import com.stormdream.emulator.model.ConsoleSystem
 import com.stormdream.emulator.model.GamepadAxisBinding
 import com.stormdream.emulator.model.PhysicalAction
 import com.stormdream.emulator.ui.common.StormDsSeekBarPreferenceCard
 import com.stormdream.emulator.ui.emulator.overlay.ButtonThemeManager
-import com.stormdream.emulator.ui.emulator.overlay.GbcaButtonStyle
+import com.stormdream.emulator.ui.emulator.overlay.DreamButtonStyle
 import com.stormdream.emulator.ui.theme.SpaceGrotesk
 import com.stormdream.emulator.ui.theme.watermelon
 
@@ -96,7 +104,7 @@ private val TURBO_ACTIONS = listOf(
     PhysicalAction.TURBO_B,
 )
 
-private val NES_EXTRA_ACTIONS = listOf(
+private val DREAM_EXTRA_ACTIONS = listOf(
     PhysicalAction.COIN,
     PhysicalAction.JVS_TEST,
     PhysicalAction.JVS_SERVICE,
@@ -128,23 +136,202 @@ private val HOTKEY_ACTIONS = listOf(
 @Composable
 fun PhysicalInputSetupContent(
     awaitingAction: PhysicalAction?,
+    selectedPlayer: Int = 0,
+    onSelectPlayer: (Int) -> Unit = {},
     onStartBind: (PhysicalAction) -> Unit,
     onCancelBind: () -> Unit,
 ) {
     val colors = watermelon
+    val context = LocalContext.current
     var refreshTick by remember { mutableIntStateOf(0) }
-    val activeStyle = remember(GbcaPrefs.overlayStateFor(ConsoleSystem.DREAMCAST).value.buttonStyle) {
-        ButtonThemeManager.resolve(GbcaPrefs.overlayStateFor(ConsoleSystem.DREAMCAST).value.buttonStyle)
+    val bindingsRev = DreamPrefs.inputBindingsRevisionState.intValue
+    val portAssignments = DreamPrefs.gamepadAssignmentsState.value
+    val activeStyle = remember(DreamPrefs.overlayStateFor(ConsoleSystem.DREAMCAST).value.buttonStyle) {
+        ButtonThemeManager.resolve(DreamPrefs.overlayStateFor(ConsoleSystem.DREAMCAST).value.buttonStyle)
     }
 
-    val mappedCount = remember(refreshTick, awaitingAction) {
-        PhysicalAction.entries.count { GbcaPrefs.getKeyCodeForAction(it) != 0 }
+    DisposableEffect(context) {
+        val im = context.getSystemService(Context.INPUT_SERVICE) as? InputManager
+        val listener = object : InputManager.InputDeviceListener {
+            override fun onInputDeviceAdded(deviceId: Int) { refreshTick++ }
+            override fun onInputDeviceRemoved(deviceId: Int) { refreshTick++ }
+            override fun onInputDeviceChanged(deviceId: Int) { refreshTick++ }
+        }
+        im?.registerInputDeviceListener(listener, Handler(Looper.getMainLooper()))
+        onDispose {
+            im?.unregisterInputDeviceListener(listener)
+        }
     }
+
+    val connectedDevices = remember(refreshTick, portAssignments) {
+        InputDevice.getDeviceIds().toList().mapNotNull { id ->
+            val dev = InputDevice.getDevice(id) ?: return@mapNotNull null
+            if (!com.stormdream.emulator.ui.emulator.GamepadHotkeyHelper.isPhysicalGamepadDevice(dev)) return@mapNotNull null
+            val desc = dev.descriptor?.takeIf { it.isNotBlank() } ?: dev.name.orEmpty()
+            dev to desc
+        }
+    }
+    val connectedDescriptors = remember(connectedDevices) { connectedDevices.map { it.second } }
+
+    val mappedCount = remember(refreshTick, bindingsRev, awaitingAction, selectedPlayer) {
+        PhysicalAction.entries.count { DreamPrefs.getKeyCodeForAction(it, selectedPlayer) != 0 }
+    }
+
+    val p1Accent = Color(0xFF00E5FF)
+    val p2Accent = Color(0xFF10B981)
+    val activeAccent = if (selectedPlayer == 1) p2Accent else p1Accent
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // Stylized P1 (Cyan) vs P2 (Emerald) Controller Port Selector + 1-Tap Swap
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(0 to p1Accent, 1 to p2Accent).forEach { (port, accent) ->
+                val isSel = selectedPlayer == port
+                val titleStr = if (port == 0) stringResource(R.string.input_player_1) else stringResource(R.string.input_player_2)
+                val countForPort = remember(refreshTick, bindingsRev, awaitingAction, port) {
+                    PhysicalAction.entries.count { DreamPrefs.getKeyCodeForAction(it, port) != 0 }
+                }
+                val shape = RoundedCornerShape(14.dp)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(shape)
+                        .background(
+                            if (isSel) Brush.verticalGradient(listOf(accent.copy(alpha = 0.24f), colors.surface2))
+                            else Brush.verticalGradient(listOf(colors.surface2, colors.surface)),
+                        )
+                        .border(if (isSel) 1.6.dp else 1.dp, if (isSel) accent else colors.line, shape)
+                        .clickable { onSelectPlayer(port) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(accent.copy(alpha = if (isSel) 0.28f else 0.14f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Filled.Gamepad, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+                        }
+                        Text(
+                            text = titleStr,
+                            color = if (isSel) accent else colors.text,
+                            fontFamily = SpaceGrotesk,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.input_mapped_count_fmt, countForPort, PhysicalAction.entries.size),
+                        color = colors.text2,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+            val swapShape = RoundedCornerShape(14.dp)
+            Column(
+                modifier = Modifier
+                    .clip(swapShape)
+                    .background(colors.surface2)
+                    .border(1.dp, colors.line, swapShape)
+                    .clickable {
+                        DreamPrefs.swapPlayerGamepadAssignments(connectedDescriptors)
+                        refreshTick++
+                    }
+                    .padding(horizontal = 10.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Icon(Icons.Filled.SwapHoriz, contentDescription = stringResource(R.string.input_swap_players), tint = activeAccent, modifier = Modifier.size(18.dp))
+                Text("1P/2P", color = colors.text2, fontFamily = SpaceGrotesk, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        // Live Connected Physical Controllers List with Per-Device Port Override
+        if (connectedDevices.isNotEmpty()) {
+            val devCardShape = RoundedCornerShape(12.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(devCardShape)
+                    .background(colors.surface2)
+                    .border(1.dp, colors.line, devCardShape)
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.input_connected_devices),
+                    color = colors.text2,
+                    fontFamily = SpaceGrotesk,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                connectedDevices.forEach { (dev, desc) ->
+                    val assignedPort = DreamPrefs.resolveGamepadPort(dev, connectedDescriptors)
+                    val devAccent = if (assignedPort == 1) p2Accent else p1Accent
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(colors.surface)
+                            .border(1.dp, devAccent.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
+                            .clickable {
+                                DreamPrefs.setGamepadPortAssignment(desc, if (assignedPort == 0) 1 else 0)
+                                refreshTick++
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Filled.SportsEsports, contentDescription = null, tint = devAccent, modifier = Modifier.size(16.dp))
+                            Text(
+                                text = dev.name ?: "Controller",
+                                color = colors.text,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(devAccent.copy(alpha = 0.18f))
+                                .border(1.dp, devAccent.copy(alpha = 0.65f), RoundedCornerShape(7.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = if (assignedPort == 1) "2P" else "1P",
+                                color = devAccent,
+                                fontFamily = SpaceGrotesk,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Pulsing listening banner when binding a key
         if (awaitingAction != null) {
             Row(
@@ -165,7 +352,7 @@ fun PhysicalInputSetupContent(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "${actionLabel(awaitingAction)}: ${stringResource(R.string.input_press_any)}",
+                        text = "${actionLabel(awaitingAction)} (${if (selectedPlayer == 1) "2P" else "1P"}): ${stringResource(R.string.input_press_any)}",
                         color = colors.green,
                         fontFamily = SpaceGrotesk,
                         fontSize = 13.sp,
@@ -197,11 +384,11 @@ fun PhysicalInputSetupContent(
             totalCount = PhysicalAction.entries.size,
             style = activeStyle,
             onAutoMap = {
-                GbcaPrefs.resetKeyMappings()
+                DreamPrefs.resetKeyMappings(selectedPlayer)
                 refreshTick++
             },
             onClearAll = {
-                GbcaPrefs.clearAllKeyMappings()
+                DreamPrefs.clearAllKeyMappings(selectedPlayer)
                 refreshTick++
             },
         )
@@ -213,7 +400,9 @@ fun PhysicalInputSetupContent(
             accent = activeStyle.glow,
         )
         CONSOLE_ACTIONS.forEach { action ->
-            val keyCode = remember(refreshTick, awaitingAction) { GbcaPrefs.getKeyCodeForAction(action) }
+            val keyCode = remember(refreshTick, bindingsRev, awaitingAction, selectedPlayer) {
+                DreamPrefs.getKeyCodeForAction(action, selectedPlayer)
+            }
             InputRow3D(
                 action = action,
                 keyCode = keyCode,
@@ -221,7 +410,7 @@ fun PhysicalInputSetupContent(
                 isBeingConfigured = awaitingAction == action,
                 onClick = { onStartBind(action) },
                 onClearClick = {
-                    GbcaPrefs.clearKeyCodeForAction(action)
+                    DreamPrefs.clearKeyCodeForAction(action, selectedPlayer)
                     refreshTick++
                 },
             )
@@ -235,7 +424,20 @@ fun PhysicalInputSetupContent(
             icon = Icons.Filled.Bolt,
             accent = Color(0xFFF59E0B),
         )
-        val coreCfg = GbcaPrefs.coreConfigState.value
+        val coreCfg = DreamPrefs.coreConfigState.value
+        StormDsSeekBarPreferenceCard(
+            title = stringResource(R.string.ctrl_gamepad_deadzone),
+            valueText = "${coreCfg.gamepadDeadzonePercent}%",
+            value = coreCfg.gamepadDeadzonePercent.toFloat(),
+            valueRange = 5f..45f,
+            steps = 39,
+            formatValue = { "${kotlin.math.round(it).toInt().coerceIn(5, 45)}%" },
+            horizontalPadding = 0.dp,
+            onValueChangeFinished = { v ->
+                val dz = kotlin.math.round(v).toInt().coerceIn(5, 45)
+                DreamPrefs.updateCoreConfig { it.copy(gamepadDeadzonePercent = dz) }
+            },
+        )
         StormDsSeekBarPreferenceCard(
             title = stringResource(R.string.ctrl_turbo_rate),
             valueText = "${coreCfg.turboRateHz} Hz",
@@ -246,11 +448,13 @@ fun PhysicalInputSetupContent(
             horizontalPadding = 0.dp,
             onValueChangeFinished = { v ->
                 val hz = kotlin.math.round(v).toInt().coerceIn(5, 30)
-                GbcaPrefs.updateCoreConfig { it.copy(turboRateHz = hz) }
+                DreamPrefs.updateCoreConfig { it.copy(turboRateHz = hz) }
             },
         )
         TURBO_ACTIONS.forEach { action ->
-            val keyCode = remember(refreshTick, awaitingAction) { GbcaPrefs.getKeyCodeForAction(action) }
+            val keyCode = remember(refreshTick, bindingsRev, awaitingAction, selectedPlayer) {
+                DreamPrefs.getKeyCodeForAction(action, selectedPlayer)
+            }
             InputRow3D(
                 action = action,
                 keyCode = keyCode,
@@ -258,7 +462,7 @@ fun PhysicalInputSetupContent(
                 isBeingConfigured = awaitingAction == action,
                 onClick = { onStartBind(action) },
                 onClearClick = {
-                    GbcaPrefs.clearKeyCodeForAction(action)
+                    DreamPrefs.clearKeyCodeForAction(action, selectedPlayer)
                     refreshTick++
                 },
             )
@@ -266,14 +470,16 @@ fun PhysicalInputSetupContent(
 
         Spacer(Modifier.height(4.dp))
 
-        // Platform Extras (FDS Disk Flip/Eject, Famicom Mic, Coin, Power)
+        // Platform Extras (Arcade Coin, Test, Service, VMU Mode/Sleep, Disc Next, Power)
         InputSectionHeader(
             title = stringResource(R.string.input_group_dream_extras),
             icon = Icons.Filled.SportsEsports,
             accent = activeStyle.glow,
         )
-        NES_EXTRA_ACTIONS.forEach { action ->
-            val keyCode = remember(refreshTick, awaitingAction) { GbcaPrefs.getKeyCodeForAction(action) }
+        DREAM_EXTRA_ACTIONS.forEach { action ->
+            val keyCode = remember(refreshTick, bindingsRev, awaitingAction, selectedPlayer) {
+                DreamPrefs.getKeyCodeForAction(action, selectedPlayer)
+            }
             InputRow3D(
                 action = action,
                 keyCode = keyCode,
@@ -281,7 +487,7 @@ fun PhysicalInputSetupContent(
                 isBeingConfigured = awaitingAction == action,
                 onClick = { onStartBind(action) },
                 onClearClick = {
-                    GbcaPrefs.clearKeyCodeForAction(action)
+                    DreamPrefs.clearKeyCodeForAction(action, selectedPlayer)
                     refreshTick++
                 },
             )
@@ -296,7 +502,9 @@ fun PhysicalInputSetupContent(
             accent = colors.green,
         )
         HOTKEY_ACTIONS.forEach { action ->
-            val keyCode = remember(refreshTick, awaitingAction) { GbcaPrefs.getKeyCodeForAction(action) }
+            val keyCode = remember(refreshTick, bindingsRev, awaitingAction, selectedPlayer) {
+                DreamPrefs.getKeyCodeForAction(action, selectedPlayer)
+            }
             InputRow3D(
                 action = action,
                 keyCode = keyCode,
@@ -304,7 +512,7 @@ fun PhysicalInputSetupContent(
                 isBeingConfigured = awaitingAction == action,
                 onClick = { onStartBind(action) },
                 onClearClick = {
-                    GbcaPrefs.clearKeyCodeForAction(action)
+                    DreamPrefs.clearKeyCodeForAction(action, selectedPlayer)
                     refreshTick++
                 },
             )
@@ -316,7 +524,7 @@ fun PhysicalInputSetupContent(
 private fun InputSummaryCard3D(
     mappedCount: Int,
     totalCount: Int,
-    style: GbcaButtonStyle,
+    style: DreamButtonStyle,
     onAutoMap: () -> Unit,
     onClearAll: () -> Unit,
 ) {
@@ -540,7 +748,7 @@ private data class CapSpec(
 @Composable
 private fun ConsoleButtonCap3D(
     action: PhysicalAction,
-    style: GbcaButtonStyle,
+    style: DreamButtonStyle,
     size: Dp,
     isHighlighted: Boolean = false,
 ) {
@@ -582,7 +790,7 @@ private fun ConsoleButtonCap3D(
         PhysicalAction.QUICK_LOAD -> CapSpec(colors.surface3 to colors.surface2, RoundedCornerShape(11.dp), null, Icons.Filled.FolderOpen)
     }
 
-    val isConsole = action in CONSOLE_ACTIONS || action in NES_EXTRA_ACTIONS
+    val isConsole = action in CONSOLE_ACTIONS || action in DREAM_EXTRA_ACTIONS
     val rimColor = when {
         isHighlighted -> colors.green
         spec.isFace -> style.glow.copy(alpha = 0.88f)
@@ -648,7 +856,7 @@ private fun ConsoleButtonCap3D(
 private fun InputRow3D(
     action: PhysicalAction,
     keyCode: Int,
-    style: GbcaButtonStyle,
+    style: DreamButtonStyle,
     isBeingConfigured: Boolean,
     onClick: () -> Unit,
     onClearClick: () -> Unit,

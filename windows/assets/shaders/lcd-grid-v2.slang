@@ -40,12 +40,12 @@ layout(set = 0, binding = 2) uniform sampler2D Source;
 void main() {
     vec2 sub = fract(vTexCoord * params.OriginalSize.xy);
     vec3 raw = texture(Source, vTexCoord).rgb;
-    float rowMask = smoothstep(0.0, 0.16, sub.y) * (1.0 - smoothstep(0.84, 1.0, sub.y));
+    float rowMask = smoothstep(0.02, 0.16, sub.y) * (1.0 - smoothstep(0.84, 0.98, sub.y));
     vec3 subMask = vec3(
-        smoothstep(0.02, 0.14, sub.x) * (1.0 - smoothstep(0.28, 0.36, sub.x)) * params.RSUBPIX_R,
-        smoothstep(0.32, 0.44, sub.x) * (1.0 - smoothstep(0.60, 0.68, sub.x)) * params.GSUBPIX_G,
-        smoothstep(0.64, 0.76, sub.x) * (1.0 - smoothstep(0.92, 0.99, sub.x)) * params.BSUBPIX_B
+        smoothstep(0.02, 0.12, sub.x) * (1.0 - smoothstep(0.24, 0.34, sub.x)) * params.RSUBPIX_R,
+        smoothstep(0.34, 0.44, sub.x) * (1.0 - smoothstep(0.56, 0.66, sub.x)) * params.GSUBPIX_G,
+        smoothstep(0.66, 0.76, sub.x) * (1.0 - smoothstep(0.88, 0.98, sub.x)) * params.BSUBPIX_B
     );
-    vec3 blended = raw * mix(vec3(0.45), vec3(0.55) + subMask * 0.90, rowMask) * params.GAIN + vec3(params.AMBIENT * 0.08);
+    vec3 blended = raw * mix(vec3(0.48), vec3(0.56) + subMask * 0.92, rowMask) * params.GAIN + vec3(params.AMBIENT * 0.08);
     FragColor = vec4(clamp(blended, 0.0, 1.0), 1.0);
 }

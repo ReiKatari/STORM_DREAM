@@ -131,6 +131,9 @@ public:
     void set_relay_player_count(int count, int ping_ms);
 
     StormMpStatus get_status() const;
+    bool is_active() const { return running_.load(std::memory_order_acquire); }
+    int active_mode() const { return mode_.load(std::memory_order_acquire); }
+    int active_player_slot() const { return player_slot_.load(std::memory_order_acquire); }
 
     static std::vector<StormMpLanRoom> discover_lan_rooms(int timeout_ms = 600);
 

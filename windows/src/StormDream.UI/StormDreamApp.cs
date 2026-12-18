@@ -44,7 +44,7 @@ public class StormDreamApp : Application
 
         if (!string.IsNullOrWhiteSpace(uiState.Settings.Language))
         {
-            GbcaLoc.CurrentLanguage = uiState.Settings.Language;
+            DreamLoc.CurrentLanguage = uiState.Settings.Language;
         }
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -52,7 +52,7 @@ public class StormDreamApp : Application
             var mainWindow = new StormDreamMainWindow();
             desktop.MainWindow = mainWindow;
 
-            var trayIcon = new TrayIcon { ToolTipText = $"STORM DREAM {GbcaLoc.AppVersion}" };
+            var trayIcon = new TrayIcon { ToolTipText = $"STORM DREAM {DreamLoc.AppVersion}" };
             string iconPath = Path.Combine(AppContext.BaseDirectory, "assets", "AppIcon.ico");
             if (File.Exists(iconPath))
             {
@@ -60,16 +60,16 @@ public class StormDreamApp : Application
             }
 
             var trayMenu = new NativeMenu();
-            trayMenu.Items.Add(new NativeMenuItem($"STORM DREAM {GbcaLoc.AppVersion}") { IsEnabled = false });
-            var statusItem = new NativeMenuItem(GbcaLoc.T("TrayReady")) { IsEnabled = false };
+            trayMenu.Items.Add(new NativeMenuItem($"STORM DREAM {DreamLoc.AppVersion}") { IsEnabled = false });
+            var statusItem = new NativeMenuItem(DreamLoc.T("TrayReady")) { IsEnabled = false };
             trayMenu.Items.Add(statusItem);
             trayMenu.Items.Add(new NativeMenuItemSeparator());
 
-            var openItem = new NativeMenuItem(GbcaLoc.T("TrayOpenWindow"));
+            var openItem = new NativeMenuItem(DreamLoc.T("TrayOpenWindow"));
             openItem.Click += (_, _) => AuroraTrayManager.Instance.ShowAndActivate();
             trayMenu.Items.Add(openItem);
 
-            var resumeItem = new NativeMenuItem(GbcaLoc.T("TrayContinue"));
+            var resumeItem = new NativeMenuItem(DreamLoc.T("TrayContinue"));
             resumeItem.Click += (_, _) =>
             {
                 AuroraTrayManager.Instance.ShowAndActivate();
@@ -78,7 +78,7 @@ public class StormDreamApp : Application
             };
             trayMenu.Items.Add(resumeItem);
 
-            var pauseItem = new NativeMenuItem(GbcaLoc.T("TrayPause"));
+            var pauseItem = new NativeMenuItem(DreamLoc.T("TrayPause"));
             pauseItem.Click += (_, _) =>
             {
                 if (StormDreamUiState.Instance.IsEmulationActive && !StormDreamUiState.Instance.IsPaused)
@@ -88,7 +88,7 @@ public class StormDreamApp : Application
             };
             trayMenu.Items.Add(pauseItem);
 
-            var settingsItem = new NativeMenuItem(GbcaLoc.T("TraySettings"));
+            var settingsItem = new NativeMenuItem(DreamLoc.T("TraySettings"));
             settingsItem.Click += (_, _) =>
             {
                 AuroraTrayManager.Instance.ShowAndActivate();
@@ -97,7 +97,7 @@ public class StormDreamApp : Application
             trayMenu.Items.Add(settingsItem);
 
             trayMenu.Items.Add(new NativeMenuItemSeparator());
-            var exitItem = new NativeMenuItem(GbcaLoc.T("TrayExit"));
+            var exitItem = new NativeMenuItem(DreamLoc.T("TrayExit"));
             exitItem.Click += (_, _) =>
             {
                 StormDreamUiState.Instance.StopEmulation();
@@ -117,26 +117,26 @@ public class StormDreamApp : Application
                     if (active && state.SelectedRom != null)
                     {
                         statusItem.Header = paused
-                            ? $"{state.SelectedRom.Title} ({GbcaLoc.T("MenuPause")})"
+                            ? $"{state.SelectedRom.Title} ({DreamLoc.T("MenuPause")})"
                             : state.SelectedRom.Title;
                     }
                     else
                     {
-                        statusItem.Header = GbcaLoc.T("TrayReady");
+                        statusItem.Header = DreamLoc.T("TrayReady");
                     }
 
-                    openItem.Header = GbcaLoc.T("TrayOpenWindow");
-                    resumeItem.Header = GbcaLoc.T("TrayContinue");
+                    openItem.Header = DreamLoc.T("TrayOpenWindow");
+                    resumeItem.Header = DreamLoc.T("TrayContinue");
                     resumeItem.IsEnabled = !active || paused || state.SelectedRom != null;
-                    pauseItem.Header = GbcaLoc.T("TrayPause");
+                    pauseItem.Header = DreamLoc.T("TrayPause");
                     pauseItem.IsEnabled = active && !paused;
-                    settingsItem.Header = GbcaLoc.T("TraySettings");
-                    exitItem.Header = GbcaLoc.T("TrayExit");
+                    settingsItem.Header = DreamLoc.T("TraySettings");
+                    exitItem.Header = DreamLoc.T("TrayExit");
                 });
             }
 
-            AuroraLocalizationService.Instance.SetLanguageCode(GbcaLoc.CurrentLanguage);
-            GbcaLoc.LanguageChanged += lang =>
+            AuroraLocalizationService.Instance.SetLanguageCode(DreamLoc.CurrentLanguage);
+            DreamLoc.LanguageChanged += lang =>
             {
                 AuroraLocalizationService.Instance.SetLanguageCode(lang);
                 RefreshTrayMenu();
@@ -150,7 +150,7 @@ public class StormDreamApp : Application
             AuroraTrayManager.Instance.AttachToWindow(
                 mainWindow,
                 "STORM DREAM",
-                GbcaLoc.AppVersion,
+                DreamLoc.AppVersion,
                 trayIcon,
                 onShowRequested: () =>
                 {

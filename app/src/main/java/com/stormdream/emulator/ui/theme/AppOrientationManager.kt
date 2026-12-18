@@ -5,7 +5,7 @@ import android.app.Application
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import com.stormdream.emulator.data.GbcaPrefs
+import com.stormdream.emulator.data.DreamPrefs
 import com.stormdream.emulator.model.AppOrientation
 import java.lang.ref.WeakReference
 
@@ -50,7 +50,7 @@ object AppOrientationManager {
     }
 
     fun getOrientation(): AppOrientation =
-        runCatching { GbcaPrefs.getAppOrientation() }.getOrDefault(AppOrientation.AUTO)
+        runCatching { DreamPrefs.getAppOrientation() }.getOrDefault(AppOrientation.AUTO)
 
     fun isLocked(): Boolean = getOrientation() != AppOrientation.AUTO
 
@@ -70,7 +70,7 @@ object AppOrientationManager {
     }
 
     fun applyAll(orientation: AppOrientation) {
-        runCatching { GbcaPrefs.setAppOrientation(orientation) }
+        runCatching { DreamPrefs.setAppOrientation(orientation) }
         val applyBlock = {
             val snapshot = snapshotTrackedActivities()
             if (orientation == AppOrientation.AUTO) {

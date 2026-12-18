@@ -39,7 +39,7 @@ public class StormDreamMainView : Grid
     private readonly NavDockView _navDock;
     private readonly BentoWorkspaceView _bentoWorkspace;
     private readonly CatalogView _catalogView;
-    private readonly GbcaSkinAndOverlayViews _skinsView;
+    private readonly DreamSkinAndOverlayViews _skinsView;
     private readonly AchievementsView _achievementsView;
     private readonly NetplayView _netplayView;
     private readonly PlayerStatsView _statsView;
@@ -92,7 +92,7 @@ public class StormDreamMainView : Grid
         _centerGrid = new Grid();
         _bentoWorkspace = new BentoWorkspaceView();
         _catalogView = new CatalogView { IsVisible = false };
-        _skinsView = new GbcaSkinAndOverlayViews { IsVisible = false };
+        _skinsView = new DreamSkinAndOverlayViews { IsVisible = false };
         _achievementsView = new AchievementsView { IsVisible = false };
         _netplayView = new NetplayView { IsVisible = false };
         _statsView = new PlayerStatsView { IsVisible = false };
@@ -159,7 +159,15 @@ public class StormDreamMainView : Grid
         StormDreamUiState.Instance.UpdateCheckRequested += manual => _ = CheckAndShowUpdateModalAsync(manual);
         StormDreamUiState.Instance.RomModalRequested += ShowRomModal;
         StormDreamUiState.Instance.CoverViewerRequested += ShowCoverViewer;
-        GbcaLoc.LanguageChanged += _ => Dispatcher.UIThread.Post(ApplyHeaderTextsAndTheme);
+        StormDreamUiState.Instance.DeleteRomRequested += ShowDeleteRomConfirmationModal;
+        StormDreamUiState.Instance.DirectPlayProgressChanged += (msg, pct, active) =>
+        {
+            if (active && !string.IsNullOrWhiteSpace(msg))
+            {
+                Dispatcher.UIThread.Post(() => StormDreamUiState.Instance.NotifyStatus(pct > 0 ? $"{msg} ({(int)(pct * 100)}%)" : msg));
+            }
+        };
+        DreamLoc.LanguageChanged += _ => Dispatcher.UIThread.Post(ApplyHeaderTextsAndTheme);
         StormThemeBrushes.BindTheme(this, ApplyHeaderTextsAndTheme);
 
         _ = ScanLibraryAndCheckGameUpdatesAsync();
@@ -194,12 +202,12 @@ public class StormDreamMainView : Grid
         };
 
         var menuStrip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(14, 2, 14, 2) };
-        _fileMenuBtn = CreateMenuButton(GbcaLoc.T("MenuFile"), ShowFileMenu);
-        _emuMenuBtn = CreateMenuButton(GbcaLoc.T("MenuEmulation"), ShowEmulationMenu);
-        _toolsMenuBtn = CreateMenuButton(GbcaLoc.T("MenuTools"), ShowToolsMenu);
-        _skinsMenuBtn = CreateMenuButton(GbcaLoc.T("MenuSkins"), _ => StormDreamUiState.Instance.SetNavSection(NavSectionKind.SkinsAndOverlays));
-        _configMenuBtn = CreateMenuButton(GbcaLoc.T("MenuSettings"), _ => StormDreamUiState.Instance.SetNavSection(NavSectionKind.Settings));
-        _helpMenuBtn = CreateMenuButton(GbcaLoc.T("MenuHelp"), ShowHelpMenu);
+        _fileMenuBtn = CreateMenuButton(DreamLoc.T("MenuFile"), ShowFileMenu);
+        _emuMenuBtn = CreateMenuButton(DreamLoc.T("MenuEmulation"), ShowEmulationMenu);
+        _toolsMenuBtn = CreateMenuButton(DreamLoc.T("MenuTools"), ShowToolsMenu);
+        _skinsMenuBtn = CreateMenuButton(DreamLoc.T("MenuSkins"), _ => StormDreamUiState.Instance.SetNavSection(NavSectionKind.SkinsAndOverlays));
+        _configMenuBtn = CreateMenuButton(DreamLoc.T("MenuSettings"), _ => StormDreamUiState.Instance.SetNavSection(NavSectionKind.Settings));
+        _helpMenuBtn = CreateMenuButton(DreamLoc.T("MenuHelp"), ShowHelpMenu);
 
         menuStrip.Children.Add(_fileMenuBtn);
         menuStrip.Children.Add(_emuMenuBtn);
@@ -217,7 +225,7 @@ public class StormDreamMainView : Grid
         var brandStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         _stormTitleText = new TextBlock { Text = "STORM", FontSize = 18, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.Accent, VerticalAlignment = VerticalAlignment.Center };
         _gbcaTitleText = new TextBlock { Text = "DREAM", FontSize = 18, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center };
-        _subTitleText = new TextBlock { Text = "- " + GbcaLoc.T("AppSubtitle"), FontSize = 12, Foreground = StormThemeBrushes.SecondaryText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
+        _subTitleText = new TextBlock { Text = "- " + DreamLoc.T("AppSubtitle"), FontSize = 12, Foreground = StormThemeBrushes.SecondaryText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
         brandStack.Children.Add(_stormTitleText);
         brandStack.Children.Add(_gbcaTitleText);
         brandStack.Children.Add(_subTitleText);
@@ -225,7 +233,7 @@ public class StormDreamMainView : Grid
 
         _searchBox = new AuroraSearchBox
         {
-            PlaceholderText = GbcaLoc.T("SearchLibraryPlaceholder"),
+            PlaceholderText = DreamLoc.T("SearchLibraryPlaceholder"),
             HotkeyHint = "Ctrl+K",
             MinWidth = 200,
             MaxWidth = 320,
@@ -262,18 +270,18 @@ public class StormDreamMainView : Grid
         if (_subTitleText != null)
         {
             _subTitleText.Foreground = StormThemeBrushes.SecondaryText;
-            _subTitleText.Text = "- " + GbcaLoc.T("AppSubtitle");
+            _subTitleText.Text = "- " + DreamLoc.T("AppSubtitle");
         }
         if (_searchBox != null)
         {
-            _searchBox.PlaceholderText = GbcaLoc.T("SearchLibraryPlaceholder");
+            _searchBox.PlaceholderText = DreamLoc.T("SearchLibraryPlaceholder");
         }
-        SetMenuText(_fileMenuBtn, GbcaLoc.T("MenuFile"));
-        SetMenuText(_emuMenuBtn, GbcaLoc.T("MenuEmulation"));
-        SetMenuText(_toolsMenuBtn, GbcaLoc.T("MenuTools"));
-        SetMenuText(_skinsMenuBtn, GbcaLoc.T("MenuSkins"));
-        SetMenuText(_configMenuBtn, GbcaLoc.T("MenuSettings"));
-        SetMenuText(_helpMenuBtn, GbcaLoc.T("MenuHelp"));
+        SetMenuText(_fileMenuBtn, DreamLoc.T("MenuFile"));
+        SetMenuText(_emuMenuBtn, DreamLoc.T("MenuEmulation"));
+        SetMenuText(_toolsMenuBtn, DreamLoc.T("MenuTools"));
+        SetMenuText(_skinsMenuBtn, DreamLoc.T("MenuSkins"));
+        SetMenuText(_configMenuBtn, DreamLoc.T("MenuSettings"));
+        SetMenuText(_helpMenuBtn, DreamLoc.T("MenuHelp"));
     }
 
     private static void SetMenuText(Button? btn, string text)
@@ -326,11 +334,11 @@ public class StormDreamMainView : Grid
     private void ShowFileMenu(Button anchor)
     {
         var flyout = new MenuFlyout();
-        flyout.Items.Add(CreateMenuItem(GbcaLoc.T("MenuOpenRom"), () => _ = PickAndOpenRomAsync()));
-        flyout.Items.Add(CreateMenuItem(GbcaLoc.T("MenuScanFolder"), () => _ = PickAndScanFolderAsync()));
-        flyout.Items.Add(CreateMenuItem(GbcaLoc.T("MenuRescanLibrary"), () => _ = StormDreamUiState.Instance.Library.ScanDirectoriesAsync(StormDreamUiState.Instance.Settings.RomDirectories)));
+        flyout.Items.Add(CreateMenuItem(DreamLoc.T("MenuOpenRom"), () => _ = PickAndOpenRomAsync()));
+        flyout.Items.Add(CreateMenuItem(DreamLoc.T("MenuScanFolder"), () => _ = PickAndScanFolderAsync()));
+        flyout.Items.Add(CreateMenuItem(DreamLoc.T("MenuRescanLibrary"), () => _ = StormDreamUiState.Instance.Library.ScanDirectoriesAsync(StormDreamUiState.Instance.Settings.RomDirectories)));
         flyout.Items.Add(new Separator());
-        flyout.Items.Add(CreateMenuItem(GbcaLoc.T("MenuExit"), () => AuroraTrayManager.Instance.RequestExit()));
+        flyout.Items.Add(CreateMenuItem(DreamLoc.T("MenuExit"), () => AuroraTrayManager.Instance.RequestExit()));
         flyout.ShowAt(anchor, true);
     }
 
@@ -339,15 +347,15 @@ public class StormDreamMainView : Grid
         bool active = StormDreamUiState.Instance.IsEmulationActive;
         bool paused = StormDreamUiState.Instance.IsPaused;
         var flyout = new MenuFlyout();
-        flyout.Items.Add(CreateMenuItem(active ? (paused ? GbcaLoc.T("MenuResume") : GbcaLoc.T("MenuPause")) : GbcaLoc.T("LaunchGame"), () =>
+        flyout.Items.Add(CreateMenuItem(active ? (paused ? DreamLoc.T("MenuResume") : DreamLoc.T("MenuPause")) : DreamLoc.T("LaunchGame"), () =>
         {
             if (active) StormDreamUiState.Instance.TogglePause();
             else StormDreamUiState.Instance.StartEmulation();
         }));
         flyout.Items.Add(new Separator());
-        flyout.Items.Add(CreateMenuItem(GbcaLoc.T("MenuReset"), () => StormDreamUiState.Instance.Emulator.Reset(), active));
-        flyout.Items.Add(CreateMenuItem(GbcaLoc.T("MenuQuickSave"), () => StormDreamUiState.Instance.Emulator.SaveState(0), active));
-        flyout.Items.Add(CreateMenuItem(GbcaLoc.T("MenuQuickLoad"), () =>
+        flyout.Items.Add(CreateMenuItem(DreamLoc.T("MenuReset"), () => StormDreamUiState.Instance.Emulator.Reset(), active));
+        flyout.Items.Add(CreateMenuItem(DreamLoc.T("MenuQuickSave"), () => StormDreamUiState.Instance.Emulator.SaveState(0), active));
+        flyout.Items.Add(CreateMenuItem(DreamLoc.T("MenuQuickLoad"), () =>
         {
             if (StormDreamUiState.Instance.RetroAchievements.IsFeatureAllowedInCurrentMode("loadstate"))
             {
@@ -360,20 +368,20 @@ public class StormDreamMainView : Grid
     private void ShowToolsMenu(Button anchor)
     {
         var flyout = new MenuFlyout();
-        flyout.Items.Add(CreateMenuItem(GbcaLoc.T("NavAchievements"), () => StormDreamUiState.Instance.SetNavSection(NavSectionKind.Achievements)));
-        flyout.Items.Add(CreateMenuItem(GbcaLoc.T("NavNetplay"), () => StormDreamUiState.Instance.SetNavSection(NavSectionKind.Netplay)));
-        flyout.Items.Add(CreateMenuItem(GbcaLoc.T("NavCatalog"), () => StormDreamUiState.Instance.SetNavSection(NavSectionKind.Catalog)));
-        flyout.Items.Add(CreateMenuItem(GbcaLoc.T("MenuSkins"), () => StormDreamUiState.Instance.SetNavSection(NavSectionKind.SkinsAndOverlays)));
+        flyout.Items.Add(CreateMenuItem(DreamLoc.T("NavAchievements"), () => StormDreamUiState.Instance.SetNavSection(NavSectionKind.Achievements)));
+        flyout.Items.Add(CreateMenuItem(DreamLoc.T("NavNetplay"), () => StormDreamUiState.Instance.SetNavSection(NavSectionKind.Netplay)));
+        flyout.Items.Add(CreateMenuItem(DreamLoc.T("NavCatalog"), () => StormDreamUiState.Instance.SetNavSection(NavSectionKind.Catalog)));
+        flyout.Items.Add(CreateMenuItem(DreamLoc.T("MenuSkins"), () => StormDreamUiState.Instance.SetNavSection(NavSectionKind.SkinsAndOverlays)));
         flyout.Items.Add(new Separator());
-        flyout.Items.Add(CreateMenuItem(GbcaLoc.T("MenuCommandPalette"), ShowCommandPalette));
+        flyout.Items.Add(CreateMenuItem(DreamLoc.T("MenuCommandPalette"), ShowCommandPalette));
         flyout.ShowAt(anchor, true);
     }
 
     private void ShowHelpMenu(Button anchor)
     {
         var flyout = new MenuFlyout();
-        flyout.Items.Add(CreateMenuItem(GbcaLoc.T("MenuCheckUpdates"), () => StormDreamUiState.Instance.RequestUpdateCheck(true)));
-        flyout.Items.Add(CreateMenuItem(GbcaLoc.T("MenuAbout"), ShowAboutModal));
+        flyout.Items.Add(CreateMenuItem(DreamLoc.T("MenuCheckUpdates"), () => StormDreamUiState.Instance.RequestUpdateCheck(true)));
+        flyout.Items.Add(CreateMenuItem(DreamLoc.T("MenuAbout"), ShowAboutModal));
         flyout.ShowAt(anchor, true);
     }
 
@@ -381,15 +389,15 @@ public class StormDreamMainView : Grid
     {
         var card = new AuroraGlassCard { Width = 520, Padding = new Thickness(22), SpotlightEnabled = true };
         var sp = new StackPanel { Spacing = 10 };
-        sp.Children.Add(new TextBlock { Text = $"STORM DREAM {GbcaLoc.AppVersion}", FontSize = 18, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.Accent });
-        sp.Children.Add(new TextBlock { Text = GbcaLoc.T("AppSubtitle"), FontSize = 12.5, Foreground = StormThemeBrushes.PrimaryText, TextWrapping = TextWrapping.Wrap });
-        sp.Children.Add(new TextBlock { Text = GbcaLoc.Format("MainCoresVersionFmt", NativeCoreBindings.GetVersionString()), FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap });
-        sp.Children.Add(new TextBlock { Text = $"{GbcaLoc.T("StatusGpuDeviceLabel")}: {SkiaLcdViewportControl.ActiveRendererInfo}", FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap });
-        sp.Children.Add(new TextBlock { Text = GbcaLoc.T("AboutOpenSourceDesc"), FontSize = 11.5, Foreground = StormThemeBrushes.BodyText, TextWrapping = TextWrapping.Wrap });
+        sp.Children.Add(new TextBlock { Text = $"STORM DREAM {DreamLoc.AppVersion}", FontSize = 18, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.Accent });
+        sp.Children.Add(new TextBlock { Text = DreamLoc.T("AppSubtitle"), FontSize = 12.5, Foreground = StormThemeBrushes.PrimaryText, TextWrapping = TextWrapping.Wrap });
+        sp.Children.Add(new TextBlock { Text = DreamLoc.Format("MainCoresVersionFmt", NativeCoreBindings.GetVersionString()), FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap });
+        sp.Children.Add(new TextBlock { Text = $"{DreamLoc.T("StatusGpuDeviceLabel")}: {SkiaLcdViewportControl.ActiveRendererInfo}", FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap });
+        sp.Children.Add(new TextBlock { Text = DreamLoc.T("AboutOpenSourceDesc"), FontSize = 11.5, Foreground = StormThemeBrushes.BodyText, TextWrapping = TextWrapping.Wrap });
 
         sp.Children.Add(new TextBlock
         {
-            Text = GbcaLoc.T("AboutCreditsTitle"),
+            Text = DreamLoc.T("AboutCreditsTitle"),
             FontSize = 13,
             FontWeight = FontWeight.Bold,
             Foreground = StormThemeBrushes.Accent,
@@ -400,7 +408,7 @@ public class StormDreamMainView : Grid
             MaxHeight = 160,
             Content = new TextBlock
             {
-                Text = GbcaLoc.T("AboutCreditsBody"),
+                Text = DreamLoc.T("AboutCreditsBody"),
                 FontSize = 11,
                 LineHeight = 16,
                 Foreground = StormThemeBrushes.SecondaryText,
@@ -417,12 +425,12 @@ public class StormDreamMainView : Grid
             lb.Click += (_, _) => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); } catch { } };
             linkRow.Children.Add(lb);
         }
-        AddLink(GbcaLoc.T("PrivacyPolicyLink"), "https://github.com/ReiKatari/STORM_DREAM/blob/main/PRIVACY_POLICY.md");
-        AddLink(GbcaLoc.T("ThirdPartyLicensesLink"), "https://github.com/ReiKatari/STORM_DREAM/blob/main/THIRD_PARTY_LICENSES.md");
+        AddLink(DreamLoc.T("PrivacyPolicyLink"), "https://github.com/ReiKatari/STORM_DREAM/blob/main/PRIVACY_POLICY.md");
+        AddLink(DreamLoc.T("ThirdPartyLicensesLink"), "https://github.com/ReiKatari/STORM_DREAM/blob/main/THIRD_PARTY_LICENSES.md");
         sp.Children.Add(linkRow);
 
         var closeBtn = new AuroraVolumetricButton { Height = 32, Width = 140, HorizontalAlignment = HorizontalAlignment.Right };
-        closeBtn.Content = new TextBlock { Text = GbcaLoc.T("ActionClose"), FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        closeBtn.Content = new TextBlock { Text = DreamLoc.T("ActionClose"), FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         closeBtn.Click += (_, _) => _modalHost.Dismiss();
         sp.Children.Add(closeBtn);
         card.Content = sp;
@@ -435,11 +443,11 @@ public class StormDreamMainView : Grid
         if (top?.StorageProvider == null) return;
         var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = GbcaLoc.T("MenuOpenRom"),
+            Title = DreamLoc.T("MenuOpenRom"),
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType(GbcaLoc.T("DialogRomFilterName")) { Patterns = ["*.chd", "*.cdi", "*.gdi", "*.cue", "*.m3u", "*.vms", "*.vmu", "*.dci", "*.lst", "*.zip", "*.7z"] },
+                new FilePickerFileType(DreamLoc.T("DialogRomFilterName")) { Patterns = ["*.chd", "*.cdi", "*.gdi", "*.cue", "*.m3u", "*.vms", "*.vmu", "*.dci", "*.lst", "*.zip", "*.7z"] },
                 FilePickerFileTypes.All
             ]
         });
@@ -454,7 +462,7 @@ public class StormDreamMainView : Grid
     {
         var top = TopLevel.GetTopLevel(this);
         if (top?.StorageProvider == null) return;
-        var folders = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = GbcaLoc.T("MenuScanFolder"), AllowMultiple = false });
+        var folders = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = DreamLoc.T("MenuScanFolder"), AllowMultiple = false });
         string? folder = folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
         if (!string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder))
         {
@@ -479,7 +487,7 @@ public class StormDreamMainView : Grid
 
         try
         {
-            var curVer = AuroraDualMirrorUpdater.TryParseSemanticVersion(GbcaLoc.AppVersion, out var parsed) ? parsed : new Version(1, 9, 3);
+            var curVer = AuroraDualMirrorUpdater.TryParseSemanticVersion(DreamLoc.AppVersion, out var parsed) ? parsed : new Version(1, 9, 3);
             var updater = new AuroraDualMirrorUpdater();
             var res = await updater.CheckStormUpdateAsync(curVer, StormDreamUiState.Instance.Settings.DefaultUpdateSource);
 
@@ -529,18 +537,58 @@ public class StormDreamMainView : Grid
         _modalHost.Show(palette);
     }
 
-    private void ShowRomModal(GbcaRomRecord rom, int tabIdx)
+    private void ShowRomModal(DreamRomRecord rom, int tabIdx)
     {
         var modal = new RomDetailsModal(rom, tabIdx);
         modal.CloseRequested += () => _modalHost.Dismiss();
         _modalHost.Show(modal);
     }
 
-    private void ShowCoverViewer(GbcaRomRecord rom)
+    private void ShowCoverViewer(DreamRomRecord rom)
     {
         var viewer = new CoverViewerModal(rom);
         viewer.CloseRequested += () => _modalHost.Dismiss();
         _modalHost.Show(viewer);
+    }
+
+    private void ShowDeleteRomConfirmationModal(DreamRomRecord rom)
+    {
+        if (rom.IsCloudSgw) return;
+        var card = new AuroraGlassCard { MaxWidth = 460, Padding = new Thickness(20), SpotlightEnabled = true };
+        var stack = new StackPanel { Spacing = 12 };
+        stack.Children.Add(new TextBlock
+        {
+            Text = DreamLoc.T("RomDeleteConfirmTitle"),
+            FontSize = 15,
+            FontWeight = FontWeight.Bold,
+            Foreground = StormThemeBrushes.PrimaryText,
+            TextWrapping = TextWrapping.Wrap
+        });
+        stack.Children.Add(new TextBlock
+        {
+            Text = DreamLoc.Format("RomDeleteConfirmMessage", rom.GetDisplayTitle(), rom.FileName),
+            FontSize = 12,
+            Foreground = StormThemeBrushes.SecondaryText,
+            TextWrapping = TextWrapping.Wrap
+        });
+
+        var btns = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Right };
+        var cancelBtn = new AuroraVolumetricButton { Height = 34, Padding = new Thickness(14, 0) };
+        cancelBtn.Content = new TextBlock { Text = DreamLoc.T("ActionCancel"), FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center };
+        cancelBtn.Click += (_, _) => _modalHost.Dismiss();
+
+        var confirmBtn = new AuroraVolumetricButton { IsHero = true, Height = 34, Padding = new Thickness(16, 0) };
+        confirmBtn.Content = new TextBlock { Text = DreamLoc.T("RomActionDeleteGame"), FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
+        confirmBtn.Click += (_, _) =>
+        {
+            _modalHost.Dismiss();
+            StormDreamUiState.Instance.DeleteLocalRomConfirmed(rom);
+        };
+        btns.Children.Add(cancelBtn);
+        btns.Children.Add(confirmBtn);
+        stack.Children.Add(btns);
+        card.Content = stack;
+        _modalHost.Show(card);
     }
 
     private void OnNavSectionChanged(NavSectionKind section)
@@ -662,7 +710,7 @@ public class StormDreamMainView : Grid
                 _ = StormDreamUiState.Instance.Library.ScanDirectoriesAsync([path]);
                 AuroraTactileFeedbackService.Instance.PlayAchievementChime();
             }
-            else if (File.Exists(path) && GbcaRomLibrary.IsSupportedRomExtension(path))
+            else if (File.Exists(path) && DreamRomLibrary.IsSupportedRomExtension(path))
             {
                 StormDreamUiState.Instance.StartRomFromPath(path);
                 AuroraTactileFeedbackService.Instance.PlayLaunchChord();

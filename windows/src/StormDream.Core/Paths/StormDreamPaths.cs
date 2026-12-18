@@ -25,6 +25,7 @@ public static class StormDreamPaths
     public static string ConfigDirectory => Path.Combine(RootDirectory, "config");
     public static string CacheDirectory => Path.Combine(RootDirectory, "cache");
     public static string CoversDirectory => Path.Combine(CacheDirectory, "covers");
+    public static string SgwStreamCacheDirectory => Path.Combine(CacheDirectory, "sgw_stream_cache");
     public static string ScreenshotsDirectory => Path.Combine(RootDirectory, "screenshots");
     public static string LogsDirectory => Path.Combine(RootDirectory, "logs");
 
@@ -45,6 +46,7 @@ public static class StormDreamPaths
             Directory.CreateDirectory(ConfigDirectory);
             Directory.CreateDirectory(CacheDirectory);
             Directory.CreateDirectory(CoversDirectory);
+            Directory.CreateDirectory(SgwStreamCacheDirectory);
             Directory.CreateDirectory(ScreenshotsDirectory);
             Directory.CreateDirectory(LogsDirectory);
         }
@@ -154,6 +156,48 @@ public static class StormDreamPaths
                 {
                     discovered.Add(candidate);
                 }
+            }
+
+            try
+            {
+                string[] driveSubfolders =
+                [
+                    Path.Combine("ROMs", "Dreamcast"),
+                    Path.Combine("ROMs", "Sega Dreamcast"),
+                    Path.Combine("ROMs", "VMU"),
+                    Path.Combine("ROMs", "Naomi"),
+                    Path.Combine("ROMs", "Naomi 2"),
+                    Path.Combine("ROMs", "Atomiswave"),
+                    Path.Combine("ROMs", "Hikaru"),
+                    Path.Combine("ROMs", "System SP"),
+                    "Dreamcast",
+                    "Sega Dreamcast",
+                    Path.Combine("GAMES", "CONSOLES", "Sega Dreamcast"),
+                    Path.Combine("GAMES", "HANDHELDS", "Sega VMU"),
+                    Path.Combine("GAMES", "ARCADES", "Sega Naomi"),
+                    Path.Combine("GAMES", "ARCADES", "Sega Naomi 2"),
+                    Path.Combine("GAMES", "ARCADES", "Sammy Atomiswave"),
+                    Path.Combine("GAMES", "ARCADES", "Sega Hikaru"),
+                    Path.Combine("GAMES", "ARCADES", "Sega System SP"),
+                ];
+                foreach (var drv in DriveInfo.GetDrives())
+                {
+                    if ((drv.DriveType is DriveType.Removable or DriveType.Fixed) && drv.IsReady)
+                    {
+                        string root = drv.RootDirectory.FullName;
+                        foreach (string sub in driveSubfolders)
+                        {
+                            string probe = Path.Combine(root, sub);
+                            if (Directory.Exists(probe) && !discovered.Contains(probe, StringComparer.OrdinalIgnoreCase))
+                            {
+                                discovered.Add(probe);
+                            }
+                        }
+                    }
+                }
+            }
+            catch
+            {
             }
         }
 

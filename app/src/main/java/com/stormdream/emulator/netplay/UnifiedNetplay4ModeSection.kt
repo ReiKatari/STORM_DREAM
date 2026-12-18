@@ -70,26 +70,23 @@ fun UnifiedNetplay4ModeSection(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val relayClient = remember { StormInternetRelayClient(defaultEmulator = "DREAM") }
-    DisposableEffect(Unit) {
-        onDispose { relayClient.stopRelayLoop() }
-    }
+    val relayClient = remember { StormNetplaySessionHub.relayClient }
 
     var selectedMode by remember { mutableStateOf(UnifiedMultiplayerMode.LOCAL) }
     var roomName by remember { mutableStateOf("STORM-DREAM") }
     var playerName by remember { mutableStateOf("Player 1") }
-    var roomCode by remember { mutableStateOf("") }
+    var roomCode by remember { mutableStateOf(relayClient.activeRoomCode) }
     var hostIp by remember { mutableStateOf("192.168.1.100") }
     var portStr by remember { mutableStateOf("55435") }
     var netStatus by remember { mutableStateOf(NativeCore.NetplayStatusInfo()) }
     var lanRooms by remember { mutableStateOf<List<NativeCore.NetplayLanRoomInfo>>(emptyList()) }
     var sgwRooms by remember { mutableStateOf<List<SgwRoomInfo>>(emptyList()) }
     var feedback by remember { mutableStateOf<String?>(null) }
-    var localRelayConnected by remember { mutableStateOf(false) }
+    var localRelayConnected by remember { mutableStateOf(relayClient.activeRoomCode.isNotBlank()) }
     var relayPlayers by remember { mutableIntStateOf(1) }
-    var relayPing by remember { mutableIntStateOf(0) }
+    var relayPing by remember { mutableIntStateOf(relayClient.lastPingMs) }
 
-    val titleForNetplay = romTitle?.takeIf { it.isNotBlank() } ?: "NES Session"
+    val titleForNetplay = romTitle?.takeIf { it.isNotBlank() } ?: "Dreamcast Session"
 
     LaunchedEffect(nativeHandle) {
         while (isActive) {
@@ -415,7 +412,7 @@ fun UnifiedNetplay4ModeSection(
                                                 NativeCore.nativeNetplayStartInternet(nativeHandle, nativeMode, session.roomCode, session.playerSlot, titleForNetplay)
                                             }
                                         }
-                                        relayClient.startRelayLoop(scope, nativeHandle) { players, ping ->
+                                        StormNetplaySessionHub.startRelaySession(nativeHandle) { players, ping ->
                                             relayPlayers = players
                                             relayPing = ping
                                         }
@@ -442,7 +439,7 @@ fun UnifiedNetplay4ModeSection(
                                                 NativeCore.nativeNetplayStartInternet(nativeHandle, nativeMode, session.roomCode, session.playerSlot, session.gameTitle.ifBlank { titleForNetplay })
                                             }
                                         }
-                                        relayClient.startRelayLoop(scope, nativeHandle) { players, ping ->
+                                        StormNetplaySessionHub.startRelaySession(nativeHandle) { players, ping ->
                                             relayPlayers = players
                                             relayPing = ping
                                         }
@@ -576,4 +573,9 @@ private fun Np4ActionButton(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+object StormNetplayUiSync {
+    val statusVersion = androidx.compose.runtime.mutableIntStateOf(0)
+    fun bump() { statusVersion.intValue = statusVersion.intValue + 1 }
 }

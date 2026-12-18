@@ -58,7 +58,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.stormdream.emulator.R
-import com.stormdream.emulator.data.GbcaPrefs
+import com.stormdream.emulator.data.DreamPrefs
 import com.stormdream.emulator.model.RomEntry
 import com.stormdream.emulator.model.RomModTagExtractor
 import com.stormdream.emulator.sgw.SgwInstalledMeta
@@ -272,7 +272,7 @@ fun RomGridCard(
 ) {
     val colors = watermelon
     val context = LocalContext.current
-    val cfg = GbcaPrefs.coreConfigState.value
+    val cfg = DreamPrefs.coreConfigState.value
     val cardStyle = AppThemeManager.cardStyleState.value
     val title = rom.formattedTitle(cfg.romDisplayNameMode == 1)
 
@@ -321,6 +321,7 @@ fun RomGridCard(
         }
     }
 
+    val pills = rememberStormPillPalette()
     var artLoaded by remember(boxArtPath) { mutableStateOf(false) }
     val bgGradient = remember(title) { fallbackGradient(title) }
     val showUpdateBadge = gameUpdate != null && gameUpdate.updateReason != SgwUpdateReason.RUSSIAN_TRANSLATION_AVAILABLE
@@ -526,6 +527,16 @@ fun RomGridCard(
                         )
                     }
                 }
+                if (rom.isCloudSgw) {
+                    StormColorPill(
+                        text = stringResource(R.string.sgw_badge_cloud),
+                        bg = pills.cyanBg,
+                        textColor = pills.cyanText,
+                        fontSize = 7.5.sp,
+                        horizontalPadding = 4.5.dp,
+                        verticalPadding = 1.5.dp,
+                    )
+                }
                 if (cfg.showHardwareBadges && hwTags.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         hwTags.forEach { tag -> CoverHardwareChip(tag) }
@@ -649,7 +660,7 @@ fun RomListRow(
     val colors = watermelon
     val pills = rememberStormPillPalette()
     val context = LocalContext.current
-    val cfg = GbcaPrefs.coreConfigState.value
+    val cfg = DreamPrefs.coreConfigState.value
     val title = rom.formattedTitle(cfg.romDisplayNameMode == 1)
     val (regFlag, regCode) = remember(rom.gameCode, rom.fileName, rom.region) { resolveRomRegionBadge(rom) }
     val isTranslated = remember(rom.fileName, installedMeta) {
@@ -894,6 +905,16 @@ fun RomListRow(
                             )
                         }
                     }
+                }
+                if (rom.isCloudSgw) {
+                    StormColorPill(
+                        text = stringResource(R.string.sgw_badge_cloud),
+                        bg = pills.cyanBg,
+                        textColor = pills.cyanText,
+                        fontSize = 8.sp,
+                        horizontalPadding = 5.dp,
+                        verticalPadding = 1.5.dp,
+                    )
                 }
                 if (cfg.showRegionBadge) {
                     StormColorPill(

@@ -20,7 +20,8 @@ extern "C" {
   #define STORM_DREAM_API __attribute__((visibility("default")))
 #endif
 
-#define STORM_DREAM_VERSION_STRING "1.2.0"
+#define STORM_DREAM_VERSION_STRING "1.3.2"
+#define STORM_DREAM_CORE_VERSION   "1.3.2"
 #define STORM_CORE_BRAND_NAME      "STORM CORE"
 #define STORM_COMPILER_BRAND_NAME  "STORM COMPILER"
 
@@ -297,7 +298,7 @@ STORM_DREAM_API void storm_dream_set_player_analog(StormDreamContext* ctx, int p
                                                    int16_t stick_x, int16_t stick_y,
                                                    uint8_t l_trig, uint8_t r_trig);
 STORM_DREAM_API int storm_dream_get_vmu_lcd(const StormDreamContext* ctx, uint32_t* out_pixels, int scaled_10x);
-STORM_DREAM_API void storm_dream_vmu_set_buttons(StormDreamContext* ctx, uint8_t vmu_btn_mask);
+STORM_DREAM_API void storm_dream_vmu_set_buttons(StormDreamContext* ctx, uint32_t vmu_btn_mask);
 STORM_DREAM_API int storm_dream_vmu_sync_file(StormDreamContext* ctx, const char* vmu_path, int save_to_disk);
 STORM_DREAM_API int storm_dream_disc_swap(StormDreamContext* ctx, int disc_index);
 STORM_DREAM_API int storm_dream_disc_get_info(const StormDreamContext* ctx, int* out_disc_idx, int* out_disc_count);

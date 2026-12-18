@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,7 +82,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormdream.emulator.R
-import com.stormdream.emulator.data.GbcaPrefs
+import com.stormdream.emulator.data.DreamPrefs
 import com.stormdream.emulator.model.ConsoleSystem
 import com.stormdream.emulator.model.CustomControlPos
 import com.stormdream.emulator.model.OrientationControlsLayout
@@ -90,6 +91,9 @@ import com.stormdream.emulator.model.RightStickMapping
 import com.stormdream.emulator.model.ScreenRectConfig
 import com.stormdream.emulator.ui.common.StormBackButtonBottomPadding
 import com.stormdream.emulator.ui.common.StormBottomBackBar
+import com.stormdream.emulator.ui.common.StormDropdownOption
+import com.stormdream.emulator.ui.common.StormIconDropdown
+import com.stormdream.emulator.ui.sgw.SgwPlatformIcons
 import com.stormdream.emulator.ui.common.StormDsDialogScaffold
 import com.stormdream.emulator.ui.common.UnifiedBackButton
 import com.stormdream.emulator.ui.common.WatermelonSwitch
@@ -97,7 +101,7 @@ import com.stormdream.emulator.ui.common.stormBottomSystemBarPadding
 import com.stormdream.emulator.ui.common.stormHorizontalSafePadding
 import com.stormdream.emulator.ui.common.stormTopSystemBarPadding
 import com.stormdream.emulator.ui.emulator.skin.ConsoleSkinOverlayView
-import com.stormdream.emulator.ui.emulator.skin.GbcaSkinId
+import com.stormdream.emulator.ui.emulator.skin.DreamSkinId
 import com.stormdream.emulator.ui.emulator.skin.computeGameViewportRect
 import com.stormdream.emulator.ui.theme.AppOrientationManager
 import com.stormdream.emulator.ui.theme.AppThemeManager
@@ -177,7 +181,7 @@ private fun LayoutEditorScreen(
     val colors = watermelon
     var activeSystem by remember { mutableStateOf(initialSystem) }
     val initialSnapshots = remember {
-        ConsoleSystem.entries.associateWith { GbcaPrefs.getOverlayProfile(it) }
+        ConsoleSystem.entries.associateWith { DreamPrefs.getOverlayProfile(it) }
     }
     var draftProfiles by remember { mutableStateOf(initialSnapshots) }
     val undoStack = remember { mutableStateListOf<Pair<ConsoleSystem, com.stormdream.emulator.model.SystemOverlayProfile>>() }
@@ -189,7 +193,7 @@ private fun LayoutEditorScreen(
     var livePressedLabel by remember { mutableStateOf<String?>(null) }
     var showExitConfirm by remember { mutableStateOf(false) }
 
-    val profile = draftProfiles[activeSystem] ?: GbcaPrefs.getOverlayProfile(activeSystem)
+    val profile = draftProfiles[activeSystem] ?: DreamPrefs.getOverlayProfile(activeSystem)
     val hasUnsavedChanges = remember(draftProfiles, initialSnapshots) {
         ConsoleSystem.entries.any { draftProfiles[it] != initialSnapshots[it] }
     }
@@ -209,7 +213,7 @@ private fun LayoutEditorScreen(
         ConsoleSystem.entries.forEach { sys ->
             val draft = draftProfiles[sys]
             if (draft != null && draft != initialSnapshots[sys]) {
-                GbcaPrefs.saveOverlayProfile(sys, draft)
+                DreamPrefs.saveOverlayProfile(sys, draft)
             }
         }
         onDone()
@@ -228,7 +232,7 @@ private fun LayoutEditorScreen(
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
         configuration.screenWidthDp > configuration.screenHeightDp
-    val coreCfg = GbcaPrefs.coreConfigState.value
+    val coreCfg = DreamPrefs.coreConfigState.value
     val currentScreenCfg = if (isLandscape) profile.landscapeScreen else profile.portraitScreen
     val currentControls = if (isLandscape) profile.landscapeControls else profile.portraitControls
 
@@ -275,9 +279,20 @@ private fun LayoutEditorScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        UnifiedBackButton(onClick = ::requestExit)
+                        StormIconDropdown(
+                            options = ConsoleSystem.entries.map { sys ->
+                                StormDropdownOption(
+                                    value = sys,
+                                    label = sys.fullName,
+                                    iconRes = SgwPlatformIcons.iconResForSystem(sys),
+                                )
+                            },
+                            selectedValue = activeSystem,
+                            onSelect = { activeSystem = it },
+                            modifier = Modifier.widthIn(min = 175.dp, max = 230.dp),
+                        )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -285,19 +300,6 @@ private fun LayoutEditorScreen(
                                 .weight(1f)
                                 .horizontalScroll(rememberScrollState()),
                         ) {
-                            ConsoleSystem.entries.forEach { sys ->
-                                val sel = sys == activeSystem
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (sel) colors.green else colors.surface2)
-                                        .clickable { activeSystem = sys }
-                                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                                ) {
-                                    Text(sys.label, color = if (sel) Color(0xFF05060A) else colors.text, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
-                                }
-                            }
-                            Spacer(Modifier.width(4.dp))
                             LayoutEditorActionChips(
                                 panelExpanded = panelExpanded,
                                 onTogglePanel = { panelExpanded = !panelExpanded },
@@ -317,7 +319,7 @@ private fun LayoutEditorScreen(
                                     livePressedLabel = null
                                 },
                                 onReset = {
-                                    val def = GbcaPrefs.defaultOverlayFor(activeSystem)
+                                    val def = DreamPrefs.defaultOverlayFor(activeSystem)
                                     setDraftProfile(def, recordUndo = true)
                                 },
                                 onDone = { saveAllAndExit() },
@@ -325,26 +327,18 @@ private fun LayoutEditorScreen(
                         }
                     }
                 } else {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                    ) {
-                        ConsoleSystem.entries.forEach { sys ->
-                            val sel = sys == activeSystem
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (sel) colors.green else colors.surface2)
-                                    .clickable { activeSystem = sys }
-                                    .padding(horizontal = 8.dp, vertical = 5.dp),
-                            ) {
-                                Text(sys.label, color = if (sel) Color(0xFF05060A) else colors.text, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
-                            }
-                        }
-                    }
+                    StormIconDropdown(
+                        options = ConsoleSystem.entries.map { sys ->
+                            StormDropdownOption(
+                                value = sys,
+                                label = sys.fullName,
+                                iconRes = SgwPlatformIcons.iconResForSystem(sys),
+                            )
+                        },
+                        selectedValue = activeSystem,
+                        onSelect = { activeSystem = it },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -371,7 +365,7 @@ private fun LayoutEditorScreen(
                                 livePressedLabel = null
                             },
                             onReset = {
-                                val def = GbcaPrefs.defaultOverlayFor(activeSystem)
+                                val def = DreamPrefs.defaultOverlayFor(activeSystem)
                                 setDraftProfile(def, recordUndo = true)
                             },
                             onDone = { saveAllAndExit() },
@@ -551,9 +545,9 @@ private fun LayoutEditorScreen(
             val nativeW = 256
             val nativeH = 240
             val activeSkin = if (coreCfg.consoleSkinEnabled) {
-                GbcaSkinId.fromKey(GbcaPrefs.getSkinKey(activeSystem), activeSystem)
+                DreamSkinId.fromKey(DreamPrefs.getSkinKey(activeSystem), activeSystem)
             } else {
-                GbcaSkinId.NONE
+                DreamSkinId.NONE
             }
             val viewportRect = computeGameViewportRect(
                 containerW = w.roundToInt(),
@@ -570,11 +564,11 @@ private fun LayoutEditorScreen(
                     currentScreenCfg.screenPreset == 2 ||
                     (currentScreenCfg.useCustom && currentScreenCfg.widthFraction >= 0.96f && currentScreenCfg.heightFraction >= 0.88f)
                 )
-            if (!hideSkinNow && activeSkin != GbcaSkinId.NONE) {
+            if (!hideSkinNow && activeSkin != DreamSkinId.NONE) {
                 ConsoleSkinOverlayView(
                     skinId = activeSkin,
                     screenRect = viewportRect,
-                    dimmingPercent = GbcaPrefs.getSkinDimming(activeSystem),
+                    dimmingPercent = DreamPrefs.getSkinDimming(activeSystem),
                     modifier = Modifier.fillMaxSize(),
                 )
             } else if (!hideSkinNow &&
@@ -1074,9 +1068,7 @@ private fun LayoutEditorScreen(
 
         } // End canvas BoxWithConstraints
 
-        if (!isLandscape) {
-            StormBottomBackBar(onBack = ::requestExit)
-        }
+        StormBottomBackBar(onBack = ::requestExit)
     } // End outer Column
 
     if (panelExpanded) {
@@ -1196,7 +1188,7 @@ private fun LayoutEditorScreen(
                     }
                     WatermelonSwitch(
                         checked = coreCfg.consoleSkinEnabled,
-                        onCheckedChange = { c -> GbcaPrefs.setConsoleSkinEnabled(c) },
+                        onCheckedChange = { c -> DreamPrefs.setConsoleSkinEnabled(c) },
                     )
                 }
 

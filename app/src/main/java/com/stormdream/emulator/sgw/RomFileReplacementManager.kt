@@ -8,7 +8,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.stormdream.emulator.R
 import com.stormdream.emulator.StormDreamApplication
 import com.stormdream.emulator.data.BoxArtRepository
-import com.stormdream.emulator.data.GbcaPrefs
+import com.stormdream.emulator.data.DreamPrefs
 import com.stormdream.emulator.data.RomRepository
 import com.stormdream.emulator.model.RomEntry
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +66,7 @@ object RomFileReplacementManager {
 
             val (romPayload, cleanTargetName) = prepareRomPayload(partFile, outcome.suggestedFileName, entry)
             extractedTempFile = if (romPayload.absolutePath != partFile.absolutePath) romPayload else null
-            verifyRomPayload(romPayload)
+            verifyRomPayload(romPayload, allowZipPayload = entry.platform.toConsoleSystem().isArcadeSystem)
 
             val inspectedPayload = RomRepository.inspectUri(context, Uri.fromFile(romPayload), cleanTargetName)
                 ?: return@withContext SgwReplaceResult(
@@ -95,10 +95,10 @@ object RomFileReplacementManager {
                 fileName = resolvedName,
             )
 
-            val updatedCached = GbcaPrefs.getCachedRoms().toMutableList()
+            val updatedCached = DreamPrefs.getCachedRoms().toMutableList()
             val existingIdx = updatedCached.indexOfFirst { it.uriString == inspected.uriString }
             if (existingIdx >= 0) updatedCached[existingIdx] = inspected else updatedCached.add(inspected)
-            GbcaPrefs.saveCachedRoms(updatedCached.distinctBy { it.uriString })
+            DreamPrefs.saveCachedRoms(updatedCached.distinctBy { it.uriString })
 
             saveInstalledMetaForEntry(inspected, resolvedName, entry)
 
@@ -236,8 +236,8 @@ object RomFileReplacementManager {
                 migrateRomData(context, stagedRom, finalRom, parentDirDoc)
             }
 
-            // 7. Migrate URI-keyed metadata, update GbcaPrefs SgwInstalledMeta, remove oldUri, rescan
-            val existingCached = GbcaPrefs.getCachedRoms().toMutableList()
+            // 7. Migrate URI-keyed metadata, update DreamPrefs SgwInstalledMeta, remove oldUri, rescan
+            val existingCached = DreamPrefs.getCachedRoms().toMutableList()
             existingCached.removeAll { it.uriString == oldRom.uriString }
             val existingNewIdx = existingCached.indexOfFirst { it.uriString == finalRom.uriString }
             if (existingNewIdx >= 0) {
@@ -245,8 +245,8 @@ object RomFileReplacementManager {
             } else {
                 existingCached.add(finalRom)
             }
-            GbcaPrefs.saveCachedRoms(existingCached.distinctBy { it.uriString })
-            GbcaPrefs.removeSgwInstalledMeta(oldRom.uriString)
+            DreamPrefs.saveCachedRoms(existingCached.distinctBy { it.uriString })
+            DreamPrefs.removeSgwInstalledMeta(oldRom.uriString)
             saveInstalledMetaForEntry(finalRom, resolvedNewName, entry)
 
             partFile.delete()
@@ -262,7 +262,7 @@ object RomFileReplacementManager {
                             candidate.platform == oldRom.platform)
                 }
                 if (cleaned.size != rescanned.size) {
-                    GbcaPrefs.saveCachedRoms(cleaned)
+                    DreamPrefs.saveCachedRoms(cleaned)
                 }
             }
 
@@ -291,7 +291,7 @@ object RomFileReplacementManager {
             entry.crc?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotBlank() }
         }
         val isTranslated = SgwVersionMatcher.isTranslatedCatalogEntry(entry)
-        GbcaPrefs.saveSgwInstalledMeta(
+        DreamPrefs.saveSgwInstalledMeta(
             SgwInstalledMeta(
                 uriString = rom.uriString,
                 gameId = entry.id,
@@ -313,7 +313,8 @@ object RomFileReplacementManager {
         )
     }
 
-    private fun prepareRomPayload(partFile: File, suggestedName: String?, entry: SgwGameEntry): Pair<File, String> {
+    internal fun prepareRomPayload(partFile: File, suggestedName: String?, entry: SgwGameEntry): Pair<File, String> {
+        val isArcade = entry.platform.toConsoleSystem().isArcadeSystem
         val isZip = isZipFile(partFile) || (suggestedName?.endsWith(".zip", ignoreCase = true) == true)
         if (isZip) {
             ZipInputStream(FileInputStream(partFile).buffered()).use { zis ->
@@ -335,6 +336,12 @@ object RomFileReplacementManager {
                     }
                     zipEntry = zis.nextEntry
                 }
+            }
+            if (isArcade) {
+                val rawCandidate = suggestedName?.trim()?.takeIf { it.isNotBlank() }
+                    ?: entry.fileName?.trim()?.takeIf { it.isNotBlank() }
+                    ?: "${entry.title}.zip"
+                return partFile to normalizeRomFilename(rawCandidate, "zip")
             }
             throw IllegalStateException(StormDreamApplication.appString(R.string.err_zip_no_rom))
         }
@@ -416,6 +423,8 @@ object RomFileReplacementManager {
 
     private fun defaultExtFor(platform: SgwPlatform): String = when (platform) {
         SgwPlatform.VMU -> "vms"
+        SgwPlatform.NAOMI, SgwPlatform.NAOMI2, SgwPlatform.ATOMISWAVE,
+        SgwPlatform.HIKARU, SgwPlatform.SYSTEM_SP -> "zip"
         else -> "chd"
     }
 
@@ -431,11 +440,11 @@ object RomFileReplacementManager {
         return if (ext in romExtensions) base else null
     }
 
-    private fun verifyRomPayload(payload: File) {
+    internal fun verifyRomPayload(payload: File, allowZipPayload: Boolean = false) {
         if (!payload.isFile || payload.length() < MIN_VALID_ROM_BYTES) {
             throw IllegalStateException(StormDreamApplication.appString(R.string.err_rom_too_small_fmt, MIN_VALID_ROM_BYTES))
         }
-        if (isZipFile(payload) || isSevenZFile(payload) || isRarFile(payload)) {
+        if (!allowZipPayload && (isZipFile(payload) || isSevenZFile(payload) || isRarFile(payload))) {
             throw IllegalStateException(StormDreamApplication.appString(R.string.err_rom_still_archive))
         }
         val head = ByteArray(128)
@@ -596,7 +605,7 @@ object RomFileReplacementManager {
     }
 
     private fun resolveInstallDirectoryDoc(context: Context): DocumentFile? {
-        for (folderStr in GbcaPrefs.getRomFoldersList()) {
+        for (folderStr in DreamPrefs.getRomFoldersList()) {
             val dirUri = runCatching { Uri.parse(folderStr) }.getOrNull() ?: continue
             val doc = resolveDirectoryDocumentAccurately(context, dirUri)
             if (doc != null && doc.exists() && doc.canWrite()) return doc
@@ -656,9 +665,9 @@ object RomFileReplacementManager {
         return treeRoot
     }
 
-    private fun findSafParentDirectory(context: Context, childUri: Uri): DocumentFile? {
+    internal fun findSafParentDirectory(context: Context, childUri: Uri): DocumentFile? {
         val childId = runCatching { DocumentsContract.getDocumentId(childUri) }.getOrNull()
-        for (folderStr in GbcaPrefs.getRomFoldersList()) {
+        for (folderStr in DreamPrefs.getRomFoldersList()) {
             val treeUri = runCatching { Uri.parse(folderStr) }.getOrNull() ?: continue
             if (treeUri.scheme == "file") continue
             val rootDoc = runCatching { DocumentFile.fromTreeUri(context, treeUri) }.getOrNull() ?: continue
@@ -734,9 +743,9 @@ object RomFileReplacementManager {
                 }
             }
 
-            val oldCheats = GbcaPrefs.getCheatsForRom(oldKey)
+            val oldCheats = DreamPrefs.getCheatsForRom(oldKey)
             if (oldCheats.isNotEmpty()) {
-                GbcaPrefs.saveCheatsForRom(newKey, oldCheats)
+                DreamPrefs.saveCheatsForRom(newKey, oldCheats)
             }
 
             val oldCover = BoxArtRepository.getCustomCoverFile(context, oldRom)
@@ -830,7 +839,7 @@ object RomFileReplacementManager {
         }.getOrDefault(false)
     }
 
-    private fun deleteDocumentSafely(context: Context, uri: Uri): Boolean {
+    internal fun deleteDocumentSafely(context: Context, uri: Uri): Boolean {
         return runCatching {
             if (uri.scheme == "file") {
                 val f = uri.path?.let(::File) ?: return false

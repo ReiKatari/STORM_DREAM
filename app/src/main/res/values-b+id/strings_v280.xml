@@ -45,4 +45,5 @@
     <string name="remove_rom_directory_title">Hapus direktori?</string>
     <string name="remove_rom_directory_message">Hapus %1$s dari direktori pencarian ROM?</string>
     <string name="action_remove">Hapus</string>
+    <string name="input_assigned_controller">Pengontrol yang ditetapkan</string>
 </resources>

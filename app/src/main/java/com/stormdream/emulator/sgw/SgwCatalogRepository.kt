@@ -1,7 +1,7 @@
 package com.stormdream.emulator.sgw
 
 import android.content.Context
-import com.stormdream.emulator.data.GbcaPrefs
+import com.stormdream.emulator.data.DreamPrefs
 import com.stormdream.emulator.model.RomEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -29,7 +29,7 @@ object SgwCatalogRepository {
             val now = System.currentTimeMillis()
             val hasCachedCatalog = current.allMainGames.isNotEmpty() || current.translations.isNotEmpty()
             if (!forceRefresh && current.fetchedAtEpochMs > 0L && hasCachedCatalog && now - current.fetchedAtEpochMs < 15 * 60_000L) {
-                val installedMeta = GbcaPrefs.getSgwInstalledMeta()
+                val installedMeta = DreamPrefs.getSgwInstalledMeta()
                 val updates = withContext(Dispatchers.Default) {
                     SgwVersionMatcher.findUpdates(
                         localRoms = localRoms,
@@ -102,7 +102,7 @@ object SgwCatalogRepository {
                         val allEmpty = allMainEntries.isEmpty() && translations.isEmpty()
                         val err = errors.takeIf { allEmpty }?.firstOrNull()
 
-                        val installedMeta = GbcaPrefs.getSgwInstalledMeta()
+                        val installedMeta = DreamPrefs.getSgwInstalledMeta()
                         val updates = withContext(Dispatchers.Default) {
                             SgwVersionMatcher.findUpdates(
                                 localRoms = localRoms,
@@ -139,7 +139,7 @@ object SgwCatalogRepository {
         if (current.allMainGames.isEmpty() && current.translations.isEmpty()) {
             return
         }
-        val installedMeta = GbcaPrefs.getSgwInstalledMeta()
+        val installedMeta = DreamPrefs.getSgwInstalledMeta()
         val updates = withContext(Dispatchers.Default) {
             SgwVersionMatcher.findUpdates(
                 localRoms = localRoms,
