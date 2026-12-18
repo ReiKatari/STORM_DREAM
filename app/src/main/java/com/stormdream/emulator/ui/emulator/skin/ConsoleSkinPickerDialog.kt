@@ -121,6 +121,38 @@ fun ConsoleSkinPickerDialog(
                 onCheckedChange = { c -> DreamPrefs.setConsoleSkinEnabled(c) },
             )
         }
+        val autoSkinBezel = DreamPrefs.autoSkinBezelOrientationState.value
+        Spacer(Modifier.height(8.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.surface2)
+                .border(1.dp, if (autoSkinBezel) colors.green.copy(alpha = 0.6f) else colors.line, RoundedCornerShape(12.dp))
+                .clickable { DreamPrefs.setAutoSkinBezelOrientation(!autoSkinBezel) }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                Text(
+                    text = stringResource(R.string.auto_skin_bezel_title),
+                    color = colors.text,
+                    fontFamily = SpaceGrotesk,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = stringResource(R.string.auto_skin_bezel_sub),
+                    color = colors.text2,
+                    fontSize = 10.5.sp,
+                )
+            }
+            WatermelonSwitch(
+                checked = autoSkinBezel,
+                onCheckedChange = { c -> DreamPrefs.setAutoSkinBezelOrientation(c) },
+            )
+        }
 
         Spacer(Modifier.height(8.dp))
 
@@ -161,6 +193,68 @@ fun ConsoleSkinPickerDialog(
             )
         }
 
+        // 3D Photorealistic Studio Editions (WebP assets/skins3d/<platform>/<style>.webp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Skin3DRepository.STYLES.forEach { style ->
+                val is3dSel = skinEnabled && selectedKey.equals(style, ignoreCase = true)
+                Column(
+                    modifier = Modifier
+                        .width(96.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (is3dSel) colors.green.copy(alpha = 0.16f) else colors.surface2)
+                        .border(
+                            width = if (is3dSel) 1.8.dp else 1.dp,
+                            color = if (is3dSel) colors.green else colors.line,
+                            shape = RoundedCornerShape(12.dp),
+                        )
+                        .clickable {
+                                    DreamPrefs.setSkinKey(activeTab, style)
+                                    DreamPrefs.setConsoleSkinEnabled(true)
+                                    if (!DreamPrefs.autoSkinBezelOrientationState.value) {
+                                        DreamPrefs.updateOverlayProfile(activeTab) { it.copy(bezelStyle = "none") }
+                                    }
+                        }
+                        .padding(6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(0.75f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFF0A0E17)),
+                    ) {
+                                SkinMiniPreview(
+                                    system = activeTab,
+                                    skinId = DreamSkinId.forSystem(activeTab).first(),
+                                    dimming = dimming,
+                                    skinKeyOverride = style,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(Skin3DRepository.styleTitleRes(style)),
+                        color = if (is3dSel) colors.green else colors.text,
+                        fontFamily = SpaceGrotesk,
+                        fontSize = 10.sp,
+                        fontWeight = if (is3dSel) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        minLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 12.sp,
+                    )
+                }
+            }
+        }
+
         // 2-Column Live Canvas Preview Grid
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
@@ -194,7 +288,9 @@ fun ConsoleSkinPickerDialog(
                             } else {
                                 DreamPrefs.setSkinKey(activeTab, skin.key)
                                 DreamPrefs.setConsoleSkinEnabled(true)
-                                DreamPrefs.updateOverlayProfile(activeTab) { it.copy(bezelStyle = "none") }
+                                if (!DreamPrefs.autoSkinBezelOrientationState.value) {
+                                    DreamPrefs.updateOverlayProfile(activeTab) { it.copy(bezelStyle = "none") }
+                                }
                             }
                         }
                         .padding(8.dp),
@@ -212,6 +308,7 @@ fun ConsoleSkinPickerDialog(
                             system = activeTab,
                             skinId = skin,
                             dimming = dimming,
+                            skinKeyOverride = if (skin == DreamSkinId.NONE) null else skin.key,
                             modifier = Modifier.fillMaxSize(),
                         )
                         if (isSelected) {
@@ -253,6 +350,7 @@ private fun SkinMiniPreview(
     system: ConsoleSystem,
     skinId: DreamSkinId,
     dimming: Int,
+    skinKeyOverride: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -279,6 +377,7 @@ private fun SkinMiniPreview(
             screenRect = rect,
             dimmingPercent = dimming,
             modifier = Modifier.fillMaxSize(),
+            skinKeyOverride = skinKeyOverride,
         )
     }
 }

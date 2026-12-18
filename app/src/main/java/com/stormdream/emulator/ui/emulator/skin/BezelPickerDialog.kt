@@ -60,6 +60,7 @@ import com.stormdream.emulator.ui.theme.SpaceGrotesk
 import com.stormdream.emulator.ui.theme.WatermelonMono
 import com.stormdream.emulator.ui.theme.watermelon
 import kotlin.math.roundToInt
+import com.stormdream.emulator.ui.common.WatermelonSwitch
 
 /**
  * Full-screen uniform-height zero-truncation 4K Bezel Picker for all 7 STORM DREAM platforms.
@@ -103,6 +104,38 @@ fun BezelPickerDialog(
                 onSelect = { activeTab = it },
                 modifier = Modifier.fillMaxWidth(),
             )
+        val autoSkinBezel = DreamPrefs.autoSkinBezelOrientationState.value
+        Spacer(Modifier.height(8.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 0.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.surface2)
+                .border(1.dp, if (autoSkinBezel) colors.green.copy(alpha = 0.6f) else colors.line, RoundedCornerShape(12.dp))
+                .clickable { DreamPrefs.setAutoSkinBezelOrientation(!autoSkinBezel) }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                Text(
+                    text = stringResource(R.string.auto_skin_bezel_title),
+                    color = colors.text,
+                    fontFamily = SpaceGrotesk,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = stringResource(R.string.auto_skin_bezel_sub),
+                    color = colors.text2,
+                    fontSize = 10.5.sp,
+                )
+            }
+            WatermelonSwitch(
+                checked = autoSkinBezel,
+                onCheckedChange = { c -> DreamPrefs.setAutoSkinBezelOrientation(c) },
+            )
+        }
 
             // Custom PNG/WebP Bezel Import
             Row(

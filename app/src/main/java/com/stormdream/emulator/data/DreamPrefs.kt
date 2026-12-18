@@ -45,6 +45,7 @@ object DreamPrefs {
     private val _sgwInstalledMetaFlow = MutableStateFlow<Map<String, SgwInstalledMeta>>(emptyMap())
     val sgwInstalledMetaFlow: StateFlow<Map<String, SgwInstalledMeta>> = _sgwInstalledMetaFlow.asStateFlow()
 
+    val autoSkinBezelOrientationState = mutableStateOf(false)
     val coreConfigState = mutableStateOf(DreamCoreConfig())
 
     private val skinStates = ConsoleSystem.entries.associateWith {
@@ -160,6 +161,7 @@ object DreamPrefs {
         detectDeviceCapabilities(appCtx)
         ensureBundledBiosExtracted(appCtx)
 
+        autoSkinBezelOrientationState.value = prefs.getBoolean("auto_skin_bezel_orientation", false)
         var loaded = loadCoreConfig()
         if (loaded.optimizationProfile < 0) {
             val autoProfile = if (isLowEndDevice) NativeCore.OPT_LITE else NativeCore.OPT_BALANCED
@@ -352,12 +354,36 @@ object DreamPrefs {
         )
     }
 
-    fun setConsoleSkinEnabled(enabled: Boolean) {
+    fun setAutoSkinBezelOrientation(enabled: Boolean) {
+        autoSkinBezelOrientationState.value = enabled
+        if (::prefs.isInitialized) {
+            prefs.edit().putBoolean("auto_skin_bezel_orientation", enabled).apply()
+        }
         if (enabled) {
             ConsoleSystem.entries.forEach { sys ->
                 val cur = getOverlayProfile(sys)
-                if (!cur.bezelStyle.equals("none", ignoreCase = true)) {
-                    saveOverlayProfile(sys, cur.copy(bezelStyle = "none"))
+                if (cur.bezelStyle.isBlank() || cur.bezelStyle.equals("none", ignoreCase = true)) {
+                    saveOverlayProfile(sys, cur.copy(bezelStyle = "hardware_art"))
+                }
+            }
+            updateCoreConfig {
+                it.copy(
+                    consoleSkinEnabled = true,
+                    aspectMode = if (it.aspectMode == 2) 0 else it.aspectMode,
+                    depth3dMode = 0,
+                )
+            }
+        }
+    }
+
+    fun setConsoleSkinEnabled(enabled: Boolean) {
+        if (enabled) {
+            if (!autoSkinBezelOrientationState.value) {
+                ConsoleSystem.entries.forEach { sys ->
+                    val cur = getOverlayProfile(sys)
+                    if (!cur.bezelStyle.equals("none", ignoreCase = true)) {
+                        saveOverlayProfile(sys, cur.copy(bezelStyle = "none"))
+                    }
                 }
             }
             updateCoreConfig {
@@ -474,7 +500,7 @@ object DreamPrefs {
 
     fun updateOverlayProfile(system: ConsoleSystem, transform: (SystemOverlayProfile) -> SystemOverlayProfile) {
         val next = transform(getOverlayProfile(system))
-        if (!next.bezelStyle.equals("none", ignoreCase = true) && coreConfigState.value.consoleSkinEnabled) {
+        if (!autoSkinBezelOrientationState.value && !next.bezelStyle.equals("none", ignoreCase = true) && coreConfigState.value.consoleSkinEnabled) {
             updateCoreConfig { it.copy(consoleSkinEnabled = false) }
         }
         saveOverlayProfile(system, next)
@@ -497,6 +523,7 @@ object DreamPrefs {
         resetKeyMappings()
         setHiddenPauseTiles(emptySet())
         setActiveQuickSlot(1)
+        setAutoSkinBezelOrientation(false)
         applyAppLanguage(defaultCfg.appLanguage)
     }
 

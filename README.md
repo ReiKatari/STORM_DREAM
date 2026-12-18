@@ -1,6 +1,6 @@
 # STORM DREAM
 
-Version: **1.3.3**
+Version: **1.3.4**
 
 Cross-platform Sega Dreamcast, VMU, Naomi, Naomi 2, Atomiswave, Hikaru, and System SP emulator for **Windows (x64)** and **Android (ARM64)** powered by `STORM CORE` and `STORM COMPILER`.
 

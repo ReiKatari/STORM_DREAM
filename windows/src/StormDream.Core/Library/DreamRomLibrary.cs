@@ -92,7 +92,7 @@ public sealed partial class DreamRomLibrary
 
     public DreamRomLibrary()
     {
-        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("STORM-DREAM/1.3.3 (Windows)");
+        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("STORM-DREAM/1.3.4 (Windows)");
         try
         {
             var initial = DreamSettingsStore.Load();

@@ -1482,6 +1482,7 @@ fun <T> StormIconDropdown(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     accentBorder: Color? = null,
+    iconOnlyTrigger: Boolean = false,
 ) {
     val colors = watermelon
     var expanded by remember { mutableStateOf(false) }
@@ -1491,60 +1492,87 @@ fun <T> StormIconDropdown(
     Box(modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (iconOnlyTrigger) Arrangement.Center else Arrangement.Start,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 42.dp)
+                .heightIn(min = if (iconOnlyTrigger) 40.dp else 42.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(colors.surface2)
                 .border(1.dp, borderCol, RoundedCornerShape(12.dp))
                 .clickable { expanded = true }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = if (iconOnlyTrigger) 8.dp else 12.dp, vertical = if (iconOnlyTrigger) 6.dp else 8.dp),
         ) {
-            if (selectedOpt?.iconRes != null) {
-                Image(
-                    painter = painterResource(selectedOpt.iconRes),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(22.dp),
-                )
-                Spacer(Modifier.width(10.dp))
-            } else if (selectedOpt?.iconVector != null) {
+            if (iconOnlyTrigger) {
+                if (selectedOpt?.iconRes != null) {
+                    Image(
+                        painter = painterResource(selectedOpt.iconRes),
+                        contentDescription = selectedOpt.label,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                } else if (selectedOpt?.iconVector != null) {
+                    Icon(
+                        imageVector = selectedOpt.iconVector,
+                        contentDescription = selectedOpt.label,
+                        tint = colors.green,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
                 Icon(
-                    imageVector = selectedOpt.iconVector,
+                    imageVector = Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = colors.green,
+                    modifier = Modifier.size(16.dp),
+                )
+            } else {
+                if (selectedOpt?.iconRes != null) {
+                    Image(
+                        painter = painterResource(selectedOpt.iconRes),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                } else if (selectedOpt?.iconVector != null) {
+                    Icon(
+                        imageVector = selectedOpt.iconVector,
+                        contentDescription = null,
+                        tint = colors.green,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    text = selectedOpt?.label.orEmpty(),
+                    color = colors.text,
+                    fontFamily = SpaceGrotesk,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!selectedOpt?.badgeText.isNullOrBlank()) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = selectedOpt?.badgeText.orEmpty(),
+                        color = colors.green,
+                        fontFamily = WatermelonMono,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.Filled.KeyboardArrowDown,
                     contentDescription = null,
                     tint = colors.green,
                     modifier = Modifier.size(20.dp),
                 )
-                Spacer(Modifier.width(8.dp))
             }
-            Text(
-                text = selectedOpt?.label.orEmpty(),
-                color = colors.text,
-                fontFamily = SpaceGrotesk,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (!selectedOpt?.badgeText.isNullOrBlank()) {
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = selectedOpt?.badgeText.orEmpty(),
-                    color = colors.green,
-                    fontFamily = WatermelonMono,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
-            }
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = Icons.Filled.KeyboardArrowDown,
-                contentDescription = null,
-                tint = colors.green,
-                modifier = Modifier.size(20.dp),
-            )
         }
         DropdownMenu(
             expanded = expanded,

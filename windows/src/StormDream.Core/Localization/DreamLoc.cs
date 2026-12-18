@@ -13,7 +13,7 @@ public sealed record DreamLanguageInfo(string Code, string NativeName, string En
 /// </summary>
 public static class DreamLoc
 {
-    public const string AppVersion = "1.3.3";
+    public const string AppVersion = "1.3.4";
 
     public static event Action<string>? LanguageChanged;
 

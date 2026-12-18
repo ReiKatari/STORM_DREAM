@@ -196,23 +196,23 @@ data class OrientationControlsLayout(
 
         fun defaultLandscape(system: ConsoleSystem = ConsoleSystem.DREAMCAST): OrientationControlsLayout {
             return OrientationControlsLayout(
-                dpadPos = CustomControlPos(0.082f, 0.665f, 0.88f),
-                abPos = CustomControlPos(0.902f, 0.725f, 0.94f),
-                btnAPos = CustomControlPos(0.942f, 0.692f, 0.94f),
-                btnBPos = CustomControlPos(0.862f, 0.778f, 0.94f),
-                selectPos = CustomControlPos(0.082f, 0.915f, 1.0f),
-                startPos = CustomControlPos(0.918f, 0.915f, 1.0f),
-                lPos = CustomControlPos(0.082f, 0.275f, 1.0f),
-                rPos = CustomControlPos(0.918f, 0.275f, 1.0f),
+                dpadPos = CustomControlPos(0.062f, 0.665f, 0.88f),
+                abPos = CustomControlPos(0.935f, 0.725f, 0.94f),
+                btnAPos = CustomControlPos(0.958f, 0.692f, 0.94f),
+                btnBPos = CustomControlPos(0.892f, 0.778f, 0.94f),
+                selectPos = CustomControlPos(0.062f, 0.915f, 1.0f),
+                startPos = CustomControlPos(0.935f, 0.915f, 1.0f),
+                lPos = CustomControlPos(0.062f, 0.275f, 1.0f),
+                rPos = CustomControlPos(0.935f, 0.275f, 1.0f),
                 menuBtnPos = CustomControlPos(0.028f, 0.105f, 1.0f),
                 rewindBtnPos = CustomControlPos(0.080f, 0.105f, 1.0f),
                 fastForwardBtnPos = CustomControlPos(0.132f, 0.105f, 1.0f),
                 quickSaveBtnPos = CustomControlPos(0.868f, 0.105f, 1.0f),
                 quickLoadBtnPos = CustomControlPos(0.920f, 0.105f, 1.0f),
                 screenshotBtnPos = CustomControlPos(0.972f, 0.105f, 1.0f),
-                turboAPos = CustomControlPos(0.942f, 0.525f, 0.94f),
-                turboBPos = CustomControlPos(0.862f, 0.605f, 0.94f),
-                rightStickPos = CustomControlPos(0.082f, 0.420f, 0.76f),
+                turboAPos = CustomControlPos(0.958f, 0.525f, 0.94f),
+                turboBPos = CustomControlPos(0.892f, 0.605f, 0.94f),
+                rightStickPos = CustomControlPos(0.062f, 0.420f, 0.76f),
             )
         }
     }

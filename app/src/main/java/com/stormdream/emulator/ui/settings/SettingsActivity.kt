@@ -172,6 +172,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.stormgames.dream.NativeCore
 import kotlin.math.roundToInt
+import com.stormdream.emulator.ui.emulator.skin.Skin3DRepository
 
 private enum class SettingsPage {
     HOME,
@@ -1124,6 +1125,12 @@ private fun SettingsScreen(
                         summary = aspectLabel,
                         onClick = { activeChoiceDialog = SettingsChoiceKind.ASPECT_MODE },
                     )
+                    StormDsSwitchPreferenceCard(
+                        title = stringResource(R.string.auto_skin_bezel_title),
+                        summary = stringResource(R.string.auto_skin_bezel_sub),
+                        checked = DreamPrefs.autoSkinBezelOrientationState.value,
+                        onCheckedChange = { DreamPrefs.setAutoSkinBezelOrientation(it) },
+                    )
 
                     // AMD FSR 1/3, RCAS Sharpness & Frame Generation
                     val activeTabSlangp = DreamPrefs.getOverlayProfile(shaderTabSystem).retroArchShaderPath
@@ -1422,9 +1429,10 @@ private fun SettingsScreen(
                     )
 
                     StormDsPreferenceCategory(stringResource(sectionTitleRes))
+                    val autoSkinBezel = DreamPrefs.autoSkinBezelOrientationState.value
                     val bezelIsActive = !ov.bezelStyle.equals("none", ignoreCase = true)
-                    val skinLocked = bezelIsActive || cfg.aspectMode == 2 || cfg.depth3dMode != 0
-                    val bezelLocked = cfg.consoleSkinEnabled || cfg.aspectMode == 2
+                    val skinLocked = (!autoSkinBezel && bezelIsActive) || cfg.aspectMode == 2 || cfg.depth3dMode != 0
+                    val bezelLocked = (!autoSkinBezel && cfg.consoleSkinEnabled) || cfg.aspectMode == 2
                     if (bezelIsActive) {
                         InterlockInlineHint(
                             message = stringResource(R.string.video_interlock_locked_by_bezel),
@@ -1441,14 +1449,22 @@ private fun SettingsScreen(
                         )
                     }
                     StormDsSwitchPreferenceCard(
+                        title = stringResource(R.string.auto_skin_bezel_title),
+                        summary = stringResource(R.string.auto_skin_bezel_sub),
+                        checked = autoSkinBezel,
+                        onCheckedChange = { DreamPrefs.setAutoSkinBezelOrientation(it) },
+                    )
+                    StormDsSwitchPreferenceCard(
                         title = stringResource(R.string.ctrl_skin_enabled),
                         summary = if (skinLocked) stringResource(R.string.video_interlock_locked_by_bezel) else stringResource(R.string.ctrl_skin_enabled_sub),
-                        checked = cfg.consoleSkinEnabled && !bezelIsActive,
+                        checked = cfg.consoleSkinEnabled && (autoSkinBezel || !bezelIsActive),
                         enabled = !skinLocked,
                         onCheckedChange = { c ->
                             DreamPrefs.setConsoleSkinEnabled(c)
                             if (c) {
-                                DreamPrefs.updateOverlayProfile(selectedSys) { it.copy(bezelStyle = "none") }
+                                if (!autoSkinBezel) {
+                                    DreamPrefs.updateOverlayProfile(selectedSys) { it.copy(bezelStyle = "none") }
+                                }
                                 if (cfg.aspectMode == 2 || cfg.depth3dMode != 0) {
                                     DreamPrefs.updateCoreConfig { it.copy(aspectMode = if (it.aspectMode == 2) 0 else it.aspectMode, depth3dMode = 0) }
                                 }
@@ -1467,7 +1483,7 @@ private fun SettingsScreen(
                         } else if (!cfg.consoleSkinEnabled) {
                             stringResource(R.string.disabled)
                         } else {
-                            "${DreamSkinId.fromKey(DreamPrefs.getSkinKey(selectedSys), selectedSys).localizedLabel()} (${DreamPrefs.getSkinDimming(selectedSys)}%)"
+                            "${Skin3DRepository.displayLabel(context, selectedSys, DreamPrefs.getSkinKey(selectedSys))} (${DreamPrefs.getSkinDimming(selectedSys)}%)"
                         },
                         enabled = !skinLocked,
                         onClick = { skinDialogSystem = selectedSys },
