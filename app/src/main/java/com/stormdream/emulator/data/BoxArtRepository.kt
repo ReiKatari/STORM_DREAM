@@ -908,15 +908,29 @@ object BoxArtRepository {
         arcadeShortNameAliases[raw.trim().lowercase(Locale.ROOT)]?.let { alias ->
             res.addAll(buildSgwTitleVariants(alias, preferredRegions))
         }
-        res.addAll(buildSgwTitleVariants(raw, preferredRegions))
-        if (rom.internalTitle.isNotBlank() && rom.internalTitle.length >= 3) {
-            res.add(rom.internalTitle.trim())
+        val effectiveDisplay = rom.displayTitle.trim()
+        if (effectiveDisplay.isNotBlank() && !RomRepository.isGenericRomTitle(effectiveDisplay)) {
+            arcadeShortNameAliases[effectiveDisplay.lowercase(Locale.ROOT)]?.let { alias ->
+                res.addAll(buildSgwTitleVariants(alias, preferredRegions))
+            }
+            res.addAll(buildSgwTitleVariants(effectiveDisplay, preferredRegions))
+        }
+        if (raw.isNotBlank() && !RomRepository.isGenericRomTitle(raw)) {
+            res.addAll(buildSgwTitleVariants(raw, preferredRegions))
+        }
+        if (rom.internalTitle.isNotBlank() && rom.internalTitle.length >= 3 && !RomRepository.isGenericRomTitle(rom.internalTitle)) {
+            res.addAll(buildSgwTitleVariants(rom.internalTitle.trim(), preferredRegions))
         }
         return res.toList()
     }
 
     private fun directProbeNames(rom: RomEntry, preferredRegions: List<String>): List<String> {
-        val raw = rom.fileName.substringBeforeLast('.').trim()
+        val display = rom.displayTitle.trim()
+        val raw = if (display.isNotBlank() && !RomRepository.isGenericRomTitle(display)) {
+            display
+        } else {
+            rom.fileName.substringBeforeLast('.').trim()
+        }
         val clean = raw.replace(Regex("""\[[^\]]*\]"""), " ")
             .replace(Regex("""\([^)]*\)"""), " ")
             .replace(Regex("""\s+"""), " ")

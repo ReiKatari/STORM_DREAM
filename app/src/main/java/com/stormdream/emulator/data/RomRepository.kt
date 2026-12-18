@@ -34,6 +34,15 @@ object RomRepository {
     private val SINGLE_DISC_EXTENSIONS = setOf("cdi", "chd", "elf", "iso", "mds", "mdf", "cso", "ccd", "nrg", "img")
     private val VMU_EXTENSIONS = setOf("vms", "vmu", "dci")
     private val TRACK_DATA_EXTENSIONS = setOf("bin", "raw", "img", "iso")
+    private val GENERIC_ROM_BASENAMES = setOf(
+        "disc", "disk", "game", "rom", "image", "boot", "eboot", "title", "track01", "track1",
+    )
+    private val GENERIC_PARENT_FOLDERS = setOf(
+        "atomiswave", "sammy atomiswave", "dreamcast", "sega dreamcast",
+        "naomi", "naomi 2", "naomi2", "hikaru", "system sp", "sega system sp",
+        "vmu", "sega vmu", "emulator_games", "roms", "games", "consoles", "arcades", "handhelds",
+        "primary", "download", "downloads", "dc", "gdi", "cue", "iso", "chd",
+    )
     private val IGNORED_BIOS_FILES = setOf(
         "dc_boot.bin", "dc_flash.bin", "vmu_bios.bin",
         "naomi.zip", "naomi2.zip", "awbios.zip", "hikaru.zip", "segasp.zip",
@@ -244,11 +253,64 @@ object RomRepository {
         val lowName = fileName.lowercase()
         if (lowName in IGNORED_BIOS_FILES) return true
         if (ext in TRACK_DATA_EXTENSIONS && lowName in referencedTracks) return true
-        if (hasDiscSheet && (ext == "raw" || (ext == "bin" && TRACK_FILE_NAME_REGEX.matches(lowName)))) return true
+        if (hasDiscSheet && (ext == "raw" || (ext in TRACK_DATA_EXTENSIONS && TRACK_FILE_NAME_REGEX.matches(lowName)))) return true
         return false
     }
 
-    private val TRACK_FILE_NAME_REGEX = Regex("""(?i).*(?:track\s*\d+|_track\d+)\.(bin|raw)$""")
+    private val TRACK_FILE_NAME_REGEX = Regex("""(?i).*(?:track\s*\d+|_track\d+)\.(bin|raw|iso|img)$""")
+
+    fun isGenericRomTitle(raw: String?): Boolean {
+        val t = raw?.trim().orEmpty()
+        if (t.isEmpty()) return true
+        val clean = t.substringAfterLast('/').substringAfterLast('\\')
+            .lowercase()
+            .replace(Regex("""\.(?:gdi|cue|chd|cdi|iso|bin|raw|img|mds|mdf|ccd|nrg|cso|m3u|lst|elf|dat|vms|vmu|dci|zip|7z|tmd)$"""), "")
+            .replace('_', ' ')
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        if (clean.isEmpty() || clean in GENERIC_ROM_BASENAMES) return true
+        return Regex("""^(?:disc|disk|track)\s*0*\d+$""").matches(clean)
+    }
+
+    private fun isGenericParentFolder(folder: String?): Boolean {
+        val rawLow = folder?.trim()?.lowercase().orEmpty()
+        val clean = rawLow.replace('_', ' ').replace(Regex("""\s+"""), " ").trim()
+        return clean.isEmpty() || clean in GENERIC_PARENT_FOLDERS || rawLow in GENERIC_PARENT_FOLDERS
+    }
+
+    private fun extractParentFolderFromUri(uri: Uri, fileName: String): String? {
+        if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
+            return File(uri.path!!).parentFile?.name
+        }
+        val decoded = runCatching { Uri.decode(uri.lastPathSegment ?: uri.toString()) }.getOrNull().orEmpty()
+        val normalized = decoded.substringAfterLast(':').replace('\\', '/')
+        val parts = normalized.split('/').filter { it.isNotBlank() }
+        if (parts.size >= 2) {
+            val last = parts.last()
+            val candidate = if (last.equals(fileName, ignoreCase = true)) parts[parts.size - 2] else parts.last()
+            return candidate.takeIf { it.isNotBlank() }
+        }
+        return null
+    }
+
+    fun resolveGenericRomTitle(
+        uri: Uri,
+        fileName: String,
+        candidateTitle: String?,
+        parentFolderHint: String? = null,
+    ): String {
+        com.stormdream.emulator.model.ArcadeTitleResolver.resolveOrNull(fileName)?.let { return it }
+        val trimmedCandidate = candidateTitle?.trim().orEmpty()
+        if (!isGenericRomTitle(trimmedCandidate) && !isGenericRomTitle(fileName)) {
+            return trimmedCandidate
+        }
+        val fromHint = parentFolderHint?.trim()?.takeIf { !isGenericParentFolder(it) }
+        if (fromHint != null) return fromHint
+        val fromUri = extractParentFolderFromUri(uri, fileName)?.trim()?.takeIf { !isGenericParentFolder(it) }
+        if (fromUri != null) return fromUri
+        if (!isGenericRomTitle(trimmedCandidate)) return trimmedCandidate
+        return fileName.substringBeforeLast('.').replace('_', ' ').replace(Regex("""\s+"""), " ").trim().ifBlank { fileName }
+    }
 
     private fun scanLocalDir(
         context: Context,
@@ -282,11 +344,11 @@ object RomRepository {
             val isArchive = ext in ARCHIVE_EXTENSIONS
             val childSize = child.length()
             val prev = existingByUri[uriStr]
-            if (!forceRescan && prev != null && prev.platform in VALID_PLATFORMS && prev.md5.isNotBlank() && (isArchive || childSize <= 0L || prev.romSize == childSize)) {
+            if (!forceRescan && prev != null && prev.platform in VALID_PLATFORMS && prev.md5.isNotBlank() && !isGenericRomTitle(prev.internalTitle) && (isArchive || childSize <= 0L || prev.romSize == childSize)) {
                 out.add(prev)
                 continue
             }
-            val inspected = inspectUri(context, uri, name)?.let { fresh ->
+            val inspected = inspectUri(context, uri, name, parentFolderHint = dir.name)?.let { fresh ->
                 if (prev != null) {
                     fresh.copy(
                         isFavorite = prev.isFavorite,
@@ -344,12 +406,12 @@ object RomRepository {
             val isArchive = ext in ARCHIVE_EXTENSIONS
             val childSize = child.length()
             val prev = existingByUri[uriStr]
-            if (!forceRescan && prev != null && prev.platform in VALID_PLATFORMS && prev.md5.isNotBlank() && (isArchive || childSize <= 0L || prev.romSize == childSize)) {
+            if (!forceRescan && prev != null && prev.platform in VALID_PLATFORMS && prev.md5.isNotBlank() && !isGenericRomTitle(prev.internalTitle) && (isArchive || childSize <= 0L || prev.romSize == childSize)) {
                 out.add(prev)
                 continue
             }
 
-            val inspected = inspectUri(context, child.uri, childName)?.let { fresh ->
+            val inspected = inspectUri(context, child.uri, childName, parentFolderHint = dir.name)?.let { fresh ->
                 if (prev != null) {
                     fresh.copy(
                         isFavorite = prev.isFavorite,
@@ -373,6 +435,7 @@ object RomRepository {
         context: Context,
         uri: Uri,
         fileNameHint: String? = null,
+        parentFolderHint: String? = null,
     ): RomEntry? {
         val name = fileNameHint ?: resolveFileName(context, uri)
         val ext = name.substringAfterLast('.', "").lowercase()
@@ -405,11 +468,12 @@ object RomRepository {
         }) ?: return null
         if (info.platform == NativeCore.PLATFORM_NONE) return null
 
-        val finalTitle = if (ext in ARCHIVE_EXTENSIONS) {
-            name.substringBeforeLast('.').ifBlank { info.title.ifBlank { name } }
+        val rawCandidate = if (ext in ARCHIVE_EXTENSIONS) {
+            name.substringBeforeLast('.').ifBlank { info.title }
         } else {
-            info.title.ifBlank { name.substringBeforeLast('.') }
+            info.title
         }
+        val finalTitle = resolveGenericRomTitle(uri, name, rawCandidate, parentFolderHint)
 
         return RomEntry(
             uriString = uri.toString(),

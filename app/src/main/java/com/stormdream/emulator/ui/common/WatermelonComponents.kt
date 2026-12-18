@@ -63,10 +63,39 @@ import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.Cable
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Gamepad
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LibraryBooks
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -826,6 +855,47 @@ fun StormDsPreferenceCategory(
     )
 }
 
+fun settingsCategoryAccent(icon: ImageVector): Color = when (icon) {
+    Icons.Filled.Memory, Icons.Filled.Speed -> Color(0xFF3B82F6)
+    Icons.Filled.Videocam, Icons.Filled.Tv, Icons.Filled.GridView, Icons.Filled.Visibility,
+    Icons.Filled.AspectRatio, Icons.Filled.Image, Icons.Filled.AutoFixHigh, Icons.Filled.AutoAwesome -> Color(0xFF06B6D4)
+    Icons.Filled.GraphicEq -> Color(0xFFA855F7)
+    Icons.Filled.Gamepad, Icons.Filled.Devices, Icons.Filled.SportsEsports -> Color(0xFF10B981)
+    Icons.Filled.EmojiEvents -> Color(0xFFF59E0B)
+    Icons.Filled.Cable -> Color(0xFF6366F1)
+    Icons.Filled.Folder, Icons.Filled.CreateNewFolder, Icons.Filled.Storage -> Color(0xFFF97316)
+    Icons.Filled.Description, Icons.Filled.Save -> Color(0xFF14B8A6)
+    Icons.Filled.Settings, Icons.Filled.Palette, Icons.Filled.Language, Icons.Filled.Restore -> Color(0xFFEC4899)
+    Icons.Filled.Info, Icons.Filled.Refresh, Icons.Filled.ContentCopy, Icons.Filled.LibraryBooks,
+    Icons.Filled.SystemUpdate -> Color(0xFF38BDF8)
+    else -> Color(0xFF38BDF8)
+}
+
+@Composable
+fun StormSettingsIconBadge(
+    icon: ImageVector,
+    accent: Color = settingsCategoryAccent(icon),
+    size: Dp = 38.dp,
+    iconSize: Dp = 20.dp,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(11.dp))
+            .background(accent.copy(alpha = 0.14f))
+            .border(1.dp, accent.copy(alpha = 0.42f), RoundedCornerShape(11.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
 @Composable
 fun StormDsPreferenceCard(
     title: String,
@@ -876,11 +946,9 @@ fun StormDsPreferenceCard(
                 .alpha(contentAlpha),
         ) {
             if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint ?: colors.green,
-                    modifier = Modifier.size(22.dp),
+                StormSettingsIconBadge(
+                    icon = icon,
+                    accent = iconTint ?: settingsCategoryAccent(icon),
                 )
                 Spacer(Modifier.width(12.dp))
             }
@@ -981,11 +1049,9 @@ fun StormDsSeekBarPreferenceCard(
                     .clickable(enabled = enabled) { showDialog = true },
             ) {
                 if (icon != null) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = colors.green,
-                        modifier = Modifier.size(22.dp),
+                    StormSettingsIconBadge(
+                        icon = icon,
+                        accent = settingsCategoryAccent(icon),
                     )
                     Spacer(Modifier.width(12.dp))
                 }

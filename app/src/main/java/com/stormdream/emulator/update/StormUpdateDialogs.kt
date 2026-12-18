@@ -752,7 +752,7 @@ fun StormUpdateProgressDialog(
     StormUpdateDialogCardShell(
         onDismiss = onMoveToBackground,
         title = stringResource(R.string.update_progress_title),
-        subtitle = "STORM NES $cleanVer",
+        subtitle = "STORM DREAM $cleanVer",
         icon = Icons.Filled.SystemUpdate,
         iconTint = colors.green,
         maxWidth = 520.dp,
@@ -913,7 +913,7 @@ fun StormUpdateInfoDialog(
     StormUpdateDialogCardShell(
         onDismiss = onDismiss,
         title = stringResource(if (isError) R.string.update_error_title else R.string.update_up_to_date_title),
-        subtitle = if (!isError) "STORM NES $cleanVer" else null,
+        subtitle = if (!isError) "STORM DREAM $cleanVer" else null,
         icon = if (isError) Icons.Filled.ErrorOutline else Icons.Filled.CheckCircle,
         iconTint = accent,
         maxWidth = 460.dp,
@@ -934,7 +934,7 @@ fun StormUpdateInfoDialog(
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
                         Text(
-                            text = "STORM NES $cleanVer",
+                            text = "STORM DREAM $cleanVer",
                             color = colors.green,
                             fontFamily = WatermelonMono,
                             fontSize = 12.sp,
