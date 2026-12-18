@@ -1137,7 +1137,7 @@
     <string name="v870_favorites_star_label">★ Favoriten</string>
     <string name="pref_cat_core_compiler">STORM CORE und STORM COMPILER</string>
     <string name="enable_storm_compiler">STORM COMPILER aktivieren</string>
-    <string name="enable_storm_compiler_summary">SIMD NEON/SSE2 Grafik- &amp; Zurückspul-Pipeline, FastMem-Cache und SH-4-Dynarec-Optimierer</string>
+    <string name="enable_storm_compiler_summary">SIMD NEON/SSE2 Grafik- &amp; Zurückspul-Pipeline, FastMem-Cache und STORM COMPILER-Optimierer</string>
     <string name="storm_compiler_mode_title">STORM COMPILER MODUS</string>
     <string name="storm_compiler_mode_balanced">Ausgewogen</string>
     <string name="storm_compiler_mode_performance">Leistung (Turbo)</string>
@@ -1660,4 +1660,6 @@
     <string name="overlay_left_mode_arcade_lever">8-Wege-Arcade-Hebel</string>
     <string name="overlay_left_mode_arcade_floating">Schwebender Arcade-Stick</string>
     <string name="ctrl_gamepad_deadzone">Gamepad-Stick-Totzone</string>
+    <string name="library_sort_label">Sortieren</string>
+    <string name="library_sort_platform_chip">Nach Plattform</string>
 </resources>

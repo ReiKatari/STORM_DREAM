@@ -1682,4 +1682,6 @@
     <string name="overlay_left_mode_arcade_lever">Tuas Arkade 8-Arah</string>
     <string name="overlay_left_mode_arcade_floating">Stik Arkade Mengambang</string>
     <string name="ctrl_gamepad_deadzone">Zona Mati Stik Gamepad</string>
+    <string name="library_sort_label">Urutkan</string>
+    <string name="library_sort_platform_chip">Per platform</string>
 </resources>

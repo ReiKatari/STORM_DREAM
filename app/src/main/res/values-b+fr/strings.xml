@@ -1660,4 +1660,6 @@
     <string name="overlay_left_mode_arcade_lever">Levier arcade 8 directions</string>
     <string name="overlay_left_mode_arcade_floating">Stick arcade flottant</string>
     <string name="ctrl_gamepad_deadzone">Zone morte du stick manette</string>
+    <string name="library_sort_label">Tri</string>
+    <string name="library_sort_platform_chip">Par plateforme</string>
 </resources>

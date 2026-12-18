@@ -16,16 +16,30 @@ import kotlinx.coroutines.withContext
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import ru.stormgames.dream.NativeCore
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
 object RomRepository {
-    private val ROM_EXTENSIONS = setOf("cdi", "chd", "gdi", "cue", "m3u", "vms", "vmu", "dci", "lst", "bin")
+    private const val HEADER_INSPECT_BYTES = 65536
+    private const val VMU_INSPECT_MAX_BYTES = 256 * 1024
+    private val ROM_EXTENSIONS = setOf(
+        "cdi", "chd", "gdi", "cue", "m3u", "vms", "vmu", "dci", "lst", "bin",
+        "dat", "elf", "iso", "mds", "mdf", "cso", "ccd", "nrg", "img",
+    )
     private val ARCHIVE_EXTENSIONS = setOf("zip", "7z")
     private val DISC_SHEET_EXTENSIONS = setOf("gdi", "cue", "m3u")
-    private val SINGLE_DISC_EXTENSIONS = setOf("cdi", "chd")
+    private val SINGLE_DISC_EXTENSIONS = setOf("cdi", "chd", "elf", "iso", "mds", "mdf", "cso", "ccd", "nrg", "img")
     private val VMU_EXTENSIONS = setOf("vms", "vmu", "dci")
+    private val TRACK_DATA_EXTENSIONS = setOf("bin", "raw", "img", "iso")
+    private val IGNORED_BIOS_FILES = setOf(
+        "dc_boot.bin", "dc_flash.bin", "vmu_bios.bin",
+        "naomi.zip", "naomi2.zip", "awbios.zip", "hikaru.zip", "segasp.zip",
+        "airlbios.zip", "f355bios.zip", "f355dlx.zip", "hod2bios.zip", "mie.zip", "jvs13551.zip",
+        "naomi.7z", "naomi2.7z", "awbios.7z", "hikaru.7z", "segasp.7z",
+    )
     private val AUTO_DISCOVERY_SUBDIRS = listOf(
         "CONSOLES/Sega Dreamcast",
         "HANDHELDS/Sega VMU",
@@ -190,6 +204,52 @@ object RomRepository {
         return null
     }
 
+    private fun collectLocalSheetReferencedTracks(files: List<File>): Pair<Set<String>, Boolean> {
+        val refs = HashSet<String>()
+        var hasDiscSheet = false
+        for (f in files) {
+            val ext = f.extension.lowercase()
+            if (ext != "gdi" && ext != "cue") continue
+            hasDiscSheet = true
+            val text = runCatching { f.readText() }.getOrNull() ?: continue
+            val parsed = if (ext == "cue") parseCueReferencedFiles(text) else parseGdiReferencedFiles(text)
+            for (r in parsed) {
+                val base = r.replace('\\', '/').substringAfterLast('/').lowercase()
+                if (base.isNotBlank()) refs.add(base)
+            }
+        }
+        return refs to hasDiscSheet
+    }
+
+    private fun collectDocumentSheetReferencedTracks(context: Context, namedFiles: List<Pair<DocumentFile, String>>): Pair<Set<String>, Boolean> {
+        val refs = HashSet<String>()
+        var hasDiscSheet = false
+        for ((doc, cname) in namedFiles) {
+            val ext = cname.substringAfterLast('.', "").lowercase()
+            if (ext != "gdi" && ext != "cue") continue
+            hasDiscSheet = true
+            val text = runCatching {
+                context.contentResolver.openInputStream(doc.uri)?.use { readHeaderBytes(it, HEADER_INSPECT_BYTES).toString(Charsets.UTF_8) }
+            }.getOrNull() ?: continue
+            val parsed = if (ext == "cue") parseCueReferencedFiles(text) else parseGdiReferencedFiles(text)
+            for (r in parsed) {
+                val base = r.replace('\\', '/').substringAfterLast('/').lowercase()
+                if (base.isNotBlank()) refs.add(base)
+            }
+        }
+        return refs to hasDiscSheet
+    }
+
+    private fun isSuppressedTrackOrBios(fileName: String, ext: String, referencedTracks: Set<String>, hasDiscSheet: Boolean): Boolean {
+        val lowName = fileName.lowercase()
+        if (lowName in IGNORED_BIOS_FILES) return true
+        if (ext in TRACK_DATA_EXTENSIONS && lowName in referencedTracks) return true
+        if (hasDiscSheet && (ext == "raw" || (ext == "bin" && TRACK_FILE_NAME_REGEX.matches(lowName)))) return true
+        return false
+    }
+
+    private val TRACK_FILE_NAME_REGEX = Regex("""(?i).*(?:track\s*\d+|_track\d+)\.(bin|raw)$""")
+
     private fun scanLocalDir(
         context: Context,
         dir: File,
@@ -200,14 +260,23 @@ object RomRepository {
     ) {
         if (depth > 8) return
         val children = dir.listFiles() ?: return
-        for (child in children) {
-            if (child.isDirectory) {
-                scanLocalDir(context, child, existingByUri, out, depth + 1, forceRescan)
-                continue
-            }
+        val files = children.filter { it.isFile }
+        val dirs = children.filter { it.isDirectory }
+        val archiveStems = files
+            .filter { it.extension.lowercase() in ARCHIVE_EXTENSIONS }
+            .mapTo(HashSet()) { it.nameWithoutExtension.lowercase() }
+        val (referencedTracks, hasDiscSheet) = collectLocalSheetReferencedTracks(files)
+
+        for (sub in dirs) {
+            // Skip MAME CHD subfolders belonging to a parent arcade .zip/.7z in this directory
+            if (sub.name.lowercase() in archiveStems) continue
+            scanLocalDir(context, sub, existingByUri, out, depth + 1, forceRescan)
+        }
+        for (child in files) {
             val name = child.name
             val ext = name.substringAfterLast('.', "").lowercase()
             if (ext !in ROM_EXTENSIONS && ext !in ARCHIVE_EXTENSIONS) continue
+            if (isSuppressedTrackOrBios(name, ext, referencedTracks, hasDiscSheet)) continue
             val uri = Uri.fromFile(child)
             val uriStr = uri.toString()
             val isArchive = ext in ARCHIVE_EXTENSIONS
@@ -247,14 +316,29 @@ object RomRepository {
     ) {
         if (depth > 8) return
         val children = dir.listFiles()
+        val namedFiles = ArrayList<Pair<DocumentFile, String>>()
+        val namedDirs = ArrayList<Pair<DocumentFile, String>>()
         for (child in children) {
             val childName = child.name ?: continue
             if (child.isDirectory) {
-                scanDocumentDir(context, child, existingByUri, out, depth + 1, forceRescan)
-                continue
+                namedDirs.add(child to childName)
+            } else {
+                namedFiles.add(child to childName)
             }
+        }
+        val archiveStems = namedFiles
+            .filter { (_, n) -> n.substringAfterLast('.', "").lowercase() in ARCHIVE_EXTENSIONS }
+            .mapTo(HashSet()) { (_, n) -> n.substringBeforeLast('.').lowercase() }
+        val (referencedTracks, hasDiscSheet) = collectDocumentSheetReferencedTracks(context, namedFiles)
+
+        for ((sub, subName) in namedDirs) {
+            if (subName.lowercase() in archiveStems) continue
+            scanDocumentDir(context, sub, existingByUri, out, depth + 1, forceRescan)
+        }
+        for ((child, childName) in namedFiles) {
             val ext = childName.substringAfterLast('.', "").lowercase()
             if (ext !in ROM_EXTENSIONS && ext !in ARCHIVE_EXTENSIONS) continue
+            if (isSuppressedTrackOrBios(childName, ext, referencedTracks, hasDiscSheet)) continue
 
             val uriStr = child.uri.toString()
             val isArchive = ext in ARCHIVE_EXTENSIONS
@@ -292,25 +376,51 @@ object RomRepository {
     ): RomEntry? {
         val name = fileNameHint ?: resolveFileName(context, uri)
         val ext = name.substringAfterLast('.', "").lowercase()
-        val info = if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
-            NativeCore.inspectRomFile(uri.path!!)
+        var reportedSize = 0L
+        val info = (if (ext in ARCHIVE_EXTENSIONS) {
+            val inspectedArchive = runCatching { inspectArchiveHeader(context, uri, name, ext) }.getOrNull() ?: return null
+            val (bytes, innerName, archSize) = inspectedArchive
+            reportedSize = archSize
+            val decodedPath = runCatching { Uri.decode(uri.path ?: "") }.getOrDefault(uri.path ?: "")
+            val virtualName = if (innerName.equals(name, ignoreCase = true)) {
+                "$decodedPath/$name"
+            } else {
+                "$decodedPath/$name/$innerName"
+            }
+            NativeCore.inspectRomBuffer(bytes, virtualName)
+        } else if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
+            val localFile = File(uri.path!!)
+            reportedSize = localFile.length()
+            NativeCore.inspectRomFile(localFile.absolutePath)
         } else {
-            val romBytesPair = runCatching { extractRomBytes(context, uri, name, ext) }.getOrNull() ?: return null
-            val (bytes, innerName) = romBytesPair
-            NativeCore.inspectRomBuffer(bytes, "${uri.path ?: ""}/$innerName")
-        } ?: return null
+            reportedSize = runCatching { DocumentFile.fromSingleUri(context, uri)?.length() ?: 0L }.getOrDefault(0L)
+            val head = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    readHeaderBytes(stream, HEADER_INSPECT_BYTES)
+                }
+            }.getOrNull() ?: return null
+            if (head.isEmpty()) return null
+            val decodedPath = runCatching { Uri.decode(uri.path ?: "") }.getOrDefault(uri.path ?: "")
+            NativeCore.inspectRomBuffer(head, "$decodedPath/$name")
+        }) ?: return null
         if (info.platform == NativeCore.PLATFORM_NONE) return null
+
+        val finalTitle = if (ext in ARCHIVE_EXTENSIONS) {
+            name.substringBeforeLast('.').ifBlank { info.title.ifBlank { name } }
+        } else {
+            info.title.ifBlank { name.substringBeforeLast('.') }
+        }
 
         return RomEntry(
             uriString = uri.toString(),
             fileName = name,
-            internalTitle = info.title.ifBlank { name.substringBeforeLast('.') },
+            internalTitle = finalTitle,
             platform = info.platform,
             gameCode = info.gameCode,
             region = resolveNormalizedRomRegion(info.region, name),
             crc32 = info.crc32,
             md5 = info.md5,
-            romSize = info.romSize,
+            romSize = if (reportedSize > 0L) reportedSize else info.romSize,
             hwFlags = info.hwFlags,
             discIndex = info.discIndex,
             discCount = info.discCount,
@@ -353,15 +463,18 @@ object RomRepository {
         if (ext !in ARCHIVE_EXTENSIONS && uri.scheme == "content") {
             val outFile = File(cacheDir, safeBase)
             context.contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(outFile).use { output -> input.copyTo(output) }
+                FileOutputStream(outFile).use { output -> input.copyTo(output, bufferSize = 256 * 1024) }
             } ?: return@withContext null
+            if (ext in setOf("gdi", "cue", "m3u", "lst")) {
+                stageSafSheetSiblings(context, uri, outFile, ext, cacheDir)
+            }
             return@withContext outFile
         }
         // Arcade platforms (Naomi, Naomi 2, Atomiswave, Hikaru, System SP) use full multi-ROM .zip/.7z intact
         if (isArcade) {
             val outFile = File(cacheDir, safeBase)
             context.contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(outFile).use { output -> input.copyTo(output) }
+                FileOutputStream(outFile).use { output -> input.copyTo(output, bufferSize = 256 * 1024) }
             } ?: return@withContext null
             stageArcadeParentAndBiosZips(context, uri, cacheDir)
             return@withContext outFile
@@ -370,12 +483,7 @@ object RomRepository {
             val unpacked = unpackDreamcastArchiveToDir(context, uri, rom.fileName, ext)
             if (unpacked != null) return@withContext unpacked
         }
-        val pair = runCatching { extractRomBytes(context, uri, rom.fileName, ext) }.getOrNull() ?: return@withContext null
-        val (bytes, innerName) = pair
-        val safeName = innerName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val outFile = File(cacheDir, safeName)
-        FileOutputStream(outFile).use { it.write(bytes) }
-        outFile
+        extractSingleArchiveEntryToDir(context, uri, rom.fileName, ext, cacheDir)
     }
 
     private val ARCADE_BIOS_ZIPS = listOf(
@@ -465,6 +573,79 @@ object RomRepository {
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .distinct()
             .toList()
+
+    internal fun parseGdiReferencedFiles(gdiText: String): List<String> {
+        val out = LinkedHashSet<String>()
+        val quoted = Regex(""""([^"]+)"""")
+        for (line in gdiText.lineSequence()) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
+            val parts = trimmed.split(Regex("""\s+"""))
+            if (parts.size < 5) continue
+            val q = quoted.find(trimmed)
+            val fileToken = if (q != null) q.groupValues[1].trim() else parts[4].trim()
+            if (fileToken.isNotEmpty()) out.add(fileToken)
+        }
+        return out.toList()
+    }
+
+    internal fun parseLstReferencedFiles(lstText: String): List<String> {
+        val out = LinkedHashSet<String>()
+        for (line in lstText.lineSequence()) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("[")) continue
+            val cand = trimmed.substringAfter('=', trimmed).trim().trim('"')
+            val ext = cand.substringAfterLast('.', "").lowercase()
+            if (ext in setOf("bin", "dat", "rom", "ic", "chd")) {
+                out.add(cand)
+            }
+        }
+        return out.toList()
+    }
+
+    private fun stageSafSheetSiblings(
+        context: Context,
+        sheetUri: Uri,
+        sheetFile: File,
+        sheetExt: String,
+        targetDir: File,
+        visitedNames: MutableSet<String> = HashSet(),
+    ) {
+        if (!visitedNames.add(sheetFile.name.lowercase())) return
+        val parentDoc = runCatching {
+            com.stormdream.emulator.sgw.RomFileReplacementManager.findSafParentDirectory(context, sheetUri)
+        }.getOrNull() ?: return
+        val text = runCatching { sheetFile.readText() }.getOrNull() ?: return
+        val refs = when (sheetExt) {
+            "cue" -> parseCueReferencedFiles(text)
+            "gdi" -> parseGdiReferencedFiles(text)
+            "m3u" -> parseM3uReferencedFiles(text)
+            "lst" -> parseLstReferencedFiles(text)
+            else -> emptyList()
+        }
+        if (refs.isEmpty()) return
+
+        val wantedByBase = refs.map { it.replace('\\', '/').substringAfterLast('/') }.associateBy { it.lowercase() }
+        val siblings = runCatching { parentDoc.listFiles().toList() }.getOrDefault(emptyList())
+        for (child in siblings) {
+            val cname = child.name ?: continue
+            if (child.isDirectory) continue
+            val low = cname.lowercase()
+            if (low !in wantedByBase) continue
+            val dst = File(targetDir, cname)
+            if (!dst.isFile || dst.length() == 0L) {
+                runCatching {
+                    context.contentResolver.openInputStream(child.uri)?.use { input ->
+                        FileOutputStream(dst).use { output -> input.copyTo(output, bufferSize = 256 * 1024) }
+                    }
+                }
+            }
+            val childExt = cname.substringAfterLast('.', "").lowercase()
+            if (childExt in setOf("gdi", "cue") && dst.isFile) {
+                stageSafSheetSiblings(context, child.uri, dst, childExt, targetDir, visitedNames)
+            }
+        }
+    }
 
     private fun unpackDreamcastArchiveToDir(
         context: Context,
@@ -569,10 +750,36 @@ object RomRepository {
         }.getOrNull()
     }
 
-    private fun extractRomBytes(context: Context, uri: Uri, name: String, ext: String): Pair<ByteArray, String>? {
+    private fun readHeaderBytes(stream: InputStream, maxBytes: Int = HEADER_INSPECT_BYTES): ByteArray {
+        val buf = ByteArray(maxBytes)
+        var total = 0
+        while (total < buf.size) {
+            val rd = stream.read(buf, total, buf.size - total)
+            if (rd <= 0) break
+            total += rd
+        }
+        return if (total == buf.size) buf else buf.copyOf(total)
+    }
+
+    private fun openRomInputStream(context: Context, uri: Uri): InputStream? =
+        if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
+            runCatching { FileInputStream(File(uri.path!!)) }.getOrNull()
+        } else {
+            context.contentResolver.openInputStream(uri)
+        }
+
+    private fun resolveArchiveFileSize(context: Context, uri: Uri): Long =
+        if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
+            File(uri.path!!).length()
+        } else {
+            runCatching { DocumentFile.fromSingleUri(context, uri)?.length() ?: 0L }.getOrDefault(0L)
+        }
+
+    private fun inspectArchiveHeader(context: Context, uri: Uri, name: String, ext: String): Triple<ByteArray, String, Long>? {
+        val archiveFileSize = resolveArchiveFileSize(context, uri)
         if (ext == "zip") {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                ZipInputStream(stream).use { zis ->
+            openRomInputStream(context, uri)?.use { stream ->
+                ZipInputStream(stream.buffered()).use { zis ->
                     var entryCount = 0
                     var singleBinBytes: ByteArray? = null
                     var singleBinName: String? = null
@@ -580,37 +787,58 @@ object RomRepository {
                         val entry = zis.nextEntry ?: break
                         if (entry.isDirectory) continue
                         entryCount++
-                        val eExt = entry.name.substringAfterLast('.', "").lowercase()
-                        val innerBase = entry.name.substringAfterLast('/')
-                        if (eExt in VMU_EXTENSIONS || eExt in SINGLE_DISC_EXTENSIONS || eExt in DISC_SHEET_EXTENSIONS) {
-                            return zis.readBytes() to innerBase
+                        val innerBase = entry.name.replace('\\', '/').substringAfterLast('/')
+                        val eExt = innerBase.substringAfterLast('.', "").lowercase()
+                        if (eExt in VMU_EXTENSIONS) {
+                            val bytes = readHeaderBytes(zis, VMU_INSPECT_MAX_BYTES)
+                            if (bytes.isNotEmpty()) return Triple(bytes, innerBase, entry.size.coerceAtLeast(bytes.size.toLong()))
                         }
-                        if (entryCount == 1 && eExt == "bin" && entry.size in 1..(256 * 1024)) {
-                            singleBinBytes = zis.readBytes()
+                        if (eExt in DISC_SHEET_EXTENSIONS || eExt in SINGLE_DISC_EXTENSIONS) {
+                            val header = readHeaderBytes(zis, HEADER_INSPECT_BYTES)
+                            val payload = if (header.isNotEmpty()) header else innerBase.toByteArray()
+                            val sz = entry.size.takeIf { it > 0L } ?: archiveFileSize
+                            return Triple(payload, innerBase, sz)
+                        }
+                        if (entryCount == 1 && eExt == "bin" && entry.size in 1..VMU_INSPECT_MAX_BYTES) {
+                            singleBinBytes = readHeaderBytes(zis, VMU_INSPECT_MAX_BYTES)
                             singleBinName = innerBase
                         }
                     }
                     if (entryCount == 1 && singleBinBytes != null && singleBinName != null &&
                         !singleBinName.lowercase().contains("dc_")
                     ) {
-                        return singleBinBytes to singleBinName
+                        return Triple(singleBinBytes, singleBinName, singleBinBytes.size.toLong())
                     }
                 }
             }
-            // Arcade multi-ROM zip (Naomi / Naomi 2 / Atomiswave / Hikaru / System SP): return full zip intact
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                return stream.readBytes() to name
-            }
-            return null
+            val head = openRomInputStream(context, uri)?.use { readHeaderBytes(it, HEADER_INSPECT_BYTES) }
+                ?: return null
+            return if (head.isNotEmpty()) Triple(head, name, archiveFileSize) else null
         }
 
         if (ext == "7z") {
-            val tmpArchive = File.createTempFile("storm_dream_", ".7z", context.cacheDir)
+            var tmpArchive: File? = null
+            var pfd: android.os.ParcelFileDescriptor? = null
             try {
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    FileOutputStream(tmpArchive).use { output -> input.copyTo(output) }
-                } ?: return null
-                SevenZFile.builder().setFile(tmpArchive).get().use { sz ->
+                val szFile: SevenZFile? = if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
+                    SevenZFile.builder().setFile(File(uri.path!!)).get()
+                } else {
+                    pfd = runCatching { context.contentResolver.openFileDescriptor(uri, "r") }.getOrNull()
+                    if (pfd != null) {
+                        runCatching {
+                            SevenZFile.builder().setSeekableByteChannel(FileInputStream(pfd.fileDescriptor).channel).get()
+                        }.getOrNull()
+                    } else {
+                        null
+                    } ?: run {
+                        val tmp = File.createTempFile("storm_dream_hdr_", ".7z", context.cacheDir).also { tmpArchive = it }
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            FileOutputStream(tmp).use { output -> input.copyTo(output, bufferSize = 256 * 1024) }
+                        } ?: return null
+                        SevenZFile.builder().setFile(tmp).get()
+                    }
+                }
+                szFile?.use { sz ->
                     var entryCount = 0
                     var singleBinBytes: ByteArray? = null
                     var singleBinName: String? = null
@@ -618,45 +846,108 @@ object RomRepository {
                         val entry = sz.nextEntry ?: break
                         if (entry.isDirectory) continue
                         entryCount++
-                        val eExt = entry.name.substringAfterLast('.', "").lowercase()
-                        val innerBase = entry.name.substringAfterLast('/')
-                        if (eExt in VMU_EXTENSIONS || eExt in SINGLE_DISC_EXTENSIONS || eExt in DISC_SHEET_EXTENSIONS) {
-                            val bytes = ByteArray(entry.size.toInt())
-                            var offset = 0
-                            while (offset < bytes.size) {
-                                val rd = sz.read(bytes, offset, bytes.size - offset)
-                                if (rd <= 0) break
-                                offset += rd
-                            }
-                            return bytes to innerBase
+                        val innerBase = entry.name.replace('\\', '/').substringAfterLast('/')
+                        val eExt = innerBase.substringAfterLast('.', "").lowercase()
+                        if (eExt in VMU_EXTENSIONS) {
+                            val cap = entry.size.coerceIn(1L, VMU_INSPECT_MAX_BYTES.toLong()).toInt()
+                            val bytes = readSevenZEntryBounded(sz, cap)
+                            if (bytes.isNotEmpty()) return Triple(bytes, innerBase, entry.size.coerceAtLeast(bytes.size.toLong()))
                         }
-                        if (entryCount == 1 && eExt == "bin" && entry.size in 1..(256 * 1024)) {
-                            val bytes = ByteArray(entry.size.toInt())
-                            var offset = 0
-                            while (offset < bytes.size) {
-                                val rd = sz.read(bytes, offset, bytes.size - offset)
-                                if (rd <= 0) break
-                                offset += rd
-                            }
-                            singleBinBytes = bytes
+                        if (eExt in DISC_SHEET_EXTENSIONS || eExt in SINGLE_DISC_EXTENSIONS) {
+                            val cap = entry.size.coerceIn(1L, HEADER_INSPECT_BYTES.toLong()).toInt()
+                            val header = readSevenZEntryBounded(sz, cap)
+                            val payload = if (header.isNotEmpty()) header else innerBase.toByteArray()
+                            val szLen = entry.size.takeIf { it > 0L } ?: archiveFileSize
+                            return Triple(payload, innerBase, szLen)
+                        }
+                        if (entryCount == 1 && eExt == "bin" && entry.size in 1..VMU_INSPECT_MAX_BYTES) {
+                            singleBinBytes = readSevenZEntryBounded(sz, entry.size.toInt())
                             singleBinName = innerBase
                         }
                     }
                     if (entryCount == 1 && singleBinBytes != null && singleBinName != null &&
                         !singleBinName.lowercase().contains("dc_")
                     ) {
-                        return singleBinBytes to singleBinName
+                        return Triple(singleBinBytes, singleBinName, singleBinBytes.size.toLong())
                     }
                 }
-                // Arcade multi-ROM .7z fallback: return full archive intact
-                return tmpArchive.readBytes() to name
+                val head = openRomInputStream(context, uri)?.use { readHeaderBytes(it, HEADER_INSPECT_BYTES) }
+                    ?: return null
+                return if (head.isNotEmpty()) Triple(head, name, archiveFileSize) else null
+            } finally {
+                runCatching { pfd?.close() }
+                tmpArchive?.delete()
+            }
+        }
+
+        val head = openRomInputStream(context, uri)?.use { readHeaderBytes(it, HEADER_INSPECT_BYTES) } ?: return null
+        return if (head.isNotEmpty()) Triple(head, name, archiveFileSize) else null
+    }
+
+    private fun readSevenZEntryBounded(sz: SevenZFile, maxBytes: Int): ByteArray {
+        val buf = ByteArray(maxBytes)
+        var offset = 0
+        while (offset < buf.size) {
+            val rd = sz.read(buf, offset, buf.size - offset)
+            if (rd <= 0) break
+            offset += rd
+        }
+        return if (offset == buf.size) buf else buf.copyOf(offset)
+    }
+
+    private fun extractSingleArchiveEntryToDir(context: Context, uri: Uri, name: String, ext: String, destDir: File): File? {
+        if (ext == "zip") {
+            openRomInputStream(context, uri)?.use { stream ->
+                ZipInputStream(stream.buffered()).use { zis ->
+                    while (true) {
+                        val entry = zis.nextEntry ?: break
+                        if (entry.isDirectory) continue
+                        val innerBase = entry.name.replace('\\', '/').substringAfterLast('/')
+                        val eExt = innerBase.substringAfterLast('.', "").lowercase()
+                        if (eExt in VMU_EXTENSIONS || eExt in SINGLE_DISC_EXTENSIONS || eExt in DISC_SHEET_EXTENSIONS || eExt == "bin") {
+                            val outFile = File(destDir, innerBase.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+                            FileOutputStream(outFile).use { output -> zis.copyTo(output, bufferSize = 256 * 1024) }
+                            return outFile
+                        }
+                    }
+                }
+            }
+        } else if (ext == "7z") {
+            val tmpArchive = File.createTempFile("storm_dream_ext_", ".7z", context.cacheDir)
+            try {
+                openRomInputStream(context, uri)?.use { input ->
+                    FileOutputStream(tmpArchive).use { output -> input.copyTo(output, bufferSize = 256 * 1024) }
+                } ?: return null
+                SevenZFile.builder().setFile(tmpArchive).get().use { sz ->
+                    val buf = ByteArray(256 * 1024)
+                    while (true) {
+                        val entry = sz.nextEntry ?: break
+                        if (entry.isDirectory) continue
+                        val innerBase = entry.name.replace('\\', '/').substringAfterLast('/')
+                        val eExt = innerBase.substringAfterLast('.', "").lowercase()
+                        if (eExt in VMU_EXTENSIONS || eExt in SINGLE_DISC_EXTENSIONS || eExt in DISC_SHEET_EXTENSIONS || eExt == "bin") {
+                            val outFile = File(destDir, innerBase.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+                            FileOutputStream(outFile).use { fos ->
+                                while (true) {
+                                    val rd = sz.read(buf)
+                                    if (rd <= 0) break
+                                    fos.write(buf, 0, rd)
+                                }
+                            }
+                            return outFile
+                        }
+                    }
+                }
             } finally {
                 tmpArchive.delete()
             }
         }
-
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
-        return bytes to name
+        val safeBase = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val outFile = File(destDir, safeBase)
+        openRomInputStream(context, uri)?.use { input ->
+            FileOutputStream(outFile).use { output -> input.copyTo(output, bufferSize = 256 * 1024) }
+        } ?: return null
+        return outFile
     }
 
     fun getRomStorageKey(rom: RomEntry): String {

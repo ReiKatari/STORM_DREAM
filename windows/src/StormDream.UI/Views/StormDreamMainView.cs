@@ -447,7 +447,7 @@ public class StormDreamMainView : Grid
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType(DreamLoc.T("DialogRomFilterName")) { Patterns = ["*.chd", "*.cdi", "*.gdi", "*.cue", "*.m3u", "*.vms", "*.vmu", "*.dci", "*.lst", "*.zip", "*.7z"] },
+                new FilePickerFileType(DreamLoc.T("DialogRomFilterName")) { Patterns = ["*.chd", "*.cdi", "*.gdi", "*.cue", "*.m3u", "*.vms", "*.vmu", "*.dci", "*.lst", "*.dat", "*.elf", "*.iso", "*.mds", "*.mdf", "*.cso", "*.ccd", "*.nrg", "*.img", "*.zip", "*.7z"] },
                 FilePickerFileTypes.All
             ]
         });

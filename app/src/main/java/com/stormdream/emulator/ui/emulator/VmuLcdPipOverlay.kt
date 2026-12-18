@@ -30,27 +30,31 @@ import kotlin.math.roundToInt
 fun VmuLcdPipOverlay(
     vmuBitmap: ImageBitmap?,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     if (vmuBitmap == null) return
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(if (compact) 8.dp else 10.dp))
             .background(Color(0xD80A111B))
-            .border(1.2.dp, Color(0x8810B981), RoundedCornerShape(10.dp))
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .border(1.2.dp, Color(0x8810B981), RoundedCornerShape(if (compact) 8.dp else 10.dp))
+            .padding(horizontal = if (compact) 5.dp else 6.dp, vertical = if (compact) 3.dp else 5.dp),
     ) {
         Text(
             text = "VMU",
             color = Color(0xFF34D399),
             fontFamily = WatermelonMono,
-            fontSize = 8.sp,
+            fontSize = if (compact) 7.5.sp else 8.sp,
             fontWeight = FontWeight.Bold,
         )
         Box(
             modifier = Modifier
                 .padding(top = 2.dp)
-                .size(width = 78.dp, height = 52.dp)
+                .size(
+                    width = if (compact) 66.dp else 78.dp,
+                    height = if (compact) 44.dp else 52.dp,
+                )
                 .clip(RoundedCornerShape(4.dp))
                 .background(Color(0xFF7FA67B))
                 .border(1.dp, Color(0xFF064E3B), RoundedCornerShape(4.dp)),

@@ -1660,4 +1660,6 @@
     <string name="overlay_left_mode_arcade_lever">Palanca arcade de 8 direcciones</string>
     <string name="overlay_left_mode_arcade_floating">Stick arcade flotante</string>
     <string name="ctrl_gamepad_deadzone">Zona muerta del stick del mando</string>
+    <string name="library_sort_label">Ordenar</string>
+    <string name="library_sort_platform_chip">Por plataforma</string>
 </resources>

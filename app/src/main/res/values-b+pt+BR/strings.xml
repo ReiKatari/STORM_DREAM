@@ -1660,4 +1660,6 @@
     <string name="overlay_left_mode_arcade_lever">Alavanca arcade de 8 direções</string>
     <string name="overlay_left_mode_arcade_floating">Stick arcade flutuante</string>
     <string name="ctrl_gamepad_deadzone">Zona morta do analógico</string>
+    <string name="library_sort_label">Ordenar</string>
+    <string name="library_sort_platform_chip">Por plataforma</string>
 </resources>

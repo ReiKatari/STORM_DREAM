@@ -99,6 +99,24 @@
                 <data android:pathPattern=".*\.7Z" />
                 <data android:pathPattern=".*\.lst" />
                 <data android:pathPattern=".*\.LST" />
+                <data android:pathPattern=".*\.dat" />
+                <data android:pathPattern=".*\.DAT" />
+                <data android:pathPattern=".*\.elf" />
+                <data android:pathPattern=".*\.ELF" />
+                <data android:pathPattern=".*\.iso" />
+                <data android:pathPattern=".*\.ISO" />
+                <data android:pathPattern=".*\.mds" />
+                <data android:pathPattern=".*\.MDS" />
+                <data android:pathPattern=".*\.mdf" />
+                <data android:pathPattern=".*\.MDF" />
+                <data android:pathPattern=".*\.cso" />
+                <data android:pathPattern=".*\.CSO" />
+                <data android:pathPattern=".*\.ccd" />
+                <data android:pathPattern=".*\.CCD" />
+                <data android:pathPattern=".*\.nrg" />
+                <data android:pathPattern=".*\.NRG" />
+                <data android:pathPattern=".*\.img" />
+                <data android:pathPattern=".*\.IMG" />
             </intent-filter>
         </activity>
 

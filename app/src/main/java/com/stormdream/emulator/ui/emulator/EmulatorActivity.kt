@@ -88,6 +88,9 @@ import com.stormdream.emulator.ui.common.stormTopSystemBarPadding
 import com.stormdream.emulator.ui.emulator.overlay.LayoutEditorActivity
 import com.stormdream.emulator.ui.emulator.overlay.OverlayPickerDialog
 import com.stormdream.emulator.ui.emulator.overlay.VirtualGamepadOverlay
+import com.stormdream.emulator.ui.emulator.overlay.computeOverlayControlRects
+import com.stormdream.emulator.ui.emulator.overlay.computeDreamPortraitDockRect
+import com.stormdream.emulator.ui.emulator.overlay.computeDreamPortraitControlsTopPx
 import com.stormdream.emulator.ui.emulator.skin.ConsoleSkinOverlayView
 import com.stormdream.emulator.ui.emulator.skin.ConsoleSkinPickerDialog
 import com.stormdream.emulator.ui.emulator.skin.DreamSkinId
@@ -572,6 +575,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                         hideGameplayControls = hideGameplayForGamepad,
                         onSetFastForwardActive = { active -> applyFastForwardState(active) },
                         onSetRewindActive = { active -> applyRewindState(active) },
+                        screenRect = screenRect,
                     )
                     }
 
@@ -599,14 +603,62 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                     }
 
                     if (activeSystem == ConsoleSystem.DREAMCAST && coreCfg.showVmuPip) {
-                        VmuLcdPipOverlay(
-                            vmuBitmap = vmuLcdBitmapState.value,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .stormTopSystemBarPadding()
-                                .stormHorizontalSafePadding()
-                                .padding(top = 10.dp, end = 12.dp),
-                        )
+                        val isPortraitPip = hPx > wPx
+                        if (isPortraitPip) {
+                            val pipRects = remember(wPx, hPx, activeSystem, overlayProfile, vpSafeL, vpSafeT, vpSafeR, vpSafeB, vpDensity.density) {
+                                computeOverlayControlRects(
+                                    width = wPx.toFloat(),
+                                    height = hPx.toFloat(),
+                                    system = activeSystem,
+                                    profile = overlayProfile,
+                                    safeLeftPx = vpSafeL,
+                                    safeTopPx = vpSafeT,
+                                    safeRightPx = vpSafeR,
+                                    safeBottomPx = vpSafeB,
+                                    densityPx = vpDensity.density,
+                                )
+                            }
+                            val pipControlsTopPx = computeDreamPortraitControlsTopPx(activeSystem, overlayProfile, pipRects)
+                            val pipDockRect = computeDreamPortraitDockRect(
+                                screenRect = screenRect,
+                                controlsTopPx = pipControlsTopPx,
+                                viewportW = wPx.toFloat(),
+                                viewportH = hPx.toFloat(),
+                                safeLeftPx = vpSafeL,
+                                safeTopPx = vpSafeT,
+                                safeRightPx = vpSafeR,
+                                densityPx = vpDensity.density,
+                            )
+                            val dockBottom = if (coreCfg.showTouchControls && (!hideGameplayForGamepad || coreCfg.keepHotkeysOnGamepad)) {
+                                pipDockRect.bottom
+                            } else {
+                                screenRect.bottom
+                            }
+                            val vmuBelowHotkeys = true
+                            val vmuEstHeightPx = with(vpDensity) { 64.dp.toPx() }
+                            val vmuTopPx = (dockBottom + with(vpDensity) { 4.dp.toPx() })
+                                .coerceAtMost((pipControlsTopPx - vmuEstHeightPx - with(vpDensity) { 4.dp.toPx() }).coerceAtLeast(dockBottom + 2f))
+                            @Suppress("UNUSED_VARIABLE")
+                            val keepVmuBelowHotkeys = vmuBelowHotkeys
+                            VmuLcdPipOverlay(
+                                vmuBitmap = vmuLcdBitmapState.value,
+                                compact = true,
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = with(vpDensity) { vmuTopPx.toDp() }),
+                            )
+                        } else {
+                            val landscapeEndPad = if (coreCfg.showTouchControls && overlayProfile.showQuickStrip) 124.dp else 12.dp
+                            VmuLcdPipOverlay(
+                                vmuBitmap = vmuLcdBitmapState.value,
+                                compact = false,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .stormTopSystemBarPadding()
+                                    .stormHorizontalSafePadding()
+                                    .padding(top = 10.dp, end = landscapeEndPad),
+                            )
+                        }
                     }
 
                     if (coreCfg.showFpsCounter) {

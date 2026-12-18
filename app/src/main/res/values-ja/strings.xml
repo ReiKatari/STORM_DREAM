@@ -1660,4 +1660,6 @@
     <string name="overlay_left_mode_arcade_lever">8方向アーケードレバー</string>
     <string name="overlay_left_mode_arcade_floating">フローティングアーケードスティック</string>
     <string name="ctrl_gamepad_deadzone">ゲームパッドスティックデッドゾーン</string>
+    <string name="library_sort_label">並び替え</string>
+    <string name="library_sort_platform_chip">プラットフォーム別</string>
 </resources>

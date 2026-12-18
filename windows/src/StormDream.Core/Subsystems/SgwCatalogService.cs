@@ -189,7 +189,7 @@ public sealed class SgwCatalogService
     public const string PrimaryHost = "https://stormgamesworld.ru";
     public const string SgwHostname = "stormgamesworld.ru";
     public const string SgwFallbackIp = "87.255.6.63";
-    public const string UserAgentHeader = "STORM-DREAM/1.3.2 (Windows)";
+    public const string UserAgentHeader = "STORM-DREAM/1.3.3 (Windows)";
     public const int FallbackDreamcastId = 226;
     public const int FallbackVmuId = 650;
     public const int FallbackNaomiId = 239;
@@ -1688,7 +1688,7 @@ public sealed class SgwCatalogService
             }
             else
             {
-                if (finalExt is not (".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst" or ".bin" or ".zip" or ".7z"))
+                if (finalExt is not (".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst" or ".bin" or ".dat" or ".elf" or ".iso" or ".mds" or ".mdf" or ".cso" or ".ccd" or ".nrg" or ".img" or ".zip" or ".7z"))
                 {
                     finalExt = preferredExt;
                 }
@@ -1883,7 +1883,7 @@ public sealed class SgwCatalogService
             {
                 finalRomFileName = SanitizeFileName(baseFileName);
                 string ext = Path.GetExtension(finalRomFileName).ToLowerInvariant();
-                if (ext is not (".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst" or ".bin" or ".zip" or ".7z"))
+                if (ext is not (".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst" or ".bin" or ".dat" or ".elf" or ".iso" or ".mds" or ".mdf" or ".cso" or ".ccd" or ".nrg" or ".img" or ".zip" or ".7z"))
                 {
                     finalRomFileName = Path.GetFileNameWithoutExtension(finalRomFileName) + preferredExt;
                 }
@@ -2443,7 +2443,7 @@ public sealed class SgwCatalogService
                         .FirstOrDefault(f =>
                         {
                             string ext = Path.GetExtension(f).ToLowerInvariant();
-                            return ext is ".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst" or ".bin" && new FileInfo(f).Length > 128;
+                            return ext is ".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst" or ".bin" or ".dat" or ".elf" or ".iso" or ".mds" or ".mdf" or ".cso" or ".ccd" or ".nrg" or ".img" && new FileInfo(f).Length > 128;
                         });
                     if (!string.IsNullOrWhiteSpace(foundRom))
                     {
@@ -2483,7 +2483,7 @@ public sealed class SgwCatalogService
         {
             if (string.IsNullOrWhiteSpace(entry.Name) || entry.Length <= 0 || entry.Length > maxRomBytes) continue;
             string ext = Path.GetExtension(entry.Name).ToLowerInvariant();
-            if (ext is ".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst")
+            if (ext is ".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst" or ".dat" or ".elf" or ".iso" or ".mds" or ".mdf" or ".cso" or ".ccd" or ".nrg" or ".img")
             {
                 match = entry;
                 break;

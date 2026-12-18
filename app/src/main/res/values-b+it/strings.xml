@@ -1660,4 +1660,6 @@
     <string name="overlay_left_mode_arcade_lever">Leva arcade a 8 direzioni</string>
     <string name="overlay_left_mode_arcade_floating">Stick arcade fluttuante</string>
     <string name="ctrl_gamepad_deadzone">Zona morta stick gamepad</string>
+    <string name="library_sort_label">Ordina</string>
+    <string name="library_sort_platform_chip">Per piattaforma</string>
 </resources>

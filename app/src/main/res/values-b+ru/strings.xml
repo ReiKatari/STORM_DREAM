@@ -1660,4 +1660,6 @@
     <string name="overlay_left_mode_arcade_lever">8-поз. аркадный рычаг</string>
     <string name="overlay_left_mode_arcade_floating">Плавающий аркадный стик</string>
     <string name="ctrl_gamepad_deadzone">Мёртвая зона стика геймпада</string>
+    <string name="library_sort_label">Сортировка</string>
+    <string name="library_sort_platform_chip">По платформе</string>
 </resources>

@@ -1137,7 +1137,7 @@
     <string name="v870_favorites_star_label">★ 즐겨찾기</string>
     <string name="pref_cat_core_compiler">STORM CORE 및 STORM COMPILER</string>
     <string name="enable_storm_compiler">STORM COMPILER 사용</string>
-    <string name="enable_storm_compiler_summary">SIMD NEON/SSE2 그래픽/되감기 파이프라인, FastMem 캐시 및 SH-4 다이나렉 최적화</string>
+    <string name="enable_storm_compiler_summary">SIMD NEON/SSE2 그래픽/되감기 파이프라인, FastMem 캐시 및 STORM COMPILER 최적화</string>
     <string name="storm_compiler_mode_title">STORM COMPILER 모드</string>
     <string name="storm_compiler_mode_balanced">균형</string>
     <string name="storm_compiler_mode_performance">성능 (터보)</string>
@@ -1660,4 +1660,6 @@
     <string name="overlay_left_mode_arcade_lever">8방향 아케이드 레버</string>
     <string name="overlay_left_mode_arcade_floating">플로팅 아케이드 스틱</string>
     <string name="ctrl_gamepad_deadzone">게임패드 스틱 데드존</string>
+    <string name="library_sort_label">정렬</string>
+    <string name="library_sort_platform_chip">플랫폼별</string>
 </resources>

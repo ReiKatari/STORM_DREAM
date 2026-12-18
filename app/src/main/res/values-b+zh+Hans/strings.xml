@@ -1660,4 +1660,6 @@
     <string name="overlay_left_mode_arcade_lever">8向街机摇杆</string>
     <string name="overlay_left_mode_arcade_floating">浮动街机摇杆</string>
     <string name="ctrl_gamepad_deadzone">手柄摇杆死区</string>
+    <string name="library_sort_label">排序</string>
+    <string name="library_sort_platform_chip">按平台</string>
 </resources>

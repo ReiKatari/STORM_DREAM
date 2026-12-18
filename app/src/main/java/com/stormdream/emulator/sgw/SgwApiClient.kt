@@ -962,7 +962,12 @@ object SgwApiClient {
     }
 
     private fun resolveUrl(raw: String): String {
-        val trimmed = raw.trim().replace(" ", "%20")
+        val trimmed = raw.trim().let { u ->
+            val qIdx = u.indexOf('?')
+            val pathPart = if (qIdx >= 0) u.substring(0, qIdx) else u
+            val queryPart = if (qIdx >= 0) u.substring(qIdx) else ""
+            pathPart.replace(" ", "%20").replace("[", "%5B").replace("]", "%5D").replace("#", "%23") + queryPart.replace(" ", "%20")
+        }
         return if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
             trimmed
         } else {

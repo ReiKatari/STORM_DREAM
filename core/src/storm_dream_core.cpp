@@ -158,18 +158,36 @@ static FILE* storm_fopen_utf8(const char* path, const char* mode) {
     return std::fopen(path, mode);
 }
 
+static uint64_t get_file_size_64(const char* path) {
+    if (!path || !path[0]) return 0;
+    std::error_code ec;
+#ifdef _WIN32
+    int wlen = MultiByteToWideChar(CP_UTF8, 0, path, -1, nullptr, 0);
+    if (wlen > 0) {
+        std::wstring wpath(static_cast<size_t>(wlen), L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, path, -1, &wpath[0], wlen);
+        if (!wpath.empty() && wpath.back() == L'\0') wpath.pop_back();
+        uint64_t sz = std::filesystem::file_size(std::filesystem::path(wpath), ec);
+        if (!ec) return sz;
+    }
+#endif
+    uint64_t sz = std::filesystem::file_size(std::filesystem::path(path), ec);
+    return ec ? 0 : sz;
+}
+
 static bool read_file_bytes(const char* path, std::vector<uint8_t>& out, size_t max_bytes = 64u * 1024u * 1024u) {
     if (!path || !path[0]) return false;
+    uint64_t sz = get_file_size_64(path);
     FILE* f = storm_fopen_utf8(path, "rb");
     if (!f) return false;
-    std::fseek(f, 0, SEEK_END);
-    long sz = std::ftell(f);
-    if (sz <= 0) {
+    if (sz == 0) {
+        out.resize(std::min<size_t>(max_bytes, 65536u));
+        size_t got = std::fread(out.data(), 1, out.size(), f);
         std::fclose(f);
-        return false;
+        out.resize(got);
+        return got > 0;
     }
-    std::fseek(f, 0, SEEK_SET);
-    size_t to_read = std::min<size_t>(static_cast<size_t>(sz), max_bytes);
+    size_t to_read = static_cast<size_t>(std::min<uint64_t>(sz, static_cast<uint64_t>(max_bytes)));
     out.resize(to_read);
     size_t got = std::fread(out.data(), 1, to_read, f);
     std::fclose(f);
@@ -278,10 +296,15 @@ static int detect_dream_platform(const uint8_t* data, size_t size, const char* n
     }
     if (lower.find("system sp") != std::string::npos || lower.find("systemsp") != std::string::npos ||
         lower.find("segasp") != std::string::npos || lower.find("dinoking") != std::string::npos ||
-        lower.find("lovebery") != std::string::npos || lower.find("mushik") != std::string::npos ||
+        lower.find("dino4") != std::string::npos || lower.find("lovebery") != std::string::npos ||
+        lower.find("lovebero") != std::string::npos || lower.find("mushik") != std::string::npos ||
+        lower.find("mushi2k4") != std::string::npos || lower.find("mushi2k5") != std::string::npos ||
         lower.find("tetrist") != std::string::npos || lower.find("tetgiant") != std::string::npos ||
         lower.find("brickppl") != std::string::npos || lower.find("aminosan") != std::string::npos ||
-        lower.find("btlracer") != std::string::npos || lower.find("bingogal") != std::string::npos) {
+        lower.find("btlracer") != std::string::npos || lower.find("bingogal") != std::string::npos ||
+        lower.find("puyofev") != std::string::npos || lower.find("issun") != std::string::npos ||
+        lower.find("manpuku") != std::string::npos || lower.find("oekaki") != std::string::npos ||
+        lower.find("sankokushi") != std::string::npos || lower.find("zoids") != std::string::npos) {
         return STORM_PLATFORM_SYSTEM_SP;
     }
     if (lower.find("atomiswave") != std::string::npos || lower.find("awbios") != std::string::npos ||
@@ -291,7 +314,14 @@ static int detect_dream_platform(const uint8_t* data, size_t size, const char* n
         lower.find("ggisuka") != std::string::npos || lower.find("dolphin") != std::string::npos ||
         lower.find("rumblef") != std::string::npos || lower.find("samsptk") != std::string::npos ||
         lower.find("demofist") != std::string::npos || lower.find("kov7sprt") != std::string::npos ||
-        lower.find("ggx15") != std::string::npos) {
+        lower.find("ggx15") != std::string::npos || lower.find("xtrmhunt") != std::string::npos ||
+        lower.find("claychal") != std::string::npos || lower.find("ftspeed") != std::string::npos ||
+        lower.find("basschal") != std::string::npos || lower.find("dirtypig") != std::string::npos ||
+        lower.find("rangrmsn") != std::string::npos || lower.find("salmankt") != std::string::npos ||
+        lower.find("anmlbskt") != std::string::npos || lower.find("blokpong") != std::string::npos ||
+        lower.find("sprtshot") != std::string::npos || lower.find("maxspeed") != std::string::npos ||
+        lower.find("knightsv") != std::string::npos || lower.find("waidrive") != std::string::npos ||
+        lower.find("fstsocc") != std::string::npos) {
         return STORM_PLATFORM_ATOMISWAVE;
     }
     if (lower.find("naomi 2") != std::string::npos || lower.find("naomi2") != std::string::npos ||
@@ -303,7 +333,21 @@ static int detect_dream_platform(const uint8_t* data, size_t size, const char* n
         lower.find("wldrid") != std::string::npos) {
         return STORM_PLATFORM_NAOMI2;
     }
+    if (ext == ".cdi" || ext == ".chd" || ext == ".gdi" || ext == ".cue" || ext == ".m3u" ||
+        ext == ".elf" || ext == ".iso" || ext == ".mds" || ext == ".mdf" || ext == ".cso" ||
+        ext == ".ccd" || ext == ".nrg" || ext == ".img") {
+        if (lower.find("naomi") != std::string::npos && lower.find("dreamcast") == std::string::npos) {
+            return STORM_PLATFORM_NAOMI;
+        }
+        return STORM_PLATFORM_DREAMCAST;
+    }
     if (lower.find("naomi") != std::string::npos || ext == ".lst") {
+        return STORM_PLATFORM_NAOMI;
+    }
+    if (lower.find("dreamcast") != std::string::npos) {
+        return STORM_PLATFORM_DREAMCAST;
+    }
+    if (ext == ".dat") {
         return STORM_PLATFORM_NAOMI;
     }
     if (ext == ".zip" || ext == ".7z") {
@@ -1595,9 +1639,13 @@ STORM_DREAM_API void storm_dream_unload_rom(StormDreamContext* ctx) {
 
 STORM_DREAM_API int storm_dream_inspect_rom_file(const char* rom_path, StormDreamRomInfo* out_info) {
     if (!rom_path || !out_info) return -1;
+    uint64_t real_size = get_file_size_64(rom_path);
     std::vector<uint8_t> head;
     if (!read_file_bytes(rom_path, head, 1024u * 1024u)) return -1;
     fill_rom_info(head.data(), head.size(), rom_path, out_info);
+    if (real_size > 0) {
+        out_info->rom_size = static_cast<uint32_t>(std::min<uint64_t>(real_size, static_cast<uint64_t>(UINT32_MAX)));
+    }
     return 0;
 }
 

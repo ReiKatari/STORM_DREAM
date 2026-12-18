@@ -92,7 +92,7 @@ public sealed partial class DreamRomLibrary
 
     public DreamRomLibrary()
     {
-        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("STORM-DREAM/1.3.2 (Windows)");
+        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("STORM-DREAM/1.3.3 (Windows)");
         try
         {
             var initial = DreamSettingsStore.Load();
@@ -153,10 +153,19 @@ public sealed partial class DreamRomLibrary
         }
     }
 
+    private static readonly HashSet<string> s_ignoredBiosFiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "dc_boot.bin", "dc_flash.bin", "vmu_bios.bin",
+        "naomi.zip", "naomi2.zip", "awbios.zip", "hikaru.zip", "segasp.zip",
+        "airlbios.zip", "f355bios.zip", "f355dlx.zip", "hod2bios.zip", "mie.zip", "jvs13551.zip",
+        "naomi.7z", "naomi2.7z", "awbios.7z", "hikaru.7z", "segasp.7z",
+    };
+
     public static bool IsSupportedRomExtension(string filePath)
     {
         string ext = Path.GetExtension(filePath).ToLowerInvariant();
-        return ext is ".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst" or ".bin" or ".zip" or ".7z";
+        return ext is ".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst" or ".bin"
+            or ".dat" or ".elf" or ".iso" or ".mds" or ".mdf" or ".cso" or ".ccd" or ".nrg" or ".img" or ".zip" or ".7z";
     }
 
     public async Task ScanDirectoriesAsync(IEnumerable<string>? userFolders, CancellationToken ct = default)
@@ -187,12 +196,86 @@ public sealed partial class DreamRomLibrary
 
                 try
                 {
-                    var files = Directory.EnumerateFiles(dir, "*.*", SearchOption.AllDirectories)
-                        .Where(IsSupportedRomExtension);
+                    var allFiles = Directory.EnumerateFiles(dir, "*.*", SearchOption.AllDirectories)
+                        .Where(IsSupportedRomExtension)
+                        .ToList();
 
-                    foreach (string file in files)
+                    var dirTracks = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+                    var dirHasSheet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    var dirArchiveStems = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+                    foreach (string f in allFiles)
+                    {
+                        string parent = Path.GetDirectoryName(f) ?? string.Empty;
+                        string ext = Path.GetExtension(f).ToLowerInvariant();
+                        if (ext is ".zip" or ".7z")
+                        {
+                            if (!dirArchiveStems.TryGetValue(parent, out var stems))
+                            {
+                                stems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                                dirArchiveStems[parent] = stems;
+                            }
+                            stems.Add(Path.GetFileNameWithoutExtension(f));
+                        }
+                        if (ext is ".gdi" or ".cue")
+                        {
+                            dirHasSheet.Add(parent);
+                            if (!dirTracks.TryGetValue(parent, out var set))
+                            {
+                                set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                                dirTracks[parent] = set;
+                            }
+                            try
+                            {
+                                foreach (string line in File.ReadLines(f))
+                                {
+                                    string t = line.Trim();
+                                    if (string.IsNullOrEmpty(t) || t.StartsWith('#')) continue;
+                                    if (ext == ".cue")
+                                    {
+                                        var m = Regex.Match(t, @"(?i)FILE\s+(?:""([^""]+)""|(\S+))\s+");
+                                        if (m.Success)
+                                        {
+                                            string rf = (m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).Trim();
+                                            set.Add(Path.GetFileName(rf));
+                                        }
+                                    }
+                                    else
+                                    {
+                                        var qm = Regex.Match(t, @"""([^""]+)""");
+                                        if (qm.Success) set.Add(Path.GetFileName(qm.Groups[1].Value.Trim()));
+                                        else
+                                        {
+                                            var parts = t.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                                            if (parts.Length >= 5) set.Add(Path.GetFileName(parts[4].Trim()));
+                                        }
+                                    }
+                                }
+                            }
+                            catch { }
+                        }
+                    }
+
+                    foreach (string file in allFiles)
                     {
                         if (ct.IsCancellationRequested) break;
+                        string fname = Path.GetFileName(file);
+                        if (s_ignoredBiosFiles.Contains(fname)) continue;
+                        string parent = Path.GetDirectoryName(file) ?? string.Empty;
+                        string ext = Path.GetExtension(file).ToLowerInvariant();
+                        if (ext is ".bin" or ".raw" or ".img" or ".iso")
+                        {
+                            if (dirTracks.TryGetValue(parent, out var refs) && refs.Contains(fname)) continue;
+                            if (dirHasSheet.Contains(parent) && (ext == ".raw" || Regex.IsMatch(fname, @"(?i)(?:track\s*\d+|_track\d+)\.(bin|raw)$"))) continue;
+                        }
+                        string? grandParent = Path.GetDirectoryName(parent);
+                        string parentName = Path.GetFileName(parent);
+                        if (!string.IsNullOrEmpty(grandParent) &&
+                            dirArchiveStems.TryGetValue(grandParent, out var gpStems) &&
+                            gpStems.Contains(parentName))
+                        {
+                            continue;
+                        }
+
                         var rec = InspectRomFile(file);
                         if (rec != null)
                         {
@@ -245,7 +328,7 @@ public sealed partial class DreamRomLibrary
             foreach (var f in Directory.EnumerateFiles(tmp, "*.*", SearchOption.AllDirectories))
             {
                 string ext = Path.GetExtension(f).ToLowerInvariant();
-                if (ext is ".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst")
+                if (ext is ".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst" or ".dat" or ".elf" or ".iso" or ".mds" or ".mdf" or ".cso" or ".ccd" or ".nrg" or ".img")
                 {
                     romBytes = File.ReadAllBytes(f);
                     innerEntryName = Path.GetFileName(f);
@@ -258,11 +341,51 @@ public sealed partial class DreamRomLibrary
         return false;
     }
 
+    private static bool TryInspectArchiveHeader(string archivePath, out byte[] headerBytes, out string innerEntryName, out long fullSize)
+    {
+        headerBytes = [];
+        innerEntryName = string.Empty;
+        fullSize = 0;
+        if (string.IsNullOrWhiteSpace(archivePath) || !File.Exists(archivePath)) return false;
+        const int maxHeader = 65536;
+        if (Path.GetExtension(archivePath).Equals(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                using var archive = ZipFile.OpenRead(archivePath);
+                foreach (var entry in archive.Entries)
+                {
+                    if (string.IsNullOrEmpty(entry.Name) || entry.Length <= 0) continue;
+                    string ext = Path.GetExtension(entry.Name).ToLowerInvariant();
+                    if (ext is ".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst" or ".dat" or ".elf" or ".iso" or ".mds" or ".mdf" or ".cso" or ".ccd" or ".nrg" or ".img")
+                    {
+                        using var s = entry.Open();
+                        int cap = (int)Math.Min(entry.Length, ext is ".vms" or ".vmu" or ".dci" ? 262144 : maxHeader);
+                        byte[] buf = new byte[cap];
+                        int off = 0;
+                        while (off < buf.Length)
+                        {
+                            int rd = s.Read(buf, off, buf.Length - off);
+                            if (rd <= 0) break;
+                            off += rd;
+                        }
+                        if (off <= 0) return false;
+                        headerBytes = off == buf.Length ? buf : buf[..off];
+                        innerEntryName = Path.GetFileName(entry.Name);
+                        fullSize = entry.Length;
+                        return true;
+                    }
+                }
+            }
+            catch { }
+        }
+        return false;
+    }
+
     public static bool TryExtractRomFromZip(string zipPath, out byte[] romBytes, out string innerEntryName)
     {
         romBytes = [];
         innerEntryName = string.Empty;
-        const long maxRomBytes = 64L * 1024 * 1024;
 
         if (string.IsNullOrWhiteSpace(zipPath) || !File.Exists(zipPath)) return false;
 
@@ -272,9 +395,9 @@ public sealed partial class DreamRomLibrary
             ZipArchiveEntry? match = null;
             foreach (var entry in archive.Entries)
             {
-                if (string.IsNullOrEmpty(entry.Name) || entry.Length <= 0 || entry.Length > maxRomBytes) continue;
+                if (string.IsNullOrEmpty(entry.Name) || entry.Length <= 0) continue;
                 string ext = Path.GetExtension(entry.Name).ToLowerInvariant();
-                if (ext is ".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst")
+                if (ext is ".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".vms" or ".vmu" or ".dci" or ".lst" or ".dat" or ".elf" or ".iso" or ".mds" or ".mdf" or ".cso" or ".ccd" or ".nrg" or ".img")
                 {
                     match = entry;
                     break;
@@ -284,16 +407,8 @@ public sealed partial class DreamRomLibrary
             if (match == null) return false;
 
             using var stream = match.Open();
-            using var ms = new MemoryStream((int)Math.Min(match.Length, maxRomBytes));
-            byte[] buf = new byte[81920];
-            long total = 0;
-            int read;
-            while ((read = stream.Read(buf, 0, buf.Length)) > 0)
-            {
-                total += read;
-                if (total > maxRomBytes) return false;
-                ms.Write(buf, 0, read);
-            }
+            using var ms = new MemoryStream(match.Length is > 0 and < int.MaxValue ? (int)match.Length : 81920);
+            stream.CopyTo(ms, 81920);
 
             if (ms.Length == 0) return false;
             romBytes = ms.ToArray();
@@ -318,9 +433,11 @@ public sealed partial class DreamRomLibrary
 
         if (isZip)
         {
-            bool extOk = Path.GetExtension(filePath).Equals(".7z", StringComparison.OrdinalIgnoreCase)
+            bool is7z = Path.GetExtension(filePath).Equals(".7z", StringComparison.OrdinalIgnoreCase);
+            long fullEntrySize = 0;
+            bool extOk = is7z
                 ? TryExtractRomFrom7z(filePath, out byte[] romBytes, out string innerName)
-                : TryExtractRomFromZip(filePath, out romBytes, out innerName);
+                : TryInspectArchiveHeader(filePath, out romBytes, out innerName, out fullEntrySize);
 
             if (extOk)
             {
@@ -331,7 +448,7 @@ public sealed partial class DreamRomLibrary
                     {
                         int rc = NativeCoreBindings.storm_dream_inspect_rom_buffer(p, (nuint)romBytes.Length, $"{filePath}/{innerName}", &info);
                         ok = rc == 0 && info.platform != (int)StormPlatform.None;
-                        if (ok)
+                        if (ok && romBytes.Length <= 4 * 1024 * 1024)
                         {
                             byte* hbuf = stackalloc byte[33];
                             if (NativeCoreBindings.storm_dream_compute_ra_hash_buffer(p, (nuint)romBytes.Length, info.platform, hbuf) == 0)
@@ -344,6 +461,10 @@ public sealed partial class DreamRomLibrary
                 if (!ok && !TryInspectHeaderFallback(romBytes, $"{filePath}/{innerName}", out info))
                 {
                     return null;
+                }
+                if (fullEntrySize > 0)
+                {
+                    info.rom_size = (uint)Math.Min(fullEntrySize, uint.MaxValue);
                 }
             }
             else
@@ -449,10 +570,15 @@ public sealed partial class DreamRomLibrary
             plat = StormPlatform.Naomi;
             info.hw_flags |= (uint)StormHwFlags.ArcadeJvs;
         }
-        else if (ext is ".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u")
+        else if (ext is ".cdi" or ".chd" or ".gdi" or ".cue" or ".m3u" or ".elf" or ".iso" or ".mds" or ".mdf" or ".cso" or ".ccd" or ".nrg" or ".img")
         {
             plat = StormPlatform.Dreamcast;
             info.hw_flags |= (uint)(StormHwFlags.Vmu | StormHwFlags.VgaBox);
+        }
+        else if (ext == ".dat")
+        {
+            plat = lower.Contains("dreamcast") ? StormPlatform.Dreamcast : StormPlatform.Naomi;
+            info.hw_flags |= (uint)(plat == StormPlatform.Dreamcast ? (StormHwFlags.Vmu | StormHwFlags.VgaBox) : StormHwFlags.ArcadeJvs);
         }
         if (plat == StormPlatform.None) return false;
 

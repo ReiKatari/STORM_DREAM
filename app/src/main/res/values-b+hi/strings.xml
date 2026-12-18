@@ -1137,7 +1137,7 @@
     <string name="v870_favorites_star_label">★ पसंदीदा</string>
     <string name="pref_cat_core_compiler">STORM CORE और STORM COMPILER</string>
     <string name="enable_storm_compiler">STORM COMPILER सक्षम करें</string>
-    <string name="enable_storm_compiler_summary">SIMD NEON/SSE2 ग्राफिक्स और रिवाइंड पाइपलाइन, FastMem कैश और SH-4 डायनारेक ऑप्टिमाइज़र</string>
+    <string name="enable_storm_compiler_summary">SIMD NEON/SSE2 ग्राफिक्स और रिवाइंड पाइपलाइन, FastMem कैश और STORM COMPILER ऑप्टिमाइज़र</string>
     <string name="storm_compiler_mode_title">STORM COMPILER मोड</string>
     <string name="storm_compiler_mode_balanced">संतुलित</string>
     <string name="storm_compiler_mode_performance">प्रदर्शन (टर्बो)</string>
@@ -1660,4 +1660,6 @@
     <string name="overlay_left_mode_arcade_lever">8-वे आर्केड लीवर</string>
     <string name="overlay_left_mode_arcade_floating">फ़्लोटिंग आर्केड स्टिक</string>
     <string name="ctrl_gamepad_deadzone">गेमपैड स्टिक डेडज़ोन</string>
+    <string name="library_sort_label">क्रमबद्ध</string>
+    <string name="library_sort_platform_chip">प्लेटफॉर्म के अनुसार</string>
 </resources>
