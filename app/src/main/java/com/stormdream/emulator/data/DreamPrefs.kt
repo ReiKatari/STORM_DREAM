@@ -346,6 +346,8 @@ object DreamPrefs {
             vmuPalette = cfg.vmuPalette.coerceIn(0, 2),
             fsrQualityMode = cfg.fsrQualityMode.coerceIn(0, 5),
             rewindSpeed = cfg.rewindSpeed.coerceIn(0.5f, 4.0f),
+            audioLatencyMs = cfg.audioLatencyMs.coerceIn(6, 96),
+            audioStereoPanorama = cfg.audioStereoPanorama.coerceIn(0, 12),
             stormCompilerMode = if (cfg.enableStormCompiler) {
                 cfg.stormCompilerMode.coerceIn(NativeCore.COMPILER_LOW_LATENCY, NativeCore.COMPILER_AUTO)
             } else {
@@ -373,6 +375,18 @@ object DreamPrefs {
                     depth3dMode = 0,
                 )
             }
+        } else {
+            val skinEnabled = false
+            val bezelEnabled = false
+            if (!bezelEnabled) {
+                ConsoleSystem.entries.forEach { sys ->
+                    val cur = getOverlayProfile(sys)
+                    if (!cur.bezelStyle.equals("none", ignoreCase = true)) {
+                        saveOverlayProfile(sys, cur.copy(bezelStyle = "none"))
+                    }
+                }
+            }
+            updateCoreConfig { it.copy(consoleSkinEnabled = skinEnabled) }
         }
     }
 

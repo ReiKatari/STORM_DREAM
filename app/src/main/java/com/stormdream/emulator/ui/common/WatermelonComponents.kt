@@ -6,6 +6,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.material.DropdownMenu
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.animation.core.Spring
@@ -879,18 +881,26 @@ fun StormSettingsIconBadge(
     iconSize: Dp = 20.dp,
     modifier: Modifier = Modifier,
 ) {
+    val shape = RoundedCornerShape(11.dp)
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(11.dp))
-            .background(accent.copy(alpha = 0.14f))
-            .border(1.dp, accent.copy(alpha = 0.42f), RoundedCornerShape(11.dp)),
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        accent.copy(alpha = 0.28f),
+                        accent.copy(alpha = 0.14f),
+                    ),
+                ),
+            )
+            .border(1.dp, accent.copy(alpha = 0.55f), shape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = accent,
+            tint = lerp(accent, Color.White, 0.22f),
             modifier = Modifier.size(iconSize),
         )
     }

@@ -463,6 +463,9 @@ data class DreamCoreConfig(
     val keepHotkeysOnGamepad: Boolean = false,
     val fastForwardMode: String = FastForwardMode.TOGGLE.prefValue,
     val screenViewLocked: Boolean = false,
+    val audioStereoPanorama: Int = 0,
+    val tvCalibrationMode: String = "off",
+    val tvCalibrationAsBackground: Boolean = false,
 )
 
 enum class FastForwardMode(val prefValue: String) {

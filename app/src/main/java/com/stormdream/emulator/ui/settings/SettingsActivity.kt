@@ -80,6 +80,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material.icons.filled.Devices
+import com.stormdream.emulator.ui.common.isSoftwareKeyboardVisible
+import com.stormdream.emulator.ui.emulator.skin.UnifiedSkinBezelDialog
+import com.stormdream.emulator.ui.theme.StormTvCalibrationBackgroundLayer
+import com.stormdream.emulator.ui.theme.StormTvCalibrationFullscreenDialog
+import com.stormdream.emulator.ui.theme.TvCalibrationMode
+import com.stormdream.emulator.ui.theme.rememberStormBlockFocusCycle
+import com.stormdream.emulator.ui.theme.stormBlockFocusCycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -376,6 +387,9 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        if (isSoftwareKeyboardVisible(window?.decorView)) {
+            return super.dispatchGenericMotionEvent(ev)
+        }
         val action = awaitingActionState.value
         if (action != null && GamepadHotkeyHelper.isGamepadOrJoystick(ev.source)) {
             val encoded = GamepadHotkeyHelper.captureBindingFromMotion(ev, axisCaptureBaselines)
@@ -416,6 +430,7 @@ private enum class SettingsChoiceKind {
     VIDEO_FILTER,
     UPSCALER,
     AUDIO_LATENCY,
+    AUDIO_STEREO_PANORAMA,
     AUDIO_INTERP,
     RIGHT_STICK_MAPPING,
     PERIODIC_SAVE,
@@ -460,21 +475,34 @@ private fun SettingsScreen(
     val currentPage = remember(currentPageName) {
         runCatching { SettingsPage.valueOf(currentPageName) }.getOrDefault(SettingsPage.HOME)
     }
-    val pageContentFocus = remember { FocusRequester() }
+    val settingsFocusCycle = rememberStormBlockFocusCycle(2)
+    val pageContentFocus = settingsFocusCycle.blocks[1]
     val pageScrollState = rememberScrollState()
+    val scrollPosByPage = remember { mutableStateMapOf<String, Int>() }
+    var lastFocusedSettingKey by rememberSaveable { mutableStateOf<String?>(null) }
     val settingsView = LocalView.current
     val settingsCtx = LocalContext.current
     val settingsIsTv = remember(settingsCtx) { (((settingsCtx.getSystemService(android.content.Context.UI_MODE_SERVICE) as? android.app.UiModeManager)?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION) || settingsCtx.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) }
-    LaunchedEffect(currentPageName, settingsIsTv) {
-        runCatching { pageScrollState.scrollTo(0) }
-        val wantFocus = settingsIsTv || !settingsView.isInTouchMode || android.view.InputDevice.getDeviceIds().any { id -> val d = android.view.InputDevice.getDevice(id); d != null && !d.isVirtual && ((d.sources and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD || (d.sources and android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK) }
-        if (!wantFocus) return@LaunchedEffect
-        for (attempt in 0 until 6) {
-            withFrameNanos { }
-            val ok = runCatching { pageContentFocus.requestFocus(); true }.getOrDefault(false)
-            if (ok) break
-            kotlinx.coroutines.delay(30L)
+    val navigateToPage: (SettingsPage) -> Unit = { target ->
+        scrollPosByPage[currentPageName] = pageScrollState.value
+        currentPageName = target.name
+    }
+    val restoreFocusToPreference: suspend (String?) -> Unit = { _ ->
+        val wantFocus = settingsIsTv || !settingsView.isInTouchMode || android.view.InputDevice.getDeviceIds().any { id -> val dev = android.view.InputDevice.getDevice(id); dev != null && !dev.isVirtual && ((dev.sources and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD || (dev.sources and android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK) }
+        if (wantFocus) {
+            for (attempt in 0 until 6) {
+                withFrameNanos { }
+                val ok = runCatching { pageContentFocus.requestFocus(); true }.getOrDefault(false)
+                if (ok) break
+                kotlinx.coroutines.delay(30L)
+            }
         }
+    }
+    LaunchedEffect(currentPageName, settingsIsTv) {
+        val savedPos = scrollPosByPage[currentPageName] ?: 0
+        withFrameNanos { }
+        runCatching { pageScrollState.scrollTo(savedPos) }
+        restoreFocusToPreference(lastFocusedSettingKey)
     }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -487,7 +515,19 @@ private fun SettingsScreen(
         ConsoleSystem.entries.firstOrNull { it.name == controlsTabSystemName } ?: ConsoleSystem.DREAMCAST
     }
     var showVulkanDriverSheet by remember { mutableStateOf(false) }
+    var showUnifiedSkinBezelDialog by remember { mutableStateOf(false) }
+    var showTvCalibrationDialog by remember { mutableStateOf(false) }
     var activeChoiceDialog by remember { mutableStateOf<SettingsChoiceKind?>(null) }
+    LaunchedEffect(activeChoiceDialog, showUnifiedSkinBezelDialog, showTvCalibrationDialog) {
+        if (activeChoiceDialog == null && !showUnifiedSkinBezelDialog && !showTvCalibrationDialog) {
+            val savedPos = scrollPosByPage[currentPageName] ?: pageScrollState.value
+            withFrameNanos { }
+            runCatching { pageScrollState.scrollTo(savedPos) }
+            if (lastFocusedSettingKey != null) {
+                restoreFocusToPreference(lastFocusedSettingKey)
+            }
+        }
+    }
     var showResetAllConfirm by remember { mutableStateOf(false) }
     var foundUpdate by remember { mutableStateOf<DualMirrorUpdateBundle?>(null) }
     var activeProgressVersion by remember { mutableStateOf<String?>(null) }
@@ -561,10 +601,12 @@ private fun SettingsScreen(
             searchOpen = false
             searchQuery = ""
         } else if (currentPage == SettingsPage.GAMEPAD) {
+            scrollPosByPage[currentPageName] = pageScrollState.value
             currentPageName = SettingsPage.CONTROLS.name
         } else if (currentPage == SettingsPage.HOME) {
             onCloseActivity()
         } else {
+            scrollPosByPage[currentPageName] = pageScrollState.value
             currentPageName = SettingsPage.HOME.name
         }
     }
@@ -689,7 +731,9 @@ private fun SettingsScreen(
         SettingsSearchEntry(stringResource(R.string.nes_overscan_crop), stringResource(R.string.vid_cat_color_effects), stringResource(R.string.set_video_title), SettingsPage.VIDEO, Icons.Filled.AspectRatio),
         SettingsSearchEntry(stringResource(R.string.vid_shaders), stringResource(R.string.vid_shader_preset), stringResource(R.string.set_video_title), SettingsPage.VIDEO, Icons.Filled.Tune),
         SettingsSearchEntry(stringResource(R.string.vid_depth3d_mode_title), stringResource(R.string.vid_depth3d_section), stringResource(R.string.set_video_title), SettingsPage.VIDEO, Icons.Filled.Tune),
-        SettingsSearchEntry(stringResource(R.string.skin_title), controlsLiveSub, stringResource(R.string.set_controls_title), SettingsPage.CONTROLS, Icons.Filled.Devices),
+        SettingsSearchEntry(stringResource(R.string.skin_bezel_unified_title), stringResource(R.string.skin_bezel_unified_desc), stringResource(R.string.set_video_title), SettingsPage.VIDEO, Icons.Filled.Devices),
+        SettingsSearchEntry(stringResource(R.string.tv_calibration_title), stringResource(R.string.tv_calibration_desc), stringResource(R.string.set_video_title), SettingsPage.VIDEO, Icons.Filled.Tv),
+        SettingsSearchEntry(stringResource(R.string.audio_stereo_panorama_title), stringResource(R.string.audio_stereo_panorama_desc), stringResource(R.string.set_audio_title), SettingsPage.AUDIO, Icons.Filled.GraphicEq),
         SettingsSearchEntry(stringResource(R.string.aud_enable), audioLiveSub, stringResource(R.string.set_audio_title), SettingsPage.AUDIO, Icons.Filled.GraphicEq),
         SettingsSearchEntry(stringResource(R.string.aud_mute_ff), stringResource(R.string.aud_cat_output), stringResource(R.string.set_audio_title), SettingsPage.AUDIO, Icons.Filled.GraphicEq),
         SettingsSearchEntry(stringResource(R.string.aud_master), "${(cfg.masterVolume * 100).roundToInt()}%", stringResource(R.string.set_audio_title), SettingsPage.AUDIO, Icons.Filled.GraphicEq),
@@ -718,16 +762,31 @@ private fun SettingsScreen(
         SettingsSearchEntry(stringResource(R.string.about_credits_title), stringResource(R.string.set_about_title), stringResource(R.string.set_about_title), SettingsPage.ABOUT, Icons.Filled.Info),
     )
 
-    Column(
+    val tvCalModeBg = TvCalibrationMode.fromId(cfg.tvCalibrationMode)
+    val tvCalBgActive = cfg.tvCalibrationAsBackground && tvCalModeBg != TvCalibrationMode.OFF
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.bg),
+            .background(colors.bg)
+            .stormBlockFocusCycle(settingsFocusCycle),
     ) {
+        StormTvCalibrationBackgroundLayer(
+            mode = tvCalModeBg,
+            enabled = tvCalBgActive,
+            isDarkTheme = colors.isDark,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(if (tvCalBgActive) Color.Transparent else colors.bg),
+        ) {
         // 1:1 STORM DS Header (minHeight 64.dp, bg color, 24.dp green icon, 16.sp bold title, 11.sp text2 subtitle, Return to game pill, Search on HOME, 1.dp divider)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.bg)
+                .background(if (tvCalBgActive) colors.bg.copy(alpha = 0.72f) else colors.bg)
+                .focusRequester(settingsFocusCycle.blocks[0])
+                .focusGroup()
                 .stormTopSystemBarPadding(),
         ) {
             Row(
@@ -859,486 +918,67 @@ private fun SettingsScreen(
                     renderCategory(
                         stringResource(R.string.cat_emulation_hardware),
                         listOf(
-                            Triple(Icons.Filled.Memory, stringResource(R.string.set_system_title), systemLiveSub to { currentPageName = SettingsPage.SYSTEM.name }),
-                            Triple(Icons.Filled.Videocam, stringResource(R.string.set_video_title), videoLiveSub to { currentPageName = SettingsPage.VIDEO.name }),
-                            Triple(Icons.Filled.GraphicEq, stringResource(R.string.set_audio_title), audioLiveSub to { currentPageName = SettingsPage.AUDIO.name }),
-                            Triple(Icons.Filled.Gamepad, stringResource(R.string.set_controls_title), controlsLiveSub to { currentPageName = SettingsPage.CONTROLS.name }),
+                            Triple(Icons.Filled.Memory, stringResource(R.string.set_system_title), systemLiveSub to { navigateToPage(SettingsPage.SYSTEM) }),
+                            Triple(Icons.Filled.Videocam, stringResource(R.string.set_video_title), videoLiveSub to { navigateToPage(SettingsPage.VIDEO) }),
+                            Triple(Icons.Filled.GraphicEq, stringResource(R.string.set_audio_title), audioLiveSub to { navigateToPage(SettingsPage.AUDIO) }),
+                            Triple(Icons.Filled.Gamepad, stringResource(R.string.set_controls_title), controlsLiveSub to { navigateToPage(SettingsPage.CONTROLS) }),
                         ),
                     )
                     renderCategory(
                         stringResource(R.string.cat_features_tools),
                         listOf(
-                            Triple(Icons.Filled.EmojiEvents, stringResource(R.string.set_ra_title), raLiveSub to { currentPageName = SettingsPage.RETROACHIEVEMENTS.name }),
-                            Triple(Icons.Filled.Cable, stringResource(R.string.set_multiplayer_title), stringResource(R.string.set_multiplayer_summary) to { currentPageName = SettingsPage.MULTIPLAYER.name }),
+                            Triple(Icons.Filled.EmojiEvents, stringResource(R.string.set_ra_title), raLiveSub to { navigateToPage(SettingsPage.RETROACHIEVEMENTS) }),
+                            Triple(Icons.Filled.Cable, stringResource(R.string.set_multiplayer_title), stringResource(R.string.set_multiplayer_summary) to { navigateToPage(SettingsPage.MULTIPLAYER) }),
                         ),
                     )
                     renderCategory(
                         stringResource(R.string.cat_library_saves),
                         listOf(
-                            Triple(Icons.Filled.Folder, stringResource(R.string.set_library_title), libraryLiveSub to { currentPageName = SettingsPage.LIBRARY.name }),
-                            Triple(Icons.Filled.Description, stringResource(R.string.set_save_files), saveFilesLiveSub to { currentPageName = SettingsPage.SAVE_FILES.name }),
+                            Triple(Icons.Filled.Folder, stringResource(R.string.set_library_title), libraryLiveSub to { navigateToPage(SettingsPage.LIBRARY) }),
+                            Triple(Icons.Filled.Description, stringResource(R.string.set_save_files), saveFilesLiveSub to { navigateToPage(SettingsPage.SAVE_FILES) }),
                         ),
                     )
                     renderCategory(
                         stringResource(R.string.cat_interface_info),
                         listOf(
-                            Triple(Icons.Filled.Settings, stringResource(R.string.set_general_title), generalLiveSub to { currentPageName = SettingsPage.GENERAL.name }),
-                            Triple(Icons.Filled.Info, stringResource(R.string.set_about_title), aboutLiveSub to { currentPageName = SettingsPage.ABOUT.name }),
+                            Triple(Icons.Filled.Settings, stringResource(R.string.set_general_title), generalLiveSub to { navigateToPage(SettingsPage.GENERAL) }),
+                            Triple(Icons.Filled.Info, stringResource(R.string.set_about_title), aboutLiveSub to { navigateToPage(SettingsPage.ABOUT) }),
                         ),
                     )
                 }
 
                 SettingsPage.SYSTEM -> {
-                    val compilerCaps = remember {
-                        Triple(
-                            NativeCore.CORE_BRAND_NAME,
-                            NativeCore.COMPILER_BRAND_NAME,
-                            DreamPrefs.detectedPrimaryAbi,
-                        )
-                    }
-
-                    StormDsPreferenceCategory(stringResource(R.string.pref_cat_core_compiler))
-                    StormDsPreferenceCard(
-                        title = "${compilerCaps.first} \u2022 ${compilerCaps.second}",
-                        summary = stringResource(R.string.storm_core_status_fmt, compilerCaps.third, DreamPrefs.detectedTotalRamMb),
-                    )
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.enable_storm_compiler),
-                        summary = stringResource(R.string.enable_storm_compiler_summary),
-                        checked = cfg.enableStormCompiler,
-                        onCheckedChange = { enabled ->
-                            DreamPrefs.updateCoreConfig { cur ->
-                                val nextMode = if (enabled) {
-                                    cur.stormCompilerMode.coerceIn(NativeCore.COMPILER_LOW_LATENCY, NativeCore.COMPILER_AUTO)
-                                } else {
-                                    NativeCore.COMPILER_ACCURACY
-                                }
-                                cur.copy(enableStormCompiler = enabled, stormCompilerMode = nextMode)
-                            }
-                        },
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.storm_compiler_mode_title),
-                        summary = compilerModeLabel,
-                        enabled = cfg.enableStormCompiler,
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.STORM_COMPILER_MODE },
-                    )
-
-                    val activeOpt = DreamPrefs.getEffectiveOptimizationProfile()
-                    val activeOptLabel = stringResource(
-                        when (activeOpt) {
-                            NativeCore.OPT_LITE -> R.string.opt_lite
-                            NativeCore.OPT_PERFORMANCE -> R.string.opt_performance
-                            NativeCore.OPT_HIGH_ACCURACY -> R.string.opt_accuracy
-                            else -> R.string.opt_balanced
-                        },
-                    )
-                    val recLabel = if (DreamPrefs.isLowEndDevice) stringResource(R.string.opt_lite) else stringResource(R.string.opt_balanced)
-                    val deviceInfo = stringResource(R.string.opt_device_info_fmt, DreamPrefs.detectedPrimaryAbi, DreamPrefs.detectedTotalRamMb, recLabel)
-                    StormDsPreferenceCategory(stringResource(R.string.opt_profile_title))
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.opt_profile_title),
-                        summary = "$activeOptLabel \u2022 $deviceInfo",
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.OPTIMIZATION_PROFILE },
-                    )
-
-                    StormDsPreferenceCategory(stringResource(R.string.sys_cat_cpu))
-
-                    val raHardcoreLocked = RetroAchievementsClient.isLoggedIn() && RetroAchievementsClient.isHardcore()
-                    if (raHardcoreLocked) {
-                        StormDsPreferenceCard(
-                            title = stringResource(R.string.sys_overclock),
-                            summary = "${stringResource(R.string.set_overclock_hardcore)} - ${stringResource(R.string.ra_hardcore_blocked_overclock)}",
-                            enabled = false,
-                        )
-                    } else {
-                        StormDsSeekBarPreferenceCard(
-                            title = stringResource(R.string.sys_overclock),
-                            valueText = "${cfg.cpuOverclockPct}%",
-                            value = cfg.cpuOverclockPct.toFloat(),
-                            valueRange = 50f..400f,
-                            steps = 13,
-                            formatValue = { v -> "${((v / 25f).roundToInt() * 25).coerceIn(50, 400)}%" },
-                            onValueChangeFinished = { v ->
-                                val snapped = ((v / 25f).roundToInt() * 25).coerceIn(50, 400)
-                                DreamPrefs.updateCoreConfig { it.copy(cpuOverclockPct = snapped) }
-                            },
-                        )
-                    }
-
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.sys_frame_skip),
-                        summary = if (cfg.frameSkip == 0) stringResource(R.string.off_label) else "${cfg.frameSkip}",
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.FRAME_SKIP },
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.sys_run_ahead),
-                        summary = if (cfg.runAheadFrames == 0) stringResource(R.string.off_label) else stringResource(R.string.unit_frames_short, cfg.runAheadFrames),
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.RUN_AHEAD },
-                    )
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.sys_rewind),
-                        checked = cfg.rewindEnabled,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(rewindEnabled = c) } },
-                    )
-                    if (cfg.rewindEnabled) {
-                        val rwLabel = if (cfg.rewindSpeed == 0.5f) "0.5x" else "${cfg.rewindSpeed.roundToInt()}x"
-                        StormDsPreferenceCard(
-                            title = stringResource(R.string.sys_rewind_speed),
-                            summary = rwLabel,
-                            onClick = { activeChoiceDialog = SettingsChoiceKind.REWIND_SPEED },
-                        )
-                    }
-                    val regionRes = when (cfg.regionMode) {
-                        NativeCore.REGION_NTSC -> R.string.nes_region_ntsc
-                        NativeCore.REGION_PAL -> R.string.nes_region_pal
-                                                else -> R.string.auto
-                    }
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.nes_region_title),
-                        summary = stringResource(regionRes),
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.CONSOLE_REGION },
-                    )
-
-                    StormDsPreferenceCategory(stringResource(R.string.sys_cat_bios))
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.dream_per_pixel_alpha),
-                        summary = stringResource(R.string.dream_per_pixel_alpha_sub),
-                        checked = cfg.perPixelAlpha,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(perPixelAlpha = c) } },
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.bios_vmu_label),
-                        summary = if (cfg.vmuBiosPath.isNotBlank()) {
-                            java.io.File(cfg.vmuBiosPath).name
-                        } else {
-                            stringResource(R.string.bios_fds_optional)
-                        },
-                        onClick = { onPickBios("vmu") },
-                        trailing = if (cfg.vmuBiosPath.isNotBlank()) {
-                            {
-                                IconButton(onClick = { DreamPrefs.updateCoreConfig { it.copy(vmuBiosPath = "") } }) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Close,
-                                        contentDescription = stringResource(R.string.reset),
-                                        tint = colors.red,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                        } else null,
+                    DreamSettingsSystemPage(
+                        cfg = cfg,
+                        colors = colors,
+                        compilerModeLabel = compilerModeLabel,
+                        onPickBios = onPickBios,
+                        onOpenChoice = { activeChoiceDialog = it },
                     )
                 }
 
                 SettingsPage.VIDEO -> {
-                    val rendererOptions = listOf(
-                        StormChoiceOption(title = "OpenGL", enabled = true),
-                        StormChoiceOption(title = "Vulkan", enabled = vkSupported),
-                    )
-                    val effectiveRendererIdx = if (cfg.graphicsBackend == 1 && vkSupported) 1 else 0
-                    val activeRendererSummary = rendererOptions[effectiveRendererIdx].title
-
-                    StormDsPreferenceCategory(stringResource(R.string.vid_renderer_section))
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.vid_renderer_title),
-                        summary = activeRendererSummary,
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.RENDERER },
-                    )
-
-                    val vkVer = gfxTelemetry.vulkanDeviceApi.ifBlank { gfxTelemetry.vulkanInstanceApi }.ifBlank { "1.0" }
-                    val glesSummary = stringResource(R.string.vid_min_gles_fmt, gfxTelemetry.glesVersion)
-                    val vkSummary = if (vkSupported) {
-                        stringResource(R.string.vid_min_vk_fmt, vkVer)
-                    } else {
-                        stringResource(R.string.vid_vk_not_supported)
-                    }
-                    StormDsPreferenceCard(
-                        title = vkGpuName.ifBlank { stringResource(R.string.vid_gpu_info_title) },
-                        summary = "$glesSummary \u2022 $vkSummary",
-                    )
-
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.vid_scale),
-                        summary = stringResource(R.string.vid_scale_native_res_fmt, cfg.resolutionScale, activeResDim),
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.RESOLUTION_SCALE },
-                    )
-
-                    if (vkSupported || cfg.graphicsBackend == 1) {
-                        StormDsPreferenceCategory(stringResource(R.string.vid_vulkan_driver_cat))
-                        val installedDrivers = DreamPrefs.installedVulkanDriversState.value
-                        val activeDriverObj = cfg.customVulkanDriverPath.takeIf { it.isNotBlank() }?.let { path ->
-                            com.stormdream.emulator.vulkandriver.VulkanDriverMetaHelper.findInstalledDriverByPath(path, installedDrivers)
-                        }
-                        val activeDriverSub = if (cfg.customVulkanDriverPath.isBlank()) {
-                            stringResource(R.string.vid_driver_active_system)
-                        } else {
-                            val name = activeDriverObj?.formattedDetailedLabel() ?: java.io.File(cfg.customVulkanDriverPath).name
-                            stringResource(R.string.vid_driver_active_custom_fmt, name)
-                        }
-                        StormDsPreferenceCard(
-                            title = stringResource(R.string.vk_mgr_title),
-                            summary = activeDriverSub,
-                            onClick = { showVulkanDriverSheet = true },
-                            trailing = if (cfg.customVulkanDriverPath.isNotBlank()) {
-                                {
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(colors.red.copy(alpha = 0.2f))
-                                            .clickable { VulkanDriverManager.setSystemDriver() }
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                                    ) {
-                                        Text(stringResource(R.string.reset), color = colors.red, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            } else {
-                                null
-                            },
-                        )
-                    }
-
-                    val upscalers = listOf(
-                        NativeCore.UPSCALE_NONE to stringResource(R.string.upscaler_nearest),
-                        NativeCore.UPSCALE_XBRZ to stringResource(R.string.upscaler_xbrz),
-                        NativeCore.UPSCALE_SCALE_EPX to stringResource(R.string.upscaler_scale2x),
-                        NativeCore.UPSCALE_MMPX to stringResource(R.string.upscaler_mmpx),
-                        NativeCore.UPSCALE_LCD_HD to stringResource(R.string.upscaler_lcd_hd),
-                        NativeCore.UPSCALE_CRT_HD to stringResource(R.string.upscaler_crt_hd),
-                    )
-                    val activeUpscalerLabel = upscalers.firstOrNull { it.first == cfg.upscaleMode }?.second
-                        ?: upscalers.first().second
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.vid_upscaler),
-                        summary = activeUpscalerLabel,
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.UPSCALER },
-                    )
-
-                    val aspectLabel = stringResource(
-                        when (cfg.aspectMode) {
-                            1 -> R.string.vid_aspect_int
-                            2 -> R.string.vid_aspect_full
-                            else -> R.string.vid_aspect_orig
-                        },
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.vid_aspect),
-                        summary = aspectLabel,
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.ASPECT_MODE },
-                    )
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.auto_skin_bezel_title),
-                        summary = stringResource(R.string.auto_skin_bezel_sub),
-                        checked = DreamPrefs.autoSkinBezelOrientationState.value,
-                        onCheckedChange = { DreamPrefs.setAutoSkinBezelOrientation(it) },
-                    )
-
-                    // AMD FSR 1/3, RCAS Sharpness & Frame Generation
-                    val activeTabSlangp = DreamPrefs.getOverlayProfile(shaderTabSystem).retroArchShaderPath
-                    val anySlangpPath = activeTabSlangp.ifBlank {
-                        ConsoleSystem.entries
-                            .map { DreamPrefs.getOverlayProfile(it).retroArchShaderPath }
-                            .firstOrNull { it.isNotBlank() }
-                            .orEmpty()
-                    }
-                    val clearAllSlangp: () -> Unit = {
-                        ConsoleSystem.entries.forEach { sys ->
-                            DreamPrefs.updateOverlayProfile(sys) { it.copy(retroArchShaderPath = "") }
-                        }
-                        runCatching { NativeCore.nativeSetRetroArchShader("") }
-                    }
-                    val interlock = computeVideoInterlockState(
+                    DreamSettingsVideoPage(
                         cfg = cfg,
-                        activeSlangpPath = anySlangpPath,
-                        effectiveFilter = cfg.videoFilter,
-                        isVulkan = cfg.graphicsBackend == 1,
+                        colors = colors,
+                        activeResDim = activeResDim,
                         displayRefreshHz = displayRefreshHz,
-                        fsrQualityMode = cfg.fsrQualityMode,
-                        fsrSharpness = cfg.fsrSharpness,
-                    )
-
-                    StormDsPreferenceCategory(stringResource(R.string.vid_fsr_section))
-                    if (interlock.hasActiveSlangp || interlock.isMaxPerformance || (interlock.isFsrFilter && interlock.isVulkan) || interlock.builtinFiltersLocked) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            VideoInterlockBanner(
-                                state = interlock,
-                                onClearSlangp = clearAllSlangp,
-                                onSwitchToBalanced = { applyBalancedProfile() },
-                            )
-                            if (interlock.builtinFiltersLocked) {
-                                InterlockInlineHint(
-                                    message = stringResource(R.string.video_interlock_locked_by_slangp),
-                                    actionLabel = stringResource(R.string.video_interlock_clear_slangp),
-                                    isWarning = true,
-                                    onAction = clearAllSlangp,
-                                )
-                            }
-                        }
-                    }
-
-                    val builtinFilters = listOf(
-                        NativeCore.FILTER_RGB_SUBPIXEL to R.string.filter_rgb_subpixel,
-                        NativeCore.FILTER_LCD_GRID to R.string.filter_lcd_grid,
-                        NativeCore.FILTER_SHARP_BILINEAR to R.string.filter_sharp_bilinear,
-                        NativeCore.FILTER_CRT_SCANLINES to R.string.filter_crt_scanlines,
-                        NativeCore.FILTER_XBRZ_LITE to R.string.filter_xbrz_lite,
-                        NativeCore.FILTER_NEAREST to R.string.filter_nearest,
-                        NativeCore.FILTER_BILINEAR to R.string.filter_bilinear,
-                        NativeCore.FILTER_FSR1 to R.string.filter_fsr1,
-                        NativeCore.FILTER_FSR3 to R.string.filter_fsr3,
-                    )
-                    val activeFilterRes = builtinFilters.firstOrNull { it.first == cfg.videoFilter }?.second
-                        ?: builtinFilters.first().second
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.vid_builtin_filter),
-                        summary = stringResource(activeFilterRes),
-                        enabled = !interlock.builtinFiltersLocked,
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.VIDEO_FILTER },
-                    )
-
-                    val fsrQualities = listOf(
-                        NativeCore.FSR_QUALITY_NATIVE to R.string.vid_fsr_q_native,
-                        NativeCore.FSR_QUALITY_SUPER_QUALITY to R.string.vid_fsr_q_super,
-                        NativeCore.FSR_QUALITY_QUALITY to R.string.vid_fsr_q_quality,
-                        NativeCore.FSR_QUALITY_BALANCED to R.string.vid_fsr_q_balanced,
-                        NativeCore.FSR_QUALITY_PERFORMANCE to R.string.vid_fsr_q_performance,
-                        NativeCore.FSR_QUALITY_ULTRA_PERFORMANCE to R.string.vid_fsr_q_ultra_perf,
-                    )
-                    val activeFsrQualityLabel = stringResource(
-                        fsrQualities.getOrElse(cfg.fsrQualityMode.coerceIn(0, 5)) { fsrQualities.first() }.second,
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.vid_fsr_quality),
-                        summary = if (interlock.fsrParamsLocked && !interlock.isFsrFilter) {
-                            "$activeFsrQualityLabel (${stringResource(R.string.fsr_interlock_requires_fsr)})"
-                        } else {
-                            activeFsrQualityLabel
-                        },
-                        enabled = !interlock.fsrParamsLocked,
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.FSR_QUALITY },
-                    )
-
-                    StormDsSeekBarPreferenceCard(
-                        title = stringResource(R.string.vid_fsr_sharpness),
-                        valueText = "${cfg.fsrSharpness.coerceIn(0, 100)}%",
-                        value = cfg.fsrSharpness.toFloat(),
-                        valueRange = 0f..100f,
-                        formatValue = { "${it.roundToInt().coerceIn(0, 100)}%" },
-                        enabled = !interlock.fsrParamsLocked,
-                        onValueChangeFinished = { v ->
-                            DreamPrefs.updateCoreConfig { it.copy(fsrSharpness = v.roundToInt().coerceIn(0, 100)) }
-                        },
-                    )
-
-                    val frameGenEnabled = !interlock.frameGenLocked
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.vid_frame_gen_title),
-                        summary = stringResource(
-                            if (interlock.frameGenLocked) R.string.video_interlock_frame_gen_locked_max_perf
-                            else R.string.vid_frame_gen_sub,
-                        ),
-                        checked = cfg.frameGenerationEnabled && frameGenEnabled,
-                        enabled = frameGenEnabled,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(frameGenerationEnabled = c) } },
-                    )
-                    if (interlock.showVulkanLowHzWarning) {
-                        Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                            InterlockInlineHint(
-                                message = stringResource(R.string.video_interlock_frame_gen_vulkan_hz_warn),
-                                isWarning = true,
-                            )
-                        }
-                    }
-
-                    // 3D Depth, Effects and Color
-                    val depthModeResList = listOf(
-                        R.string.vid_depth3d_mode_off,
-                        R.string.vid_depth3d_mode_gyro,
-                        R.string.vid_depth3d_mode_anaglyph,
-                        R.string.vid_depth3d_mode_sbs,
-                    )
-                    StormDsPreferenceCategory(stringResource(R.string.vid_depth3d_section))
-                    val depthLocked = cfg.consoleSkinEnabled || cfg.aspectMode == 2 || interlock.isMaxPerformance
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.vid_depth3d_mode_title),
-                        summary = if (depthLocked) stringResource(R.string.video_interlock_locked_by_skin) else stringResource(depthModeResList[cfg.depth3dMode.coerceIn(0, 3)]),
-                        enabled = !depthLocked,
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.DEPTH3D_MODE },
-                    )
-                    if (cfg.depth3dMode != 0) {
-                        StormDsPreferenceCard(
-                            title = stringResource(R.string.vid_depth3d_strength_title),
-                            summary = "${cfg.depth3dStrength}%",
-                            onClick = { activeChoiceDialog = SettingsChoiceKind.DEPTH3D_STRENGTH },
-                        )
-                    }
-
-                    StormDsPreferenceCategory(stringResource(R.string.vid_cat_color_effects))
-                    val ccModes = listOf(
-                        NativeCore.CC_DISABLED to R.string.cc_off,
-                        NativeCore.CC_CORRECT_CURVES to R.string.cc_curves,
-                        NativeCore.CC_MODERN_BALANCED to R.string.cc_modern_balanced,
-                        NativeCore.CC_MODERN_BOOST to R.string.cc_modern_boost,
-                        NativeCore.CC_REDUCE_CONTRAST to R.string.cc_reduce_contrast,
-                        NativeCore.CC_LOW_CONTRAST to R.string.cc_low_contrast,
-                        NativeCore.CC_MODERN_ACCURATE to R.string.cc_modern_accurate,
-                    )
-                    val activeCcRes = ccModes.firstOrNull { it.first == cfg.colorCorrectionMode }?.second
-                        ?: R.string.cc_off
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.vid_color_correction_title),
-                        summary = stringResource(activeCcRes),
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.COLOR_CORRECTION },
-                    )
-
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.dream_widescreen_hack),
-                        summary = stringResource(R.string.dream_widescreen_hack_sub),
-                        checked = cfg.widescreenHack,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(widescreenHack = c) } },
-                    )
-
-                    // RetroArch Shaders (clean STORM DS list cards)
-                    StormDsPreferenceCategory(stringResource(R.string.vid_shaders))
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.vid_shaders),
-                        summary = stringResource(if (librashaderReady) R.string.set_librashader_active else R.string.set_librashader_fallback),
-                    )
-                    StormIconDropdown(
-                        options = ConsoleSystem.entries.map { sys ->
-                            StormDropdownOption(
-                                value = sys,
-                                label = sys.label,
-                                iconRes = SgwPlatformIcons.iconResForSystem(sys),
-                            )
-                        },
-                        selectedValue = shaderTabSystem,
-                        onSelect = { shaderTabSystem = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                    val activeShaderPath = DreamPrefs.getOverlayProfile(shaderTabSystem).retroArchShaderPath
-                    val matchedPreset = shaderPresets.firstOrNull { it.path == activeShaderPath }
-                    val activeShaderPresetLabel = when {
-                        matchedPreset != null && matchedPreset.displayNameRes != 0 -> stringResource(matchedPreset.displayNameRes)
-                        matchedPreset != null -> matchedPreset.displayName
-                        activeShaderPath.isNotBlank() -> java.io.File(activeShaderPath).nameWithoutExtension
-                        else -> stringResource(R.string.off_label)
-                    }
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.vid_shader_preset),
-                        summary = activeShaderPresetLabel,
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.SHADER_PRESET },
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.vid_import_shader),
-                        summary = if (activeShaderPath.isNotBlank()) java.io.File(activeShaderPath).name else ".slangp",
-                        onClick = { onImportShader(shaderTabSystem) },
+                        gfxTelemetry = gfxTelemetry,
+                        librashaderReady = librashaderReady,
+                        shaderPresets = shaderPresets,
+                        shaderTabSystem = shaderTabSystem,
+                        vkSupported = vkSupported,
+                        vkGpuName = vkGpuName,
+                        currentPageName = currentPageName,
+                        pageScrollState = pageScrollState,
+                        scrollPosByPage = scrollPosByPage,
+                        onImportShader = onImportShader,
+                        onShaderTabSystemChange = { shaderTabSystem = it },
+                        onOpenChoice = { activeChoiceDialog = it },
+                        onOpenTvCalibration = { showTvCalibrationDialog = true },
+                        onOpenUnifiedSkinBezel = { showUnifiedSkinBezelDialog = true },
+                        onOpenVulkanDriverSheet = { showVulkanDriverSheet = true },
+                        onLastFocusedChange = { lastFocusedSettingKey = it },
                     )
                 }
 
@@ -1364,10 +1004,33 @@ private fun SettingsScreen(
                             DreamPrefs.updateCoreConfig { it.copy(masterVolume = (v / 100f).coerceIn(0f, 1.5f)) }
                         },
                     )
+                    val latencySummary = when (cfg.audioLatencyMs) {
+                        6 -> stringResource(R.string.audio_latency_6ms)
+                        12 -> stringResource(R.string.audio_latency_12ms)
+                        else -> stringResource(R.string.aud_latency_ms_fmt, cfg.audioLatencyMs)
+                    }
                     StormDsPreferenceCard(
                         title = stringResource(R.string.aud_latency_title),
-                        summary = stringResource(R.string.aud_latency_ms_fmt, cfg.audioLatencyMs),
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.AUDIO_LATENCY },
+                        summary = latencySummary,
+                        onClick = {
+                            lastFocusedSettingKey = "audio_latency"
+                            scrollPosByPage[currentPageName] = pageScrollState.value
+                            activeChoiceDialog = SettingsChoiceKind.AUDIO_LATENCY
+                        },
+                    )
+                    val stereoPanoSummary = if (cfg.audioStereoPanorama <= 0) {
+                        stringResource(R.string.audio_stereo_panorama_off)
+                    } else {
+                        stringResource(R.string.audio_stereo_panorama_level, cfg.audioStereoPanorama.coerceIn(1, 12))
+                    }
+                    StormDsPreferenceCard(
+                        title = stringResource(R.string.audio_stereo_panorama_title),
+                        summary = stereoPanoSummary,
+                        onClick = {
+                            lastFocusedSettingKey = "audio_stereo_panorama"
+                            scrollPosByPage[currentPageName] = pageScrollState.value
+                            activeChoiceDialog = SettingsChoiceKind.AUDIO_STEREO_PANORAMA
+                        },
                     )
                     val interpLabel = stringResource(
                         when (cfg.audioInterpMode) {
@@ -1401,187 +1064,15 @@ private fun SettingsScreen(
                 }
 
                 SettingsPage.CONTROLS -> {
-                    val selectedSys = controlsTabSystem
-                    val ov = DreamPrefs.getOverlayProfile(selectedSys)
-                    val sectionTitleRes = when (selectedSys) {
-                        ConsoleSystem.DREAMCAST -> R.string.ctrl_section_dreamcast
-                        ConsoleSystem.VMU -> R.string.ctrl_section_vmu
-                        ConsoleSystem.NAOMI -> R.string.ctrl_section_naomi
-                        ConsoleSystem.NAOMI2 -> R.string.ctrl_section_naomi2
-                        ConsoleSystem.ATOMISWAVE -> R.string.ctrl_section_atomiswave
-                        ConsoleSystem.HIKARU -> R.string.ctrl_section_hikaru
-                        ConsoleSystem.SYSTEM_SP -> R.string.ctrl_section_system_sp
-                    }
-                    StormDsPreferenceCategory(stringResource(R.string.ctrl_select_console))
-                    StormIconDropdown(
-                        options = ConsoleSystem.entries.map { sys ->
-                            StormDropdownOption(
-                                value = sys,
-                                label = sys.label,
-                                iconRes = SgwPlatformIcons.iconResForSystem(sys),
-                            )
-                        },
-                        selectedValue = selectedSys,
-                        onSelect = { controlsTabSystemName = it.name },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-
-                    StormDsPreferenceCategory(stringResource(sectionTitleRes))
-                    val autoSkinBezel = DreamPrefs.autoSkinBezelOrientationState.value
-                    val bezelIsActive = !ov.bezelStyle.equals("none", ignoreCase = true)
-                    val skinLocked = (!autoSkinBezel && bezelIsActive) || cfg.aspectMode == 2 || cfg.depth3dMode != 0
-                    val bezelLocked = (!autoSkinBezel && cfg.consoleSkinEnabled) || cfg.aspectMode == 2
-                    if (bezelIsActive) {
-                        InterlockInlineHint(
-                            message = stringResource(R.string.video_interlock_locked_by_bezel),
-                            actionLabel = stringResource(R.string.video_interlock_disable_bezel),
-                            isWarning = true,
-                            onAction = { DreamPrefs.updateOverlayProfile(selectedSys) { it.copy(bezelStyle = "none") } },
-                        )
-                    } else if (cfg.consoleSkinEnabled) {
-                        InterlockInlineHint(
-                            message = stringResource(R.string.video_interlock_locked_by_skin),
-                            actionLabel = stringResource(R.string.video_interlock_disable_skin),
-                            isWarning = false,
-                            onAction = { DreamPrefs.setConsoleSkinEnabled(false) },
-                        )
-                    }
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.auto_skin_bezel_title),
-                        summary = stringResource(R.string.auto_skin_bezel_sub),
-                        checked = autoSkinBezel,
-                        onCheckedChange = { DreamPrefs.setAutoSkinBezelOrientation(it) },
-                    )
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.ctrl_skin_enabled),
-                        summary = if (skinLocked) stringResource(R.string.video_interlock_locked_by_bezel) else stringResource(R.string.ctrl_skin_enabled_sub),
-                        checked = cfg.consoleSkinEnabled && (autoSkinBezel || !bezelIsActive),
-                        enabled = !skinLocked,
-                        onCheckedChange = { c ->
-                            DreamPrefs.setConsoleSkinEnabled(c)
-                            if (c) {
-                                if (!autoSkinBezel) {
-                                    DreamPrefs.updateOverlayProfile(selectedSys) { it.copy(bezelStyle = "none") }
-                                }
-                                if (cfg.aspectMode == 2 || cfg.depth3dMode != 0) {
-                                    DreamPrefs.updateCoreConfig { it.copy(aspectMode = if (it.aspectMode == 2) 0 else it.aspectMode, depth3dMode = 0) }
-                                }
-                            }
-                        },
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.ctrl_screen_fmt, selectedSys.label),
-                        summary = if (ov.portraitScreen.useCustom || ov.landscapeScreen.useCustom) stringResource(R.string.screen_preset_custom) else stringResource(R.string.auto),
-                        onClick = { onOpenLayoutEditor(selectedSys) },
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.ctrl_skin_fmt, selectedSys.label),
-                        summary = if (skinLocked) {
-                            stringResource(R.string.video_interlock_locked_by_bezel)
-                        } else if (!cfg.consoleSkinEnabled) {
-                            stringResource(R.string.disabled)
-                        } else {
-                            "${Skin3DRepository.displayLabel(context, selectedSys, DreamPrefs.getSkinKey(selectedSys))} (${DreamPrefs.getSkinDimming(selectedSys)}%)"
-                        },
-                        enabled = !skinLocked,
-                        onClick = { skinDialogSystem = selectedSys },
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.ctrl_bezel_fmt, selectedSys.label),
-                        summary = if (bezelLocked) {
-                            stringResource(R.string.video_interlock_locked_by_skin)
-                        } else {
-                            stringResource(SystemBezelStyle.fromKey(ov.bezelStyle).labelRes)
-                        },
-                        enabled = !bezelLocked,
-                        onClick = { bezelDialogSystem = selectedSys },
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.ctrl_overlay_fmt, selectedSys.label),
-                        summary = ButtonThemeManager.resolve(ov.buttonStyle).localizedLabel(),
-                        onClick = { overlayDialogSystem = selectedSys },
-                    )
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.overlay_use_analog_stick),
-                        summary = stringResource(R.string.overlay_use_analog_stick_sub),
-                        checked = ov.useAnalogStick,
-                        onCheckedChange = { c -> DreamPrefs.updateOverlayProfile(selectedSys) { it.copy(useAnalogStick = c) } },
-                    )
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.overlay_show_right_stick),
-                        summary = stringResource(R.string.overlay_show_right_stick_sub),
-                        checked = ov.showRightStick,
-                        onCheckedChange = { c -> DreamPrefs.updateOverlayProfile(selectedSys) { it.copy(showRightStick = c) } },
-                    )
-                    if (ov.showRightStick) {
-                        val rMapLabel = when (com.stormdream.emulator.model.RightStickMapping.fromKey(ov.rightStickMapping)) {
-                            com.stormdream.emulator.model.RightStickMapping.DPAD -> R.string.rstick_map_dpad
-                            com.stormdream.emulator.model.RightStickMapping.AB_LR -> R.string.rstick_map_ab_lr
-                            com.stormdream.emulator.model.RightStickMapping.TURBO_AB -> R.string.rstick_map_turbo
-                            com.stormdream.emulator.model.RightStickMapping.HOTKEYS -> R.string.rstick_map_hotkeys
-                        }
-                        StormDsPreferenceCard(
-                            title = stringResource(R.string.overlay_right_stick_mapping),
-                            summary = stringResource(rMapLabel),
-                            onClick = { activeChoiceDialog = SettingsChoiceKind.RIGHT_STICK_MAPPING },
-                        )
-                    }
-
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.ctrl_show_touch_title),
-                        summary = stringResource(R.string.ctrl_show_touch_sub),
-                        checked = cfg.showTouchControls,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showTouchControls = c) } },
-                    )
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.ctrl_show_translate_title),
-                        summary = stringResource(R.string.ctrl_show_translate_sub),
-                        checked = cfg.showTranslateButton,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showTranslateButton = c) } },
-                    )
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.ctrl_hide_touch_gamepad_title),
-                        summary = stringResource(R.string.ctrl_hide_touch_gamepad_sub),
-                        checked = cfg.hideTouchOnGamepad,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(hideTouchOnGamepad = c) } },
-                    )
-                    if (cfg.hideTouchOnGamepad) {
-                        StormDsSwitchPreferenceCard(
-                            title = stringResource(R.string.keep_hotkeys_on_gamepad_title),
-                            summary = stringResource(R.string.keep_hotkeys_on_gamepad_sub),
-                            checked = cfg.keepHotkeysOnGamepad,
-                            onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(keepHotkeysOnGamepad = c) } },
-                        )
-                    }
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.screen_view_lock_title),
-                        summary = stringResource(R.string.screen_view_lock_summary),
-                        checked = cfg.screenViewLocked,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(screenViewLocked = c) } },
-                    )
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.ff_mode_hold_title),
-                        summary = stringResource(R.string.ff_mode_hold_sub),
-                        checked = cfg.fastForwardMode == com.stormdream.emulator.model.FastForwardMode.HOLD.prefValue,
-                        onCheckedChange = { hold ->
-                            DreamPrefs.updateCoreConfig {
-                                it.copy(fastForwardMode = if (hold) com.stormdream.emulator.model.FastForwardMode.HOLD.prefValue else com.stormdream.emulator.model.FastForwardMode.TOGGLE.prefValue)
-                            }
-                        },
-                    )
-
-                    StormDsPreferenceCategory(stringResource(R.string.ctrl_gamepad))
-                    StormDsPreferenceCard(
-                        title = "${stringResource(R.string.ctrl_gamepad)} - ${stringResource(R.string.input_player_1)}",
-                        summary = stringResource(R.string.ctrl_gamepad_sub),
-                        onClick = { onSelectPlayer(0); currentPageName = SettingsPage.GAMEPAD.name },
-                    )
-                    StormDsPreferenceCard(
-                        title = "${stringResource(R.string.ctrl_gamepad)} - ${stringResource(R.string.input_player_2)}",
-                        summary = stringResource(R.string.ctrl_gamepad_sub),
-                        onClick = { onSelectPlayer(1); currentPageName = SettingsPage.GAMEPAD.name },
+                    DreamSettingsControlsPage(
+                        cfg = cfg,
+                        controlsTabSystem = controlsTabSystem,
+                        onOpenLayoutEditor = onOpenLayoutEditor,
+                        onSelectPlayer = onSelectPlayer,
+                        onControlsTabSystemChange = { controlsTabSystemName = it.name },
+                        onOpenOverlayDialog = { overlayDialogSystem = it },
+                        onOpenChoice = { activeChoiceDialog = it },
+                        onOpenGamepadPage = { currentPageName = SettingsPage.GAMEPAD.name },
                     )
                 }
 
@@ -1635,140 +1126,13 @@ private fun SettingsScreen(
                 }
 
                 SettingsPage.LIBRARY -> {
-                    val romFolders = DreamPrefs.romFoldersState.value
-                    StormDsPreferenceCategory(stringResource(R.string.rom_folders_section))
-                    if (romFolders.isNotEmpty()) {
-                        val internalStorageLabel = stringResource(R.string.set_storage_internal)
-                        val sdStorageLabel = stringResource(R.string.set_storage_sd)
-                        romFolders.forEach { uriStr ->
-                            val (folderTitle, folderSubtitle) = remember(uriStr, internalStorageLabel, sdStorageLabel) {
-                                formatSafFolderLabel(uriStr, internalStorageLabel, sdStorageLabel)
-                            }
-                            StormDsPreferenceCard(
-                                title = folderTitle,
-                                summary = folderSubtitle,
-                                trailing = {
-                                    IconButton(
-                                        onClick = {
-                                            runCatching {
-                                                context.contentResolver.releasePersistableUriPermission(
-                                                    Uri.parse(uriStr),
-                                                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                                                )
-                                            }
-                                            DreamPrefs.removeRomFolder(uriStr)
-                                        },
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Delete,
-                                            contentDescription = stringResource(R.string.remove_rom_folder),
-                                            tint = colors.red,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                },
-                            )
-                        }
-                    }
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.add_rom_folder),
-                        summary = if (romFolders.isEmpty()) stringResource(R.string.rom_folders_empty) else stringResource(R.string.rom_folders_count_fmt, romFolders.size),
-                        onClick = { onAddRomFolder(null) },
-                    )
-                    val storageVolumes = remember(context) {
-                        com.stormdream.emulator.utils.RemovableStorageHelper.listStorageVolumes(context)
-                    }
-                    var showVolumeDialog by remember { mutableStateOf(false) }
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.storage_volumes_quick_title),
-                        summary = stringResource(R.string.storage_volumes_quick_summary),
-                        onClick = { showVolumeDialog = true },
-                    )
-                    if (showVolumeDialog) {
-                        val volOpts = storageVolumes.map { vol ->
-                            val kTitle = when (vol.kind) {
-                                com.stormdream.emulator.utils.StorageVolumeKind.INTERNAL -> stringResource(R.string.storage_volume_internal)
-                                com.stormdream.emulator.utils.StorageVolumeKind.MICRO_SD -> stringResource(R.string.storage_volume_microsd)
-                                com.stormdream.emulator.utils.StorageVolumeKind.USB_OTG -> stringResource(R.string.storage_volume_usb)
-                            }
-                            StormChoiceOption(title = kTitle, subtitle = vol.path)
-                        }
-                        StormSettingsChoiceDialog(
-                            title = stringResource(R.string.storage_volumes_quick_title),
-                            subtitle = stringResource(R.string.storage_volumes_quick_summary),
-                            icon = Icons.Filled.Folder,
-                            options = volOpts,
-                            selectedIndex = -1,
-                            onSelect = { idx ->
-                                showVolumeDialog = false
-                                storageVolumes.getOrNull(idx)?.let { onAddRomFolder(it.rootTreeUri) }
-                            },
-                            onDismiss = { showVolumeDialog = false },
-                        )
-                    }
-
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.sgw_direct_play_title),
-                        summary = stringResource(R.string.sgw_direct_play_sub),
-                        checked = cfg.sgwDirectPlayEnabled,
-                        onCheckedChange = { c -> DreamPrefs.setSgwDirectPlayEnabled(c) },
-                    )
-
-                    StormDsPreferenceCategory(stringResource(R.string.sec_covers))
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.toggle_libretro_covers),
-                        summary = stringResource(R.string.toggle_libretro_covers_sub),
-                        checked = cfg.showLibretroCovers,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showLibretroCovers = c) } },
-                    )
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.toggle_ra_covers),
-                        summary = stringResource(R.string.toggle_ra_covers_sub),
-                        checked = cfg.showRaCovers,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showRaCovers = c) } },
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.clear_cover_cache),
-                        summary = "Libretro + RetroAchievements",
-                        onClick = {
-                            val removed = BoxArtRepository.clearAllCachedCovers(context)
-                            DreamPrefs.coverCacheGenState.value++
-                            Toast.makeText(context, context.getString(R.string.toast_covers_cleared, removed), Toast.LENGTH_SHORT).show()
-                        },
-                    )
-
-                    StormDsPreferenceCategory(stringResource(R.string.sec_badges))
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.toggle_platform_badge),
-                        checked = cfg.showPlatformBadge,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showPlatformBadge = c) } },
-                    )
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.toggle_region_badge),
-                        checked = cfg.showRegionBadge,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showRegionBadge = c) } },
-                    )
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.toggle_hw_badges),
-                        checked = cfg.showHardwareBadges,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showHardwareBadges = c) } },
-                    )
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.toggle_ra_badge),
-                        checked = cfg.showRaBadge,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showRaBadge = c) } },
-                    )
-
-                    StormDsPreferenceCategory(stringResource(R.string.card_style_title))
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.card_style_title),
-                        summary = cardStyleLabel,
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.CARD_STYLE },
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.display_name_mode),
-                        summary = stringResource(if (cfg.romDisplayNameMode == 1) R.string.display_name_header else R.string.display_name_file),
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.DISPLAY_NAME },
+                    DreamSettingsLibraryPage(
+                        cfg = cfg,
+                        colors = colors,
+                        cardStyleLabel = cardStyleLabel,
+                        context = context,
+                        onAddRomFolder = onAddRomFolder,
+                        onOpenChoice = { activeChoiceDialog = it },
                     )
                 }
 
@@ -1864,144 +1228,17 @@ private fun SettingsScreen(
                 }
 
                 SettingsPage.ABOUT -> {
-                    val cleanCoreVer = runCatching { NativeCore.nativeVersion() }
-                        .getOrDefault(cleanAppVer)
-                        .trim()
-                        .removePrefix("v")
-                        .removePrefix("V")
-
-                    // 1. ABOUT section (matching pref_about.xml)
-                    StormDsPreferenceCategory(stringResource(R.string.set_about_title))
-                    StormDsPreferenceCard(
-                        title = "STORM DREAM",
-                        summary = stringResource(R.string.about_app_desc),
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.about_version_title),
-                        summary = "$cleanAppVer (${BuildConfig.VERSION_CODE}) | Core $cleanCoreVer",
-                    )
-                    val vkVerVal = gfxTelemetry.vulkanDeviceApi.ifBlank { gfxTelemetry.vulkanInstanceApi }.ifBlank { "1.0" }
-                    val vkApiDiag = if (vkSupported) {
-                        stringResource(R.string.vid_min_vk_fmt, vkVerVal)
-                    } else {
-                        stringResource(R.string.vid_vk_not_supported)
-                    }
-                    val glesApiDiag = stringResource(R.string.vid_min_gles_fmt, gfxTelemetry.glesVersion)
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.about_device_info_title),
-                        summary = "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}) | ${DreamPrefs.detectedPrimaryAbi} | ${DreamPrefs.detectedTotalRamMb} MB | $glesApiDiag | $vkApiDiag",
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.about_copy_diagnostics),
-                        summary = stringResource(R.string.about_copy_diagnostics_sub),
-                        onClick = {
-                            val diag = buildString {
-                                appendLine("App: STORM DREAM $cleanAppVer (${BuildConfig.VERSION_CODE})")
-                                appendLine("Core: $cleanCoreVer")
-                                appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}, API ${Build.VERSION.SDK_INT})")
-                                appendLine("ABI: ${DreamPrefs.detectedPrimaryAbi}, RAM: ${DreamPrefs.detectedTotalRamMb} MB")
-                                appendLine("GPU: ${vkGpuName.ifBlank { "Unknown" }}")
-                                appendLine("OpenGL: ${gfxTelemetry.glesVersion} (min 3.0), Vulkan: $vkApiDiag")
-                                appendLine("Renderer: ${if (cfg.graphicsBackend == 1 && vkSupported) "Vulkan" else "OpenGL"}, Librashader: $librashaderReady")
-                            }.trim()
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText("STORM DREAM Diagnostics", diag))
-                            Toast.makeText(context, context.getString(R.string.about_diagnostics_copied), Toast.LENGTH_SHORT).show()
-                        },
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.about_github_title),
-                        summary = "github.com/ReiKatari/STORM_DREAM",
-                        onClick = {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ReiKatari/STORM_DREAM")))
-                            }
-                        },
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.about_sgw_title),
-                        summary = stringResource(R.string.about_sgw_sub),
-                        onClick = {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://stormgamesworld.ru/programs?repo=STORM_DREAM")))
-                            }
-                        },
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.about_privacy_policy),
-                        summary = stringResource(R.string.about_privacy_policy_sub),
-                        onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://github.com/ReiKatari/STORM_DREAM/blob/main/PRIVACY_POLICY.md"),
-                                    ),
-                                )
-                            }
-                        },
-                    )
-
-                    // 2. UPDATES section (matching pref_about.xml category_updates)
-                    StormDsPreferenceCategory(stringResource(R.string.pref_cat_updates))
-                    val updateSourceLabel = when (cfg.updateSourcePref) {
-                        "storm" -> "STORM GAMES WORLD"
-                        "github" -> stringResource(R.string.update_source_github)
-                        else -> stringResource(R.string.update_source_auto)
-                    }
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.check_updates),
-                        summary = updateStatus ?: stringResource(R.string.check_updates_summary),
-                        icon = Icons.Filled.Refresh,
-                        onClick = { runManualUpdateCheck() },
-                    )
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.auto_check_updates),
-                        summary = stringResource(R.string.auto_check_updates_summary),
-                        checked = cfg.autoCheckUpdates,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(autoCheckUpdates = c) } },
-                    )
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.update_source_default),
-                        summary = updateSourceLabel,
-                        onClick = { activeChoiceDialog = SettingsChoiceKind.UPDATE_SOURCE },
-                    )
-                    StormDsSwitchPreferenceCard(
-                        title = stringResource(R.string.auto_check_game_updates),
-                        summary = stringResource(R.string.auto_check_game_updates_sub),
-                        checked = cfg.autoCheckGameUpdates,
-                        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(autoCheckGameUpdates = c) } },
-                    )
-
-                    // 3. CREDITS section (matching pref_about.xml credits category)
-                    StormDsPreferenceCategory(stringResource(R.string.about_cat_credits))
-                    val creditsList = listOf(
-                        "Flycast" to "GPL-2.0 - Dreamcast, Naomi, Naomi 2, Atomiswave, Hikaru & System SP emulation reference",
-                        "rcheevos" to "MIT - RetroAchievements runtime & memory evaluation",
-                        "Oboe" to "Apache-2.0 - Low-latency Android C++ audio engine",
-                        "librashader" to "MPL-2.0/GPL-3.0 - RetroArch .slangp shader runtime",
-                        "Coil" to "Apache-2.0 - Asynchronous box art image loading",
-                        "Jetpack Compose" to "Apache-2.0 - Declarative Material UI toolkit",
-                    )
-                    creditsList.forEach { (libName, desc) ->
-                        StormDsPreferenceCard(
-                            title = libName,
-                            summary = desc,
-                        )
-                    }
-                    StormDsPreferenceCard(
-                        title = stringResource(R.string.about_third_party_licenses),
-                        summary = stringResource(R.string.about_third_party_licenses_sub),
-                        onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://github.com/ReiKatari/STORM_DREAM/blob/main/THIRD_PARTY_LICENSES.md"),
-                                    ),
-                                )
-                            }
-                        },
+                    DreamSettingsAboutPage(
+                        cfg = cfg,
+                        cleanAppVer = cleanAppVer,
+                        context = context,
+                        gfxTelemetry = gfxTelemetry,
+                        librashaderReady = librashaderReady,
+                        updateStatus = updateStatus,
+                        vkGpuName = vkGpuName,
+                        vkSupported = vkSupported,
+                        onOpenChoice = { activeChoiceDialog = it },
+                        onRunManualUpdateCheck = runManualUpdateCheck,
                     )
                 }
             }
@@ -2010,10 +1247,11 @@ private fun SettingsScreen(
         // STORM DS Identical Bottom-Centered Circular Back Button Footer (NO divider above it)
         StormBottomBackBar(
             onBack = handleBack,
-            backgroundColor = colors.bg,
+            backgroundColor = if (tvCalBgActive) colors.bg.copy(alpha = 0.72f) else colors.bg,
             showDivider = false,
             applyNavigationBarPadding = true,
         )
+        }
     }
 
     if (searchOpen) {
@@ -2030,6 +1268,52 @@ private fun SettingsScreen(
                 searchOpen = false
                 searchQuery = ""
             },
+        )
+    }
+
+    if (showUnifiedSkinBezelDialog) {
+        UnifiedSkinBezelDialog(
+            initialSystem = ConsoleSystem.DREAMCAST,
+            onImportCustomBezel = onImportBezel,
+            onDismiss = { showUnifiedSkinBezelDialog = false },
+        )
+    }
+
+    if (showTvCalibrationDialog) {
+        val curTvMode = TvCalibrationMode.fromId(cfg.tvCalibrationMode)
+        val tvModeLabels = mapOf(
+            TvCalibrationMode.OFF to stringResource(R.string.tv_mode_off),
+            TvCalibrationMode.WHITE_SNOW to stringResource(R.string.tv_mode_white_snow),
+            TvCalibrationMode.UEIT to stringResource(R.string.tv_mode_ueit),
+            TvCalibrationMode.TIT_0249 to stringResource(R.string.tv_mode_tit_0249),
+            TvCalibrationMode.SMPTE to stringResource(R.string.tv_mode_smpte),
+            TvCalibrationMode.PM5544 to stringResource(R.string.tv_mode_pm5544),
+            TvCalibrationMode.EBU to stringResource(R.string.tv_mode_ebu),
+            TvCalibrationMode.FUBK to stringResource(R.string.tv_mode_fubk),
+            TvCalibrationMode.INDIAN_HEAD to stringResource(R.string.tv_mode_indian_head),
+        )
+        StormTvCalibrationFullscreenDialog(
+            initialMode = curTvMode,
+            backgroundEnabled = cfg.tvCalibrationAsBackground,
+            onSelectMode = { mode ->
+                DreamPrefs.updateCoreConfig { it.copy(tvCalibrationMode = mode.id) }
+            },
+            onToggleBackground = { enabled ->
+                DreamPrefs.updateCoreConfig { cur ->
+                    val nextMode = if (enabled && TvCalibrationMode.fromId(cur.tvCalibrationMode) == TvCalibrationMode.OFF) {
+                        TvCalibrationMode.WHITE_SNOW.id
+                    } else {
+                        cur.tvCalibrationMode
+                    }
+                    cur.copy(tvCalibrationAsBackground = enabled, tvCalibrationMode = nextMode)
+                }
+            },
+            onDismiss = { showTvCalibrationDialog = false },
+            modeLabel = { m -> tvModeLabels[m] ?: m.name },
+            titleText = stringResource(R.string.tv_calibration_title),
+            backgroundToggleLabel = stringResource(R.string.tv_calibration_bg_toggle),
+            hudHintText = stringResource(R.string.tv_calibration_hud_hint),
+            closeLabel = stringResource(R.string.close),
         )
     }
 
@@ -2147,6 +1431,944 @@ private fun SettingsScreen(
         )
     }
 }
+
+@Composable
+private fun DreamSettingsSystemPage(
+    cfg: com.stormdream.emulator.model.DreamCoreConfig,
+    colors: com.stormdream.emulator.ui.theme.WatermelonColors,
+    compilerModeLabel: String,
+    onPickBios: (String) -> Unit,
+    onOpenChoice: (SettingsChoiceKind) -> Unit,
+) {
+val compilerCaps = remember {
+    Triple(
+        NativeCore.CORE_BRAND_NAME,
+        NativeCore.COMPILER_BRAND_NAME,
+        DreamPrefs.detectedPrimaryAbi,
+    )
+}
+
+StormDsPreferenceCategory(stringResource(R.string.pref_cat_core_compiler))
+StormDsPreferenceCard(
+    title = "${compilerCaps.first} \u2022 ${compilerCaps.second}",
+    summary = stringResource(R.string.storm_core_status_fmt, compilerCaps.third, DreamPrefs.detectedTotalRamMb),
+)
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.enable_storm_compiler),
+    summary = stringResource(R.string.enable_storm_compiler_summary),
+    checked = cfg.enableStormCompiler,
+    onCheckedChange = { enabled ->
+        DreamPrefs.updateCoreConfig { cur ->
+            val nextMode = if (enabled) {
+                cur.stormCompilerMode.coerceIn(NativeCore.COMPILER_LOW_LATENCY, NativeCore.COMPILER_AUTO)
+            } else {
+                NativeCore.COMPILER_ACCURACY
+            }
+            cur.copy(enableStormCompiler = enabled, stormCompilerMode = nextMode)
+        }
+    },
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.storm_compiler_mode_title),
+    summary = compilerModeLabel,
+    enabled = cfg.enableStormCompiler,
+    onClick = { onOpenChoice(SettingsChoiceKind.STORM_COMPILER_MODE )},
+)
+
+val activeOpt = DreamPrefs.getEffectiveOptimizationProfile()
+val activeOptLabel = stringResource(
+    when (activeOpt) {
+        NativeCore.OPT_LITE -> R.string.opt_lite
+        NativeCore.OPT_PERFORMANCE -> R.string.opt_performance
+        NativeCore.OPT_HIGH_ACCURACY -> R.string.opt_accuracy
+        else -> R.string.opt_balanced
+    },
+)
+val recLabel = if (DreamPrefs.isLowEndDevice) stringResource(R.string.opt_lite) else stringResource(R.string.opt_balanced)
+val deviceInfo = stringResource(R.string.opt_device_info_fmt, DreamPrefs.detectedPrimaryAbi, DreamPrefs.detectedTotalRamMb, recLabel)
+StormDsPreferenceCategory(stringResource(R.string.opt_profile_title))
+StormDsPreferenceCard(
+    title = stringResource(R.string.opt_profile_title),
+    summary = "$activeOptLabel \u2022 $deviceInfo",
+    onClick = { onOpenChoice(SettingsChoiceKind.OPTIMIZATION_PROFILE )},
+)
+
+StormDsPreferenceCategory(stringResource(R.string.sys_cat_cpu))
+
+val raHardcoreLocked = RetroAchievementsClient.isLoggedIn() && RetroAchievementsClient.isHardcore()
+if (raHardcoreLocked) {
+    StormDsPreferenceCard(
+        title = stringResource(R.string.sys_overclock),
+        summary = "${stringResource(R.string.set_overclock_hardcore)} - ${stringResource(R.string.ra_hardcore_blocked_overclock)}",
+        enabled = false,
+    )
+} else {
+    StormDsSeekBarPreferenceCard(
+        title = stringResource(R.string.sys_overclock),
+        valueText = "${cfg.cpuOverclockPct}%",
+        value = cfg.cpuOverclockPct.toFloat(),
+        valueRange = 50f..400f,
+        steps = 13,
+        formatValue = { v -> "${((v / 25f).roundToInt() * 25).coerceIn(50, 400)}%" },
+        onValueChangeFinished = { v ->
+            val snapped = ((v / 25f).roundToInt() * 25).coerceIn(50, 400)
+            DreamPrefs.updateCoreConfig { it.copy(cpuOverclockPct = snapped) }
+        },
+    )
+}
+
+StormDsPreferenceCard(
+    title = stringResource(R.string.sys_frame_skip),
+    summary = if (cfg.frameSkip == 0) stringResource(R.string.off_label) else "${cfg.frameSkip}",
+    onClick = { onOpenChoice(SettingsChoiceKind.FRAME_SKIP )},
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.sys_run_ahead),
+    summary = if (cfg.runAheadFrames == 0) stringResource(R.string.off_label) else stringResource(R.string.unit_frames_short, cfg.runAheadFrames),
+    onClick = { onOpenChoice(SettingsChoiceKind.RUN_AHEAD )},
+)
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.sys_rewind),
+    checked = cfg.rewindEnabled,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(rewindEnabled = c) } },
+)
+if (cfg.rewindEnabled) {
+    val rwLabel = if (cfg.rewindSpeed == 0.5f) "0.5x" else "${cfg.rewindSpeed.roundToInt()}x"
+    StormDsPreferenceCard(
+        title = stringResource(R.string.sys_rewind_speed),
+        summary = rwLabel,
+        onClick = { onOpenChoice(SettingsChoiceKind.REWIND_SPEED )},
+    )
+}
+val regionRes = when (cfg.regionMode) {
+    NativeCore.REGION_NTSC -> R.string.nes_region_ntsc
+    NativeCore.REGION_PAL -> R.string.nes_region_pal
+                            else -> R.string.auto
+}
+StormDsPreferenceCard(
+    title = stringResource(R.string.nes_region_title),
+    summary = stringResource(regionRes),
+    onClick = { onOpenChoice(SettingsChoiceKind.CONSOLE_REGION )},
+)
+
+StormDsPreferenceCategory(stringResource(R.string.sys_cat_bios))
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.dream_per_pixel_alpha),
+    summary = stringResource(R.string.dream_per_pixel_alpha_sub),
+    checked = cfg.perPixelAlpha,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(perPixelAlpha = c) } },
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.bios_vmu_label),
+    summary = if (cfg.vmuBiosPath.isNotBlank()) {
+        java.io.File(cfg.vmuBiosPath).name
+    } else {
+        stringResource(R.string.bios_fds_optional)
+    },
+    onClick = { onPickBios("vmu") },
+    trailing = if (cfg.vmuBiosPath.isNotBlank()) {
+        {
+            IconButton(onClick = { DreamPrefs.updateCoreConfig { it.copy(vmuBiosPath = "") } }) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.reset),
+                    tint = colors.red,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    } else null,
+)
+}
+
+@Composable
+private fun DreamSettingsVideoPage(
+    cfg: com.stormdream.emulator.model.DreamCoreConfig,
+    colors: com.stormdream.emulator.ui.theme.WatermelonColors,
+    activeResDim: String,
+    displayRefreshHz: Float,
+    gfxTelemetry: com.stormdream.emulator.vulkandriver.GraphicsTelemetry,
+    librashaderReady: Boolean,
+    shaderPresets: List<RetroArchShaderPreset>,
+    shaderTabSystem: ConsoleSystem,
+    vkSupported: Boolean,
+    vkGpuName: String,
+    currentPageName: String,
+    pageScrollState: androidx.compose.foundation.ScrollState,
+    scrollPosByPage: MutableMap<String, Int>,
+    onImportShader: (ConsoleSystem) -> Unit,
+    onShaderTabSystemChange: (ConsoleSystem) -> Unit,
+    onOpenChoice: (SettingsChoiceKind) -> Unit,
+    onOpenTvCalibration: () -> Unit,
+    onOpenUnifiedSkinBezel: () -> Unit,
+    onOpenVulkanDriverSheet: () -> Unit,
+    onLastFocusedChange: (String) -> Unit,
+) {
+val rendererOptions = listOf(
+    StormChoiceOption(title = "OpenGL", enabled = true),
+    StormChoiceOption(title = "Vulkan", enabled = vkSupported),
+)
+val effectiveRendererIdx = if (cfg.graphicsBackend == 1 && vkSupported) 1 else 0
+val activeRendererSummary = rendererOptions[effectiveRendererIdx].title
+
+StormDsPreferenceCategory(stringResource(R.string.vid_renderer_section))
+StormDsPreferenceCard(
+    title = stringResource(R.string.vid_renderer_title),
+    summary = activeRendererSummary,
+    onClick = { onOpenChoice(SettingsChoiceKind.RENDERER )},
+)
+
+val vkVer = gfxTelemetry.vulkanDeviceApi.ifBlank { gfxTelemetry.vulkanInstanceApi }.ifBlank { "1.0" }
+val glesSummary = stringResource(R.string.vid_min_gles_fmt, gfxTelemetry.glesVersion)
+val vkSummary = if (vkSupported) {
+    stringResource(R.string.vid_min_vk_fmt, vkVer)
+} else {
+    stringResource(R.string.vid_vk_not_supported)
+}
+StormDsPreferenceCard(
+    title = vkGpuName.ifBlank { stringResource(R.string.vid_gpu_info_title) },
+    summary = "$glesSummary \u2022 $vkSummary",
+)
+
+StormDsPreferenceCard(
+    title = stringResource(R.string.vid_scale),
+    summary = stringResource(R.string.vid_scale_native_res_fmt, cfg.resolutionScale, activeResDim),
+    onClick = { onOpenChoice(SettingsChoiceKind.RESOLUTION_SCALE )},
+)
+
+if (vkSupported || cfg.graphicsBackend == 1) {
+    StormDsPreferenceCategory(stringResource(R.string.vid_vulkan_driver_cat))
+    val installedDrivers = DreamPrefs.installedVulkanDriversState.value
+    val activeDriverObj = cfg.customVulkanDriverPath.takeIf { it.isNotBlank() }?.let { path ->
+        com.stormdream.emulator.vulkandriver.VulkanDriverMetaHelper.findInstalledDriverByPath(path, installedDrivers)
+    }
+    val activeDriverSub = if (cfg.customVulkanDriverPath.isBlank()) {
+        stringResource(R.string.vid_driver_active_system)
+    } else {
+        val name = activeDriverObj?.formattedDetailedLabel() ?: java.io.File(cfg.customVulkanDriverPath).name
+        stringResource(R.string.vid_driver_active_custom_fmt, name)
+    }
+    StormDsPreferenceCard(
+        title = stringResource(R.string.vk_mgr_title),
+        summary = activeDriverSub,
+        onClick = { onOpenVulkanDriverSheet() },
+        trailing = if (cfg.customVulkanDriverPath.isNotBlank()) {
+            {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colors.red.copy(alpha = 0.2f))
+                        .clickable { VulkanDriverManager.setSystemDriver() }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    Text(stringResource(R.string.reset), color = colors.red, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        } else {
+            null
+        },
+    )
+}
+
+val upscalers = listOf(
+    NativeCore.UPSCALE_NONE to stringResource(R.string.upscaler_nearest),
+    NativeCore.UPSCALE_XBRZ to stringResource(R.string.upscaler_xbrz),
+    NativeCore.UPSCALE_SCALE_EPX to stringResource(R.string.upscaler_scale2x),
+    NativeCore.UPSCALE_MMPX to stringResource(R.string.upscaler_mmpx),
+    NativeCore.UPSCALE_LCD_HD to stringResource(R.string.upscaler_lcd_hd),
+    NativeCore.UPSCALE_CRT_HD to stringResource(R.string.upscaler_crt_hd),
+)
+val activeUpscalerLabel = upscalers.firstOrNull { it.first == cfg.upscaleMode }?.second
+    ?: upscalers.first().second
+StormDsPreferenceCard(
+    title = stringResource(R.string.vid_upscaler),
+    summary = activeUpscalerLabel,
+    onClick = { onOpenChoice(SettingsChoiceKind.UPSCALER )},
+)
+
+val aspectLabel = stringResource(
+    when (cfg.aspectMode) {
+        1 -> R.string.vid_aspect_int
+        2 -> R.string.vid_aspect_full
+        else -> R.string.vid_aspect_orig
+    },
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.vid_aspect),
+    summary = aspectLabel,
+    onClick = { onOpenChoice(SettingsChoiceKind.ASPECT_MODE )},
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.skin_bezel_unified_title),
+    summary = stringResource(R.string.skin_bezel_unified_desc),
+    onClick = {
+        onLastFocusedChange("skin_bezel_unified")
+        scrollPosByPage[currentPageName] = pageScrollState.value
+        onOpenUnifiedSkinBezel()
+    },
+)
+val tvCalMode = TvCalibrationMode.fromId(cfg.tvCalibrationMode)
+val tvCalSummary = if (tvCalMode == TvCalibrationMode.OFF) {
+    stringResource(R.string.tv_calibration_desc)
+} else {
+    val modeLabel = stringResource(tvCalibrationModeLabelRes(tvCalMode))
+    if (cfg.tvCalibrationAsBackground) {
+        "$modeLabel • ${stringResource(R.string.tv_calibration_bg_toggle)}"
+    } else {
+        modeLabel
+    }
+}
+StormDsPreferenceCard(
+    title = stringResource(R.string.tv_calibration_title),
+    summary = tvCalSummary,
+    onClick = {
+        onLastFocusedChange("tv_calibration")
+        scrollPosByPage[currentPageName] = pageScrollState.value
+        onOpenTvCalibration()
+    },
+)
+
+// AMD FSR 1/3, RCAS Sharpness & Frame Generation
+val activeTabSlangp = DreamPrefs.getOverlayProfile(shaderTabSystem).retroArchShaderPath
+val anySlangpPath = activeTabSlangp.ifBlank {
+    ConsoleSystem.entries
+        .map { DreamPrefs.getOverlayProfile(it).retroArchShaderPath }
+        .firstOrNull { it.isNotBlank() }
+        .orEmpty()
+}
+val clearAllSlangp: () -> Unit = {
+    ConsoleSystem.entries.forEach { sys ->
+        DreamPrefs.updateOverlayProfile(sys) { it.copy(retroArchShaderPath = "") }
+    }
+    runCatching { NativeCore.nativeSetRetroArchShader("") }
+}
+val interlock = computeVideoInterlockState(
+    cfg = cfg,
+    activeSlangpPath = anySlangpPath,
+    effectiveFilter = cfg.videoFilter,
+    isVulkan = cfg.graphicsBackend == 1,
+    displayRefreshHz = displayRefreshHz,
+    fsrQualityMode = cfg.fsrQualityMode,
+    fsrSharpness = cfg.fsrSharpness,
+)
+
+StormDsPreferenceCategory(stringResource(R.string.vid_fsr_section))
+if (interlock.hasActiveSlangp || interlock.isMaxPerformance || (interlock.isFsrFilter && interlock.isVulkan) || interlock.builtinFiltersLocked) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        VideoInterlockBanner(
+            state = interlock,
+            onClearSlangp = clearAllSlangp,
+            onSwitchToBalanced = { applyBalancedProfile() },
+        )
+        if (interlock.builtinFiltersLocked) {
+            InterlockInlineHint(
+                message = stringResource(R.string.video_interlock_locked_by_slangp),
+                actionLabel = stringResource(R.string.video_interlock_clear_slangp),
+                isWarning = true,
+                onAction = clearAllSlangp,
+            )
+        }
+    }
+}
+
+val builtinFilters = listOf(
+    NativeCore.FILTER_RGB_SUBPIXEL to R.string.filter_rgb_subpixel,
+    NativeCore.FILTER_LCD_GRID to R.string.filter_lcd_grid,
+    NativeCore.FILTER_SHARP_BILINEAR to R.string.filter_sharp_bilinear,
+    NativeCore.FILTER_CRT_SCANLINES to R.string.filter_crt_scanlines,
+    NativeCore.FILTER_XBRZ_LITE to R.string.filter_xbrz_lite,
+    NativeCore.FILTER_NEAREST to R.string.filter_nearest,
+    NativeCore.FILTER_BILINEAR to R.string.filter_bilinear,
+    NativeCore.FILTER_FSR1 to R.string.filter_fsr1,
+    NativeCore.FILTER_FSR3 to R.string.filter_fsr3,
+)
+val activeFilterRes = builtinFilters.firstOrNull { it.first == cfg.videoFilter }?.second
+    ?: builtinFilters.first().second
+StormDsPreferenceCard(
+    title = stringResource(R.string.vid_builtin_filter),
+    summary = stringResource(activeFilterRes),
+    enabled = !interlock.builtinFiltersLocked,
+    onClick = { onOpenChoice(SettingsChoiceKind.VIDEO_FILTER )},
+)
+
+val fsrQualities = listOf(
+    NativeCore.FSR_QUALITY_NATIVE to R.string.vid_fsr_q_native,
+    NativeCore.FSR_QUALITY_SUPER_QUALITY to R.string.vid_fsr_q_super,
+    NativeCore.FSR_QUALITY_QUALITY to R.string.vid_fsr_q_quality,
+    NativeCore.FSR_QUALITY_BALANCED to R.string.vid_fsr_q_balanced,
+    NativeCore.FSR_QUALITY_PERFORMANCE to R.string.vid_fsr_q_performance,
+    NativeCore.FSR_QUALITY_ULTRA_PERFORMANCE to R.string.vid_fsr_q_ultra_perf,
+)
+val activeFsrQualityLabel = stringResource(
+    fsrQualities.getOrElse(cfg.fsrQualityMode.coerceIn(0, 5)) { fsrQualities.first() }.second,
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.vid_fsr_quality),
+    summary = if (interlock.fsrParamsLocked && !interlock.isFsrFilter) {
+        "$activeFsrQualityLabel (${stringResource(R.string.fsr_interlock_requires_fsr)})"
+    } else {
+        activeFsrQualityLabel
+    },
+    enabled = !interlock.fsrParamsLocked,
+    onClick = { onOpenChoice(SettingsChoiceKind.FSR_QUALITY )},
+)
+
+StormDsSeekBarPreferenceCard(
+    title = stringResource(R.string.vid_fsr_sharpness),
+    valueText = "${cfg.fsrSharpness.coerceIn(0, 100)}%",
+    value = cfg.fsrSharpness.toFloat(),
+    valueRange = 0f..100f,
+    formatValue = { "${it.roundToInt().coerceIn(0, 100)}%" },
+    enabled = !interlock.fsrParamsLocked,
+    onValueChangeFinished = { v ->
+        DreamPrefs.updateCoreConfig { it.copy(fsrSharpness = v.roundToInt().coerceIn(0, 100)) }
+    },
+)
+
+val frameGenEnabled = !interlock.frameGenLocked
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.vid_frame_gen_title),
+    summary = stringResource(
+        if (interlock.frameGenLocked) R.string.video_interlock_frame_gen_locked_max_perf
+        else R.string.vid_frame_gen_sub,
+    ),
+    checked = cfg.frameGenerationEnabled && frameGenEnabled,
+    enabled = frameGenEnabled,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(frameGenerationEnabled = c) } },
+)
+if (interlock.showVulkanLowHzWarning) {
+    Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        InterlockInlineHint(
+            message = stringResource(R.string.video_interlock_frame_gen_vulkan_hz_warn),
+            isWarning = true,
+        )
+    }
+}
+
+// 3D Depth, Effects and Color
+val depthModeResList = listOf(
+    R.string.vid_depth3d_mode_off,
+    R.string.vid_depth3d_mode_gyro,
+    R.string.vid_depth3d_mode_anaglyph,
+    R.string.vid_depth3d_mode_sbs,
+)
+StormDsPreferenceCategory(stringResource(R.string.vid_depth3d_section))
+val depthLocked = cfg.consoleSkinEnabled || cfg.aspectMode == 2 || interlock.isMaxPerformance
+StormDsPreferenceCard(
+    title = stringResource(R.string.vid_depth3d_mode_title),
+    summary = if (depthLocked) stringResource(R.string.video_interlock_locked_by_skin) else stringResource(depthModeResList[cfg.depth3dMode.coerceIn(0, 3)]),
+    enabled = !depthLocked,
+    onClick = { onOpenChoice(SettingsChoiceKind.DEPTH3D_MODE )},
+)
+if (cfg.depth3dMode != 0) {
+    StormDsPreferenceCard(
+        title = stringResource(R.string.vid_depth3d_strength_title),
+        summary = "${cfg.depth3dStrength}%",
+        onClick = { onOpenChoice(SettingsChoiceKind.DEPTH3D_STRENGTH )},
+    )
+}
+
+StormDsPreferenceCategory(stringResource(R.string.vid_cat_color_effects))
+val ccModes = listOf(
+    NativeCore.CC_DISABLED to R.string.cc_off,
+    NativeCore.CC_CORRECT_CURVES to R.string.cc_curves,
+    NativeCore.CC_MODERN_BALANCED to R.string.cc_modern_balanced,
+    NativeCore.CC_MODERN_BOOST to R.string.cc_modern_boost,
+    NativeCore.CC_REDUCE_CONTRAST to R.string.cc_reduce_contrast,
+    NativeCore.CC_LOW_CONTRAST to R.string.cc_low_contrast,
+    NativeCore.CC_MODERN_ACCURATE to R.string.cc_modern_accurate,
+)
+val activeCcRes = ccModes.firstOrNull { it.first == cfg.colorCorrectionMode }?.second
+    ?: R.string.cc_off
+StormDsPreferenceCard(
+    title = stringResource(R.string.vid_color_correction_title),
+    summary = stringResource(activeCcRes),
+    onClick = { onOpenChoice(SettingsChoiceKind.COLOR_CORRECTION )},
+)
+
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.dream_widescreen_hack),
+    summary = stringResource(R.string.dream_widescreen_hack_sub),
+    checked = cfg.widescreenHack,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(widescreenHack = c) } },
+)
+
+// RetroArch Shaders (clean STORM DS list cards)
+StormDsPreferenceCategory(stringResource(R.string.vid_shaders))
+StormDsPreferenceCard(
+    title = stringResource(R.string.vid_shaders),
+    summary = stringResource(if (librashaderReady) R.string.set_librashader_active else R.string.set_librashader_fallback),
+)
+StormIconDropdown(
+    options = ConsoleSystem.entries.map { sys ->
+        StormDropdownOption(
+            value = sys,
+            label = sys.label,
+            iconRes = SgwPlatformIcons.iconResForSystem(sys),
+        )
+    },
+    selectedValue = shaderTabSystem,
+    onSelect = { onShaderTabSystemChange(it )},
+    modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 4.dp),
+)
+val activeShaderPath = DreamPrefs.getOverlayProfile(shaderTabSystem).retroArchShaderPath
+val matchedPreset = shaderPresets.firstOrNull { it.path == activeShaderPath }
+val activeShaderPresetLabel = when {
+    matchedPreset != null && matchedPreset.displayNameRes != 0 -> stringResource(matchedPreset.displayNameRes)
+    matchedPreset != null -> matchedPreset.displayName
+    activeShaderPath.isNotBlank() -> java.io.File(activeShaderPath).nameWithoutExtension
+    else -> stringResource(R.string.off_label)
+}
+StormDsPreferenceCard(
+    title = stringResource(R.string.vid_shader_preset),
+    summary = activeShaderPresetLabel,
+    onClick = { onOpenChoice(SettingsChoiceKind.SHADER_PRESET )},
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.vid_import_shader),
+    summary = if (activeShaderPath.isNotBlank()) java.io.File(activeShaderPath).name else ".slangp",
+    onClick = { onImportShader(shaderTabSystem) },
+)
+}
+
+@Composable
+private fun DreamSettingsControlsPage(
+    cfg: com.stormdream.emulator.model.DreamCoreConfig,
+    controlsTabSystem: ConsoleSystem,
+    onOpenLayoutEditor: (ConsoleSystem) -> Unit,
+    onSelectPlayer: (Int) -> Unit,
+    onControlsTabSystemChange: (ConsoleSystem) -> Unit,
+    onOpenOverlayDialog: (ConsoleSystem) -> Unit,
+    onOpenChoice: (SettingsChoiceKind) -> Unit,
+    onOpenGamepadPage: () -> Unit,
+) {
+val selectedSys = controlsTabSystem
+val ov = DreamPrefs.getOverlayProfile(selectedSys)
+val sectionTitleRes = when (selectedSys) {
+    ConsoleSystem.DREAMCAST -> R.string.ctrl_section_dreamcast
+    ConsoleSystem.VMU -> R.string.ctrl_section_vmu
+    ConsoleSystem.NAOMI -> R.string.ctrl_section_naomi
+    ConsoleSystem.NAOMI2 -> R.string.ctrl_section_naomi2
+    ConsoleSystem.ATOMISWAVE -> R.string.ctrl_section_atomiswave
+    ConsoleSystem.HIKARU -> R.string.ctrl_section_hikaru
+    ConsoleSystem.SYSTEM_SP -> R.string.ctrl_section_system_sp
+}
+StormDsPreferenceCategory(stringResource(R.string.ctrl_select_console))
+StormIconDropdown(
+    options = ConsoleSystem.entries.map { sys ->
+        StormDropdownOption(
+            value = sys,
+            label = sys.label,
+            iconRes = SgwPlatformIcons.iconResForSystem(sys),
+        )
+    },
+    selectedValue = selectedSys,
+    onSelect = { onControlsTabSystemChange(it) },
+    modifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 4.dp),
+)
+
+StormDsPreferenceCategory(stringResource(sectionTitleRes))
+StormDsPreferenceCard(
+    title = stringResource(R.string.ctrl_screen_fmt, selectedSys.label),
+    summary = if (ov.portraitScreen.useCustom || ov.landscapeScreen.useCustom) stringResource(R.string.screen_preset_custom) else stringResource(R.string.auto),
+    onClick = { onOpenLayoutEditor(selectedSys) },
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.ctrl_overlay_fmt, selectedSys.label),
+    summary = ButtonThemeManager.resolve(ov.buttonStyle).localizedLabel(),
+    onClick = { onOpenOverlayDialog(selectedSys )},
+)
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.overlay_use_analog_stick),
+    summary = stringResource(R.string.overlay_use_analog_stick_sub),
+    checked = ov.useAnalogStick,
+    onCheckedChange = { c -> DreamPrefs.updateOverlayProfile(selectedSys) { it.copy(useAnalogStick = c) } },
+)
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.overlay_show_right_stick),
+    summary = stringResource(R.string.overlay_show_right_stick_sub),
+    checked = ov.showRightStick,
+    onCheckedChange = { c -> DreamPrefs.updateOverlayProfile(selectedSys) { it.copy(showRightStick = c) } },
+)
+if (ov.showRightStick) {
+    val rMapLabel = when (com.stormdream.emulator.model.RightStickMapping.fromKey(ov.rightStickMapping)) {
+        com.stormdream.emulator.model.RightStickMapping.DPAD -> R.string.rstick_map_dpad
+        com.stormdream.emulator.model.RightStickMapping.AB_LR -> R.string.rstick_map_ab_lr
+        com.stormdream.emulator.model.RightStickMapping.TURBO_AB -> R.string.rstick_map_turbo
+        com.stormdream.emulator.model.RightStickMapping.HOTKEYS -> R.string.rstick_map_hotkeys
+    }
+    StormDsPreferenceCard(
+        title = stringResource(R.string.overlay_right_stick_mapping),
+        summary = stringResource(rMapLabel),
+        onClick = { onOpenChoice(SettingsChoiceKind.RIGHT_STICK_MAPPING )},
+    )
+}
+
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.ctrl_show_touch_title),
+    summary = stringResource(R.string.ctrl_show_touch_sub),
+    checked = cfg.showTouchControls,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showTouchControls = c) } },
+)
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.ctrl_show_translate_title),
+    summary = stringResource(R.string.ctrl_show_translate_sub),
+    checked = cfg.showTranslateButton,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showTranslateButton = c) } },
+)
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.ctrl_hide_touch_gamepad_title),
+    summary = stringResource(R.string.ctrl_hide_touch_gamepad_sub),
+    checked = cfg.hideTouchOnGamepad,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(hideTouchOnGamepad = c) } },
+)
+if (cfg.hideTouchOnGamepad) {
+    StormDsSwitchPreferenceCard(
+        title = stringResource(R.string.keep_hotkeys_on_gamepad_title),
+        summary = stringResource(R.string.keep_hotkeys_on_gamepad_sub),
+        checked = cfg.keepHotkeysOnGamepad,
+        onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(keepHotkeysOnGamepad = c) } },
+    )
+}
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.screen_view_lock_title),
+    summary = stringResource(R.string.screen_view_lock_summary),
+    checked = cfg.screenViewLocked,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(screenViewLocked = c) } },
+)
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.ff_mode_hold_title),
+    summary = stringResource(R.string.ff_mode_hold_sub),
+    checked = cfg.fastForwardMode == com.stormdream.emulator.model.FastForwardMode.HOLD.prefValue,
+    onCheckedChange = { hold ->
+        DreamPrefs.updateCoreConfig {
+            it.copy(fastForwardMode = if (hold) com.stormdream.emulator.model.FastForwardMode.HOLD.prefValue else com.stormdream.emulator.model.FastForwardMode.TOGGLE.prefValue)
+        }
+    },
+)
+
+StormDsPreferenceCategory(stringResource(R.string.ctrl_gamepad))
+StormDsPreferenceCard(
+    title = "${stringResource(R.string.ctrl_gamepad)} - ${stringResource(R.string.input_player_1)}",
+    summary = stringResource(R.string.ctrl_gamepad_sub),
+    onClick = { onSelectPlayer(0); onOpenGamepadPage() },
+)
+StormDsPreferenceCard(
+    title = "${stringResource(R.string.ctrl_gamepad)} - ${stringResource(R.string.input_player_2)}",
+    summary = stringResource(R.string.ctrl_gamepad_sub),
+    onClick = { onSelectPlayer(1); onOpenGamepadPage() },
+)
+}
+
+@Composable
+private fun DreamSettingsLibraryPage(
+    cfg: com.stormdream.emulator.model.DreamCoreConfig,
+    colors: com.stormdream.emulator.ui.theme.WatermelonColors,
+    cardStyleLabel: String,
+    context: android.content.Context,
+    onAddRomFolder: (Uri?) -> Unit,
+    onOpenChoice: (SettingsChoiceKind) -> Unit,
+) {
+val romFolders = DreamPrefs.romFoldersState.value
+StormDsPreferenceCategory(stringResource(R.string.rom_folders_section))
+if (romFolders.isNotEmpty()) {
+    val internalStorageLabel = stringResource(R.string.set_storage_internal)
+    val sdStorageLabel = stringResource(R.string.set_storage_sd)
+    romFolders.forEach { uriStr ->
+        val (folderTitle, folderSubtitle) = remember(uriStr, internalStorageLabel, sdStorageLabel) {
+            formatSafFolderLabel(uriStr, internalStorageLabel, sdStorageLabel)
+        }
+        StormDsPreferenceCard(
+            title = folderTitle,
+            summary = folderSubtitle,
+            trailing = {
+                IconButton(
+                    onClick = {
+                        runCatching {
+                            context.contentResolver.releasePersistableUriPermission(
+                                Uri.parse(uriStr),
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                            )
+                        }
+                        DreamPrefs.removeRomFolder(uriStr)
+                    },
+                ) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = stringResource(R.string.remove_rom_folder),
+                        tint = colors.red,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            },
+        )
+    }
+}
+StormDsPreferenceCard(
+    title = stringResource(R.string.add_rom_folder),
+    summary = if (romFolders.isEmpty()) stringResource(R.string.rom_folders_empty) else stringResource(R.string.rom_folders_count_fmt, romFolders.size),
+    onClick = { onAddRomFolder(null) },
+)
+val storageVolumes = remember(context) {
+    com.stormdream.emulator.utils.RemovableStorageHelper.listStorageVolumes(context)
+}
+var showVolumeDialog by remember { mutableStateOf(false) }
+StormDsPreferenceCard(
+    title = stringResource(R.string.storage_volumes_quick_title),
+    summary = stringResource(R.string.storage_volumes_quick_summary),
+    onClick = { showVolumeDialog = true },
+)
+if (showVolumeDialog) {
+    val volOpts = storageVolumes.map { vol ->
+        val kTitle = when (vol.kind) {
+            com.stormdream.emulator.utils.StorageVolumeKind.INTERNAL -> stringResource(R.string.storage_volume_internal)
+            com.stormdream.emulator.utils.StorageVolumeKind.MICRO_SD -> stringResource(R.string.storage_volume_microsd)
+            com.stormdream.emulator.utils.StorageVolumeKind.USB_OTG -> stringResource(R.string.storage_volume_usb)
+        }
+        StormChoiceOption(title = kTitle, subtitle = vol.path)
+    }
+    StormSettingsChoiceDialog(
+        title = stringResource(R.string.storage_volumes_quick_title),
+        subtitle = stringResource(R.string.storage_volumes_quick_summary),
+        icon = Icons.Filled.Folder,
+        options = volOpts,
+        selectedIndex = -1,
+        onSelect = { idx ->
+            showVolumeDialog = false
+            storageVolumes.getOrNull(idx)?.let { onAddRomFolder(it.rootTreeUri) }
+        },
+        onDismiss = { showVolumeDialog = false },
+    )
+}
+
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.sgw_direct_play_title),
+    summary = stringResource(R.string.sgw_direct_play_sub),
+    checked = cfg.sgwDirectPlayEnabled,
+    onCheckedChange = { c -> DreamPrefs.setSgwDirectPlayEnabled(c) },
+)
+
+StormDsPreferenceCategory(stringResource(R.string.sec_covers))
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.toggle_libretro_covers),
+    summary = stringResource(R.string.toggle_libretro_covers_sub),
+    checked = cfg.showLibretroCovers,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showLibretroCovers = c) } },
+)
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.toggle_ra_covers),
+    summary = stringResource(R.string.toggle_ra_covers_sub),
+    checked = cfg.showRaCovers,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showRaCovers = c) } },
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.clear_cover_cache),
+    summary = "Libretro + RetroAchievements",
+    onClick = {
+        val removed = BoxArtRepository.clearAllCachedCovers(context)
+        DreamPrefs.coverCacheGenState.value++
+        Toast.makeText(context, context.getString(R.string.toast_covers_cleared, removed), Toast.LENGTH_SHORT).show()
+    },
+)
+
+StormDsPreferenceCategory(stringResource(R.string.sec_badges))
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.toggle_platform_badge),
+    checked = cfg.showPlatformBadge,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showPlatformBadge = c) } },
+)
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.toggle_region_badge),
+    checked = cfg.showRegionBadge,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showRegionBadge = c) } },
+)
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.toggle_hw_badges),
+    checked = cfg.showHardwareBadges,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showHardwareBadges = c) } },
+)
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.toggle_ra_badge),
+    checked = cfg.showRaBadge,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(showRaBadge = c) } },
+)
+
+StormDsPreferenceCategory(stringResource(R.string.card_style_title))
+StormDsPreferenceCard(
+    title = stringResource(R.string.card_style_title),
+    summary = cardStyleLabel,
+    onClick = { onOpenChoice(SettingsChoiceKind.CARD_STYLE )},
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.display_name_mode),
+    summary = stringResource(if (cfg.romDisplayNameMode == 1) R.string.display_name_header else R.string.display_name_file),
+    onClick = { onOpenChoice(SettingsChoiceKind.DISPLAY_NAME )},
+)
+}
+
+@Composable
+private fun DreamSettingsAboutPage(
+    cfg: com.stormdream.emulator.model.DreamCoreConfig,
+    cleanAppVer: String,
+    context: android.content.Context,
+    gfxTelemetry: com.stormdream.emulator.vulkandriver.GraphicsTelemetry,
+    librashaderReady: Boolean,
+    updateStatus: String?,
+    vkGpuName: String,
+    vkSupported: Boolean,
+    onOpenChoice: (SettingsChoiceKind) -> Unit,
+    onRunManualUpdateCheck: () -> Unit,
+) {
+val cleanCoreVer = runCatching { NativeCore.nativeVersion() }
+    .getOrDefault(cleanAppVer)
+    .trim()
+    .removePrefix("v")
+    .removePrefix("V")
+
+// 1. ABOUT section (matching pref_about.xml)
+StormDsPreferenceCategory(stringResource(R.string.set_about_title))
+StormDsPreferenceCard(
+    title = "STORM DREAM",
+    summary = stringResource(R.string.about_app_desc),
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.about_version_title),
+    summary = "$cleanAppVer (${BuildConfig.VERSION_CODE}) | Core $cleanCoreVer",
+)
+val vkVerVal = gfxTelemetry.vulkanDeviceApi.ifBlank { gfxTelemetry.vulkanInstanceApi }.ifBlank { "1.0" }
+val vkApiDiag = if (vkSupported) {
+    stringResource(R.string.vid_min_vk_fmt, vkVerVal)
+} else {
+    stringResource(R.string.vid_vk_not_supported)
+}
+val glesApiDiag = stringResource(R.string.vid_min_gles_fmt, gfxTelemetry.glesVersion)
+StormDsPreferenceCard(
+    title = stringResource(R.string.about_device_info_title),
+    summary = "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}) | ${DreamPrefs.detectedPrimaryAbi} | ${DreamPrefs.detectedTotalRamMb} MB | $glesApiDiag | $vkApiDiag",
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.about_copy_diagnostics),
+    summary = stringResource(R.string.about_copy_diagnostics_sub),
+    onClick = {
+        val diag = buildString {
+            appendLine("App: STORM DREAM $cleanAppVer (${BuildConfig.VERSION_CODE})")
+            appendLine("Core: $cleanCoreVer")
+            appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}, API ${Build.VERSION.SDK_INT})")
+            appendLine("ABI: ${DreamPrefs.detectedPrimaryAbi}, RAM: ${DreamPrefs.detectedTotalRamMb} MB")
+            appendLine("GPU: ${vkGpuName.ifBlank { "Unknown" }}")
+            appendLine("OpenGL: ${gfxTelemetry.glesVersion} (min 3.0), Vulkan: $vkApiDiag")
+            appendLine("Renderer: ${if (cfg.graphicsBackend == 1 && vkSupported) "Vulkan" else "OpenGL"}, Librashader: $librashaderReady")
+        }.trim()
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("STORM DREAM Diagnostics", diag))
+        Toast.makeText(context, context.getString(R.string.about_diagnostics_copied), Toast.LENGTH_SHORT).show()
+    },
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.about_github_title),
+    summary = "github.com/ReiKatari/STORM_DREAM",
+    onClick = {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ReiKatari/STORM_DREAM")))
+        }
+    },
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.about_sgw_title),
+    summary = stringResource(R.string.about_sgw_sub),
+    onClick = {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://stormgamesworld.ru/programs?repo=STORM_DREAM")))
+        }
+    },
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.about_privacy_policy),
+    summary = stringResource(R.string.about_privacy_policy_sub),
+    onClick = {
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://github.com/ReiKatari/STORM_DREAM/blob/main/PRIVACY_POLICY.md"),
+                ),
+            )
+        }
+    },
+)
+
+// 2. UPDATES section (matching pref_about.xml category_updates)
+StormDsPreferenceCategory(stringResource(R.string.pref_cat_updates))
+val updateSourceLabel = when (cfg.updateSourcePref) {
+    "storm" -> "STORM GAMES WORLD"
+    "github" -> stringResource(R.string.update_source_github)
+    else -> stringResource(R.string.update_source_auto)
+}
+StormDsPreferenceCard(
+    title = stringResource(R.string.check_updates),
+    summary = updateStatus ?: stringResource(R.string.check_updates_summary),
+    icon = Icons.Filled.Refresh,
+    onClick = { onRunManualUpdateCheck() },
+)
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.auto_check_updates),
+    summary = stringResource(R.string.auto_check_updates_summary),
+    checked = cfg.autoCheckUpdates,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(autoCheckUpdates = c) } },
+)
+StormDsPreferenceCard(
+    title = stringResource(R.string.update_source_default),
+    summary = updateSourceLabel,
+    onClick = { onOpenChoice(SettingsChoiceKind.UPDATE_SOURCE )},
+)
+StormDsSwitchPreferenceCard(
+    title = stringResource(R.string.auto_check_game_updates),
+    summary = stringResource(R.string.auto_check_game_updates_sub),
+    checked = cfg.autoCheckGameUpdates,
+    onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(autoCheckGameUpdates = c) } },
+)
+
+// 3. CREDITS section (matching pref_about.xml credits category)
+StormDsPreferenceCategory(stringResource(R.string.about_cat_credits))
+val creditsList = listOf(
+    "Flycast" to "GPL-2.0 - Dreamcast, Naomi, Naomi 2, Atomiswave, Hikaru & System SP emulation reference",
+    "rcheevos" to "MIT - RetroAchievements runtime & memory evaluation",
+    "Oboe" to "Apache-2.0 - Low-latency Android C++ audio engine",
+    "librashader" to "MPL-2.0/GPL-3.0 - RetroArch .slangp shader runtime",
+    "Coil" to "Apache-2.0 - Asynchronous box art image loading",
+    "Jetpack Compose" to "Apache-2.0 - Declarative Material UI toolkit",
+)
+creditsList.forEach { (libName, desc) ->
+    StormDsPreferenceCard(
+        title = libName,
+        summary = desc,
+    )
+}
+StormDsPreferenceCard(
+    title = stringResource(R.string.about_third_party_licenses),
+    summary = stringResource(R.string.about_third_party_licenses_sub),
+    onClick = {
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://github.com/ReiKatari/STORM_DREAM/blob/main/THIRD_PARTY_LICENSES.md"),
+                ),
+            )
+        }
+    },
+)
+}
+
 
 @Composable
 private fun SettingsChoiceDialogHost(
@@ -2652,9 +2874,16 @@ private fun SettingsChoiceDialogHost(
     }
 
     if (kind == SettingsChoiceKind.AUDIO_LATENCY) {
-        val latencies = listOf(24, 48, 64, 96)
-        val selIdx = latencies.indexOf(cfg.audioLatencyMs).let { if (it >= 0) it else 1 }
-        val opts = latencies.map { ms -> StormChoiceOption(title = stringResource(R.string.aud_latency_ms_fmt, ms)) }
+        val latencies = listOf(6, 12, 24, 48, 64, 96)
+        val selIdx = latencies.indexOf(cfg.audioLatencyMs).let { if (it >= 0) it else 3 }
+        val opts = latencies.map { ms ->
+            val label = when (ms) {
+                6 -> stringResource(R.string.audio_latency_6ms)
+                12 -> stringResource(R.string.audio_latency_12ms)
+                else -> stringResource(R.string.aud_latency_ms_fmt, ms)
+            }
+            StormChoiceOption(title = label)
+        }
         StormSettingsChoiceDialog(
             title = stringResource(R.string.aud_latency_title),
             subtitle = opts[selIdx].title,
@@ -2664,6 +2893,31 @@ private fun SettingsChoiceDialogHost(
             onSelect = { idx ->
                 val chosen = latencies.getOrElse(idx) { 48 }
                 DreamPrefs.updateCoreConfig { it.copy(audioLatencyMs = chosen) }
+            },
+            onDismiss = onDismiss,
+        )
+    }
+
+    if (kind == SettingsChoiceKind.AUDIO_STEREO_PANORAMA) {
+        val levels = (0..12).toList()
+        val selIdx = cfg.audioStereoPanorama.coerceIn(0, 12)
+        val opts = levels.map { lv ->
+            val title = if (lv == 0) {
+                stringResource(R.string.audio_stereo_panorama_off)
+            } else {
+                stringResource(R.string.audio_stereo_panorama_level, lv)
+            }
+            StormChoiceOption(title = title)
+        }
+        StormSettingsChoiceDialog(
+            title = stringResource(R.string.audio_stereo_panorama_title),
+            subtitle = opts[selIdx].title,
+            icon = Icons.Filled.GraphicEq,
+            options = opts,
+            selectedIndex = selIdx,
+            onSelect = { idx ->
+                val chosen = levels.getOrElse(idx) { 0 }
+                DreamPrefs.updateCoreConfig { it.copy(audioStereoPanorama = chosen) }
             },
             onDismiss = onDismiss,
         )
@@ -2914,6 +3168,18 @@ private fun SettingsChoiceDialogHost(
         )
     }
 
+}
+
+private fun tvCalibrationModeLabelRes(mode: TvCalibrationMode): Int = when (mode) {
+    TvCalibrationMode.OFF -> R.string.tv_mode_off
+    TvCalibrationMode.WHITE_SNOW -> R.string.tv_mode_white_snow
+    TvCalibrationMode.UEIT -> R.string.tv_mode_ueit
+    TvCalibrationMode.TIT_0249 -> R.string.tv_mode_tit_0249
+    TvCalibrationMode.SMPTE -> R.string.tv_mode_smpte
+    TvCalibrationMode.PM5544 -> R.string.tv_mode_pm5544
+    TvCalibrationMode.EBU -> R.string.tv_mode_ebu
+    TvCalibrationMode.FUBK -> R.string.tv_mode_fubk
+    TvCalibrationMode.INDIAN_HEAD -> R.string.tv_mode_indian_head
 }
 
 @Composable

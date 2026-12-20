@@ -11,7 +11,7 @@
     "resolution": "1440x3120",
     "gpu": "Adreno (TM) 830 (Vulkan 1.3.284 / OpenGL ES 3.2)"
   },
-  "rules_version_audited": 290,
+  "rules_version_audited": 300,
   "screen_categories_verified": [
     "about_credits",
     "ingame_hud",
@@ -36,29 +36,29 @@
     "hotkey_no_overlap_verified": true,
     "windows_parity_verified": true
   },
-  "version": "1.3.5",
-  "version_code": 135,
-  "artifact_path": "releases/STORM_DREAM_1.3.5.apk",
-  "artifact_sha256": "ef2e73980f2e0bc7bebd04bec2cb303f3600fb536f9e9b2414a9203bf22c88cc",
+  "version": "1.3.6",
+  "version_code": 136,
+  "artifact_path": "releases/STORM_DREAM_1.3.6.apk",
+  "artifact_sha256": "98ff23f409929861aa1418baf7fd61b4455a10dcea817bb9231f2ec51d0da300",
   "release_artifacts": {
     "android_apk": {
-      "path": "releases/STORM_DREAM_1.3.5.apk",
-      "sha256": "ef2e73980f2e0bc7bebd04bec2cb303f3600fb536f9e9b2414a9203bf22c88cc",
-      "size_bytes": 51950162
+      "path": "releases/STORM_DREAM_1.3.6.apk",
+      "sha256": "98ff23f409929861aa1418baf7fd61b4455a10dcea817bb9231f2ec51d0da300",
+      "size_bytes": 52003392
     },
     "windows_setup": {
-      "path": "releases/STORM_DREAM_1.3.5_Setup.exe",
-      "sha256": "0800538180391ea72a93d0cc2921256f3cbcaf9393822761046e288b1ef7d566",
+      "path": "releases/STORM_DREAM_1.3.6_Setup.exe",
+      "sha256": "83592fd21a9cc2a1279ef777c1e5a9f0d235955514b44a3ee08d1ffd1e29baba",
       "size_bytes": 164471208
     },
     "windows_zip": {
-      "path": "releases/STORM_DREAM_1.3.5_Windows.zip",
-      "sha256": "5cc4f7ad7c47bb85f977bfc6c45fb04b69cc34c5273258cfbf63df0bb3a1f156",
-      "size_bytes": 112379571
+      "path": "releases/STORM_DREAM_1.3.6_Windows.zip",
+      "sha256": "f1aee3a5f2e51d25974635dff59f01d9a1561d9d176f1826260dcf2de062e8f3",
+      "size_bytes": 112379528
     }
   },
-  "verified_at_utc": "2026-12-18T22:21:52Z",
-  "previous_version": "1.3.4",
+  "verified_at_utc": "2026-12-20T13:44:37Z",
+  "previous_version": "1.3.5",
   "platforms_verified": [
     {
       "platform": "Sega Dreamcast",
@@ -103,5 +103,5 @@
       "device": "SM-S938B"
     }
   ],
-  "notes": "EQ8 Ultra 290-rule release (Block 21: foreign brand purge, 3 always-visible equal filters, no double padding, unified Settings with STORM SWITCH squircle badges, generic disc parent-folder titles, RU plural hygiene)"
+  "notes": "EQ8 Ultra 300-rule release (Block 22: GBCA audio sync & menu hotkey fix, Mali optimization, 6/12ms audio latency & Stereo Panorama 1-12, uniform red hotkey border, 2-block landscape Pause Menu + WINDOS full UI parity, unified Skin+Bezel dialog with cascade-off, bezel-invariant outer landscape controls, gamepad D-Pad Down + L1/R1/Tab block switching + IME safety + Settings cursor restore, TV Calibration Snow & 7 Test Cards)"
 }

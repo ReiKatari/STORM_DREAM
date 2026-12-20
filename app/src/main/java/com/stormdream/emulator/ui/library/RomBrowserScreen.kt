@@ -181,7 +181,13 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.stormdream.emulator.BuildConfig
 import com.stormdream.emulator.R
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusRequester
 import com.stormdream.emulator.data.DreamPrefs
+import com.stormdream.emulator.ui.theme.StormTvCalibrationBackgroundLayer
+import com.stormdream.emulator.ui.theme.TvCalibrationMode
+import com.stormdream.emulator.ui.theme.rememberStormBlockFocusCycle
+import com.stormdream.emulator.ui.theme.stormBlockFocusCycle
 import com.stormdream.emulator.data.RomRepository
 import com.stormdream.emulator.model.RomEntry
 import com.stormdream.emulator.model.RomFilter
@@ -311,8 +317,22 @@ fun RomBrowserScreen(
     val showContinueShelf = !searchOpen && searchQuery.isBlank() && filter == RomFilter.ALL && modFilter == RomModFilter.NONE && continuePlayingRoms.isNotEmpty()
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+    val homeFocusCycle = rememberStormBlockFocusCycle(2)
+    val tvCalModeBg = TvCalibrationMode.fromId(cfg.tvCalibrationMode)
+    val tvCalBgActive = cfg.tvCalibrationAsBackground && tvCalModeBg != TvCalibrationMode.OFF
 
-    Surface(color = colors.bg, modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.bg)
+            .stormBlockFocusCycle(homeFocusCycle),
+    ) {
+        StormTvCalibrationBackgroundLayer(
+            mode = tvCalModeBg,
+            enabled = tvCalBgActive,
+            isDarkTheme = colors.isDark,
+        )
+        Surface(color = if (tvCalBgActive) Color.Transparent else colors.bg, modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -414,6 +434,8 @@ fun RomBrowserScreen(
                         modifier = Modifier
                             .fillMaxWidth(0.38f)
                             .fillMaxHeight()
+                            .focusRequester(homeFocusCycle.blocks[0])
+                            .focusGroup()
                             .padding(start = 16.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
                     ) {
                         if (showContinueShelf) {
@@ -458,6 +480,8 @@ fun RomBrowserScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
+                            .focusRequester(homeFocusCycle.blocks[1])
+                            .focusGroup()
                             .padding(start = 10.dp, end = 8.dp),
                     ) {
                         FilterChipsRow(
@@ -591,6 +615,7 @@ fun RomBrowserScreen(
                 )
             }
         }
+    }
     }
 
     contextRom?.let { rom ->

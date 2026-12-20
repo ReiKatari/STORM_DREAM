@@ -1976,6 +1976,14 @@ STORM_DREAM_API void storm_dream_flush_rewind_audio(StormDreamContext* ctx) {
     if (ctx) ctx->audio_dsp.flush_rewind_audio();
 }
 
+STORM_DREAM_API void storm_dream_set_audio_latency_ms(StormDreamContext* ctx, int latency_ms) {
+    if (ctx) ctx->audio_dsp.set_audio_latency_ms(latency_ms);
+}
+
+STORM_DREAM_API void storm_dream_set_audio_stereo_panorama(StormDreamContext* ctx, int level_0_to_12) {
+    if (ctx) ctx->audio_dsp.set_stereo_panorama(level_0_to_12);
+}
+
 STORM_DREAM_API int storm_dream_save_state_file(StormDreamContext* ctx, const char* path) {
     if (!ctx || !path || !ctx->rom_loaded) return -1;
     std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);

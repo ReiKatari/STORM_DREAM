@@ -318,6 +318,8 @@ STORM_DREAM_API int storm_dream_read_audio(StormDreamContext* ctx, int16_t* dst_
 STORM_DREAM_API void storm_dream_set_audio_buffer_level(StormDreamContext* ctx, float fill_ratio);
 STORM_DREAM_API void storm_dream_set_rewind_active(StormDreamContext* ctx, int active);
 STORM_DREAM_API void storm_dream_flush_rewind_audio(StormDreamContext* ctx);
+STORM_DREAM_API void storm_dream_set_audio_latency_ms(StormDreamContext* ctx, int latency_ms);
+STORM_DREAM_API void storm_dream_set_audio_stereo_panorama(StormDreamContext* ctx, int level_0_to_12);
 
 /* Savestates & SRAM */
 STORM_DREAM_API int storm_dream_save_state_file(StormDreamContext* ctx, const char* path);

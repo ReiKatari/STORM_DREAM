@@ -82,6 +82,7 @@ import com.stormdream.emulator.model.ConsoleSystem
 import com.stormdream.emulator.model.GamepadAxisBinding
 import com.stormdream.emulator.model.PhysicalAction
 import com.stormdream.emulator.model.RomEntry
+import com.stormdream.emulator.ui.common.isSoftwareKeyboardVisible
 import com.stormdream.emulator.ui.common.stormBottomSystemBarPadding
 import com.stormdream.emulator.ui.common.stormHorizontalSafePadding
 import com.stormdream.emulator.ui.common.stormTopSystemBarPadding
@@ -1349,6 +1350,8 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                     applyCheatsLocked(h, cheats)
                 }
 
+                NativeCore.nativeSetAudioLatencyMs(h, DreamPrefs.coreConfigState.value.audioLatencyMs)
+                NativeCore.nativeSetAudioStereoPanorama(h, DreamPrefs.coreConfigState.value.audioStereoPanorama)
                 NativeCore.nativeAudioStart(h)
                 if (DreamPrefs.coreConfigState.value.audioMuted) {
                     NativeCore.nativeAudioPause(true)
@@ -1797,6 +1800,8 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
             if (thermalThrottle) 1 else cfg.resolutionScale,
             if (thermalThrottle) NativeCore.UPSCALE_NONE else cfg.upscaleMode,
         )
+        NativeCore.nativeSetAudioLatencyMs(h, cfg.audioLatencyMs)
+        NativeCore.nativeSetAudioStereoPanorama(h, cfg.audioStereoPanorama)
         NativeCore.nativeSetPerformance(h, if (hc) 100 else cfg.cpuOverclockPct, cfg.frameSkip)
         val wh = IntArray(2)
         val nativeFps = NativeCore.nativeGetVideoInfo(h, wh)
@@ -2491,6 +2496,9 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
     }
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        if (isSoftwareKeyboardVisible(window?.decorView)) {
+            return super.dispatchGenericMotionEvent(ev)
+        }
         if (GamepadHotkeyHelper.isGamepadOrJoystick(ev.source) && handleGamepadMotionEvent(ev)) {
             return true
         }

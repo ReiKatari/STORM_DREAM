@@ -18,6 +18,8 @@ namespace storm {
 bool android_audio_start(StormDreamContext* ctx);
 void android_audio_stop();
 void android_audio_pause(bool paused);
+void android_audio_set_latency_ms(int latency_ms);
+void android_audio_set_stereo_panorama(int level_0_to_12);
 
 bool gles_init(const std::string& shader_source);
 void gles_resize(int w, int h);
@@ -526,6 +528,22 @@ Java_ru_stormgames_dream_NativeCore_nativeSetRewindActive(JNIEnv*, jclass, jlong
 JNIEXPORT void JNICALL
 Java_ru_stormgames_dream_NativeCore_nativeFlushRewindAudio(JNIEnv*, jclass, jlong handle) {
     storm_dream_flush_rewind_audio(reinterpret_cast<StormDreamContext*>(handle));
+}
+
+JNIEXPORT void JNICALL
+Java_ru_stormgames_dream_NativeCore_nativeSetAudioLatencyMs(JNIEnv*, jclass, jlong handle, jint latencyMs) {
+    storm::android_audio_set_latency_ms(static_cast<int>(latencyMs));
+    if (handle != 0) {
+        storm_dream_set_audio_latency_ms(reinterpret_cast<StormDreamContext*>(handle), static_cast<int>(latencyMs));
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_ru_stormgames_dream_NativeCore_nativeSetAudioStereoPanorama(JNIEnv*, jclass, jlong handle, jint level) {
+    storm::android_audio_set_stereo_panorama(static_cast<int>(level));
+    if (handle != 0) {
+        storm_dream_set_audio_stereo_panorama(reinterpret_cast<StormDreamContext*>(handle), static_cast<int>(level));
+    }
 }
 
 JNIEXPORT jboolean JNICALL
