@@ -1,5 +1,9 @@
 package com.stormdream.emulator.ui.emulator.overlay
 
+import androidx.compose.foundation.layout.FlowRow
+
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
@@ -173,6 +177,7 @@ private enum class EditorElement {
     MENU,
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LayoutEditorScreen(
     initialSystem: ConsoleSystem,
@@ -293,12 +298,10 @@ private fun LayoutEditorScreen(
                             onSelect = { activeSystem = it },
                             modifier = Modifier.widthIn(min = 175.dp, max = 230.dp),
                         )
-                        Row(
+                        FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .weight(1f)
-                                .horizontalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.weight(1f),
                         ) {
                             LayoutEditorActionChips(
                                 panelExpanded = panelExpanded,
@@ -339,12 +342,10 @@ private fun LayoutEditorScreen(
                         onSelect = { activeSystem = it },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Row(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         LayoutEditorActionChips(
                             panelExpanded = panelExpanded,

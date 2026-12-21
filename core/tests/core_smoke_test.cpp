@@ -74,13 +74,14 @@ void test_vmu_core_execution() {
     auto vms = build_test_vms_rom();
     StormDreamContext* ctx = storm_dream_create();
     TEST_CHECK(ctx != nullptr);
-    TEST_CHECK(std::strcmp(storm_dream_version(), "1.2.0") == 0);
+    TEST_CHECK(std::strcmp(storm_dream_version(), "1.3.8") == 0);
 
     StormDreamConfig cfg{};
     storm_dream_get_default_config(&cfg);
     TEST_CHECK(cfg.fsr_mode == 2);
     TEST_CHECK(cfg.fsr_quality == STORM_FSR_SUPER_QUALITY);
     cfg.vmu_palette = STORM_VMU_PALETTE_CLASSIC_GREEN;
+    cfg.rewind_enabled = 1;
     cfg.rewind_interval = 1;
     TEST_CHECK(storm_dream_set_config(ctx, &cfg) == 0);
 

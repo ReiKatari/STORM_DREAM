@@ -1,5 +1,9 @@
 package com.stormdream.emulator.ui.common
 
+import androidx.compose.foundation.layout.FlowRow
+
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
@@ -781,6 +785,7 @@ fun ShaderBeforeAfterPreviewCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StormShaderGalleryInlineContent(
     stagedFilter: Int,
@@ -1009,11 +1014,10 @@ fun StormShaderGalleryInlineContent(
         }
 
         // Category chips
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             ShaderGalleryCategory.entries.forEach { cat ->
                 val selected = activeCategory == cat

@@ -723,7 +723,7 @@ class MainActivity : AppCompatActivity() {
             val markPrompted = {
                 prefs.edit().putBoolean("storage_all_files_prompted", true).commit()
             }
-            android.app.AlertDialog.Builder(this)
+            android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(R.string.storage_all_files_dialog_title)
                 .setMessage(R.string.storage_all_files_dialog_message)
                 .setCancelable(true)

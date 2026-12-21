@@ -1,4 +1,8 @@
 package com.stormdream.emulator.ui.ra
+
+import androidx.compose.foundation.layout.FlowRow
+
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import com.stormdream.emulator.ui.common.stormGamepadTextField
 import androidx.compose.ui.focus.FocusRequester
 
@@ -1485,6 +1489,8 @@ private fun AchievementsHeader(
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = softcoreColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
@@ -1493,6 +1499,8 @@ private fun AchievementsHeader(
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Spacer(Modifier.height(3.dp))
@@ -1535,6 +1543,8 @@ private fun AchievementsHeader(
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = hardcoreColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
@@ -1543,6 +1553,8 @@ private fun AchievementsHeader(
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Spacer(Modifier.height(3.dp))
@@ -1562,6 +1574,7 @@ private fun AchievementsHeader(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BucketLabel(text: String) {
     val colors = watermelon
@@ -1578,6 +1591,7 @@ private fun BucketLabel(text: String) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> ConsoleChipRow(
     options: List<T>,
@@ -1587,11 +1601,12 @@ private fun <T> ConsoleChipRow(
     modifier: Modifier = Modifier,
 ) {
     val colors = watermelon
-    LazyRow(
+    FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        items(options) { option ->
+        options.forEach { option ->
             val isSelected = option == selected
             Text(
                 text = label(option),
@@ -1873,6 +1888,8 @@ fun AchievementDetailOverlay(
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.6.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
@@ -1881,12 +1898,16 @@ fun AchievementDetailOverlay(
                     fontFamily = WatermelonMono,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = stringResource(R.string.ra_points).uppercase(),
                     color = WatermelonColors.gold,
                     fontFamily = WatermelonMono,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     fontSize = 8.sp,
                 )
             }
