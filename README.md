@@ -6,12 +6,12 @@
 
 <p align="center">
   <strong>Флагманский кроссплатформенный эмулятор Sega Dreamcast, VMU, Naomi, Naomi 2, Atomiswave, Hikaru и System SP для Android и Windows x64 (единое оптимизированное ядро STORM CORE на базе Flycast + STORM COMPILER + Vulkan / OpenGL ES + AMD FSR 3.1 + 70 аутентичных 3D-скинов + 4 режима мультиплеера + RetroAchievements + интерфейс Watermelon / AuroraFluid)</strong><br />
-  Версия <code>1.3.8</code> | Платформы: <code>Android (arm64-v8a)</code> и <code>Windows x64</code>
+  Версия <code>1.3.9</code> | Платформы: <code>Android (arm64-v8a)</code> и <code>Windows x64</code>
 </p>
 
 <p align="center">
   <a href="https://github.com/ReiKatari/STORM_DREAM">GitHub Repository</a> -
-  <a href="https://github.com/ReiKatari/STORM_DREAM/releases/tag/1.3.8">Релиз STORM DREAM 1.3.8</a> -
+  <a href="https://github.com/ReiKatari/STORM_DREAM/releases/tag/1.3.9">Релиз STORM DREAM 1.3.9</a> -
   <a href="https://stormgamesworld.ru/programs?repo=STORM_DREAM">Страница на STORM GAMES WORLD</a> -
   <a href="PRIVACY_POLICY.md">Политика конфиденциальности (Privacy Policy)</a> -
   <a href="THIRD_PARTY_LICENSES.md">Лицензии и компоненты (Third-Party Licenses)</a>
@@ -70,13 +70,13 @@
 
 ---
 
-## Релиз 1.3.8
+## Релиз 1.3.9
 
 | Файл релиза | Назначение | Ключевые возможности |
 | --- | --- | --- |
-| `STORM_DREAM_1.3.8.apk` | Подписанная сборка для Android 8.0+ (`arm64-v8a`) | Ядро `storm_dream_core` (Flycast + VMU + Hikaru), AMD FSR 3.1, 70 3D-скинов, 4 режима мультиплеера, RetroAchievements, Block 24 (316 правил EQ8 Ultra) и 12 языков |
-| `STORM_DREAM_1.3.8_Windows.zip` | Портативная сборка для Windows 10/11 (x64) | Автономный `STORM DREAM.exe` + `storm_dream_core.dll`, полные настройки видео/шейдеров/Dual-Stage DSP, ТВ-калибровка и живой фон, каталог **STORM GAMES WORLD** |
-| `STORM_DREAM_1.3.8_Setup.exe` | Установщик для Windows 10/11 (x64) | Эталонный `STORM INSTALLER` (12 языков, 9 тем, 13 акцентов, Standard/Portable, Drag-and-Drop, подпись `STORM TEAM`) и чистое удаление |
+| `STORM_DREAM_1.3.9.apk` | Подписанная сборка для Android 8.0+ (`arm64-v8a`) | Ядро `storm_dream_core` (Flycast + VMU + Hikaru), AMD FSR 3.1, 70 3D-скинов, 4 режима мультиплеера, RetroAchievements, Block 24 (316 правил EQ8 Ultra) и 12 языков |
+| `STORM_DREAM_1.3.9_Windows.zip` | Портативная сборка для Windows 10/11 (x64) | Автономный `STORM DREAM.exe` + `storm_dream_core.dll`, полные настройки видео/шейдеров/Dual-Stage DSP, ТВ-калибровка и живой фон, каталог **STORM GAMES WORLD** |
+| `STORM_DREAM_1.3.9_Setup.exe` | Установщик для Windows 10/11 (x64) | Эталонный `STORM INSTALLER` (12 языков, 9 тем, 13 акцентов, Standard/Portable, Drag-and-Drop, подпись `STORM TEAM`) и чистое удаление |
 
 ---
 
@@ -127,9 +127,9 @@ dotnet publish windows/src/StormDream.Desktop/StormDream.Desktop.csproj -c Relea
 ./gradlew :app:assembleRelease --max-workers=3 -Dorg.gradle.priority=low
 ```
 Готовые артефакты релиза сохраняются в папку `releases/`:
-- `releases/STORM_DREAM_1.3.8.apk`
-- `releases/STORM_DREAM_1.3.8_Windows.zip`
-- `releases/STORM_DREAM_1.3.8_Setup.exe`
+- `releases/STORM_DREAM_1.3.9.apk`
+- `releases/STORM_DREAM_1.3.9_Windows.zip`
+- `releases/STORM_DREAM_1.3.9_Setup.exe`
 
 ---
 

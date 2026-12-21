@@ -1,5 +1,45 @@
 # STORM DREAM 1.3.7
 
+## 1.3.9
+
+### Русский (ru)
+- **Единая папка в памяти устройства `/storage/emulated/0/STORM DREAM/` (E317, 317 правил):** при наличии разрешения доступа к файлам создаются все стандартные подпапки (`bios`, `saves`, `states`, `cheats`, `covers`, `screenshots`, `shaders`, `bezels`, `roms`, `logs`, `settings`, `drivers`, `cache`) с безопасным односторонним копированием существующих данных из кэша приложения и полным откатом к Scoped Storage при отказе.
+- Асинхронная инициализация выполняется в `Dispatchers.IO` при запуске и возврате на главный экран без блокировки UI; извлечение нативных `.so`-драйверов Vulkan остаётся в `filesDir/vulkan_drivers`.
+
+### English (en)
+- **Unified internal storage folder `/storage/emulated/0/STORM DREAM/` (E317, 317 rules):** creates all standard subfolders (`bios`, `saves`, `states`, `cheats`, `covers`, `screenshots`, `shaders`, `bezels`, `roms`, `logs`, `settings`, `drivers`, `cache`) when storage permission is granted, safely copies existing data one-way, and falls back to Scoped Storage when denied.
+- Runs asynchronously on `Dispatchers.IO` on startup and resume with zero UI blocking; Vulkan `.so` driver extraction stays inside `filesDir/vulkan_drivers`.
+
+### Español (es)
+- **STORM DREAM 1.3.9:** Carpeta unificada `/storage/emulated/0/STORM DREAM/` (E317, 317 reglas) con subcarpetas estandar, migracion segura unidireccional y respaldo Scoped Storage.
+
+### Français (fr)
+- **STORM DREAM 1.3.9 :** Dossier unifie `/storage/emulated/0/STORM DREAM/` (E317, 317 regles) avec sous-dossiers standard, copie sure a sens unique et repli Scoped Storage.
+
+### Deutsch (de)
+- **STORM DREAM 1.3.9:** Einheitlicher Ordner `/storage/emulated/0/STORM DREAM/` (E317, 317 Regeln) mit Standard-Unterordnern, sicherer Einweg-Migration und Scoped-Storage-Fallback.
+
+### Italiano (it)
+- **STORM DREAM 1.3.9:** Cartella unificata `/storage/emulated/0/STORM DREAM/` (E317, 317 regole) con sottocartelle standard, copia sicura unidirezionale e fallback Scoped Storage.
+
+### Português (pt)
+- **STORM DREAM 1.3.9:** Pasta unificada `/storage/emulated/0/STORM DREAM/` (E317, 317 regras) com subpastas padrao, copia segura unidirecional e fallback Scoped Storage.
+
+### Bahasa Indonesia (id)
+- **STORM DREAM 1.3.9:** Folder terpadu `/storage/emulated/0/STORM DREAM/` (E317, 317 aturan) dengan subfolder standar, migrasi satu arah aman, dan fallback Scoped Storage.
+
+### 日本語 (ja)
+- **STORM DREAM 1.3.9:** 統一ストレージフォルダ `/storage/emulated/0/STORM DREAM/`（E317、317ルール）に対応し、標準サブフォルダ作成・安全な片方向コピー・Scoped Storageフォールバックを実装しました。
+
+### 한국어 (ko)
+- **STORM DREAM 1.3.9:** 통합 저장소 폴더 `/storage/emulated/0/STORM DREAM/`(E317, 317개 규칙)를 지원하여 표준 하위 폴더 생성, 안전한 단방향 복사, Scoped Storage 폴백을 제공합니다.
+
+### 中文 (zh)
+- **STORM DREAM 1.3.9：** 新增统一内部存储目录 `/storage/emulated/0/STORM DREAM/`（E317，317 条规则），自动创建标准子目录、安全单向复制现有数据，并在无权限时回退 Scoped Storage。
+
+### हिन्दी (hi)
+- **STORM DREAM 1.3.9:** एकीकृत संग्रहण फ़ोल्डर `/storage/emulated/0/STORM DREAM/` (E317, 317 नियम), सभी मानक उपफ़ोल्डर, सुरक्षित एक-तरफ़ा कॉपी और Scoped Storage फ़ॉलबैक जोड़ा गया।
+
 ## 1.3.8
 
 ### Русский (ru)

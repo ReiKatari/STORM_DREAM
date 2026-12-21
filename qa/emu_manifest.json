@@ -11,7 +11,7 @@
     "resolution": "1440x3120",
     "gpu": "Adreno (TM) 830 (Vulkan 1.3.284 / OpenGL ES 3.2)"
   },
-  "rules_version_audited": 316,
+  "rules_version_audited": 317,
   "screen_categories_verified": [
     "about_credits",
     "ingame_hud",
@@ -38,30 +38,31 @@
     "ui_canonical_12_locale_verified": true,
     "zero_hscroll_and_overlap_verified": true,
     "compiler_simd_wx_verified": true,
-    "hotpath_zero_alloc_verified": true
+    "hotpath_zero_alloc_verified": true,
+    "internal_storage_storm_root_verified": true
   },
-  "version": "1.3.8",
-  "version_code": 138,
-  "artifact_path": "releases/STORM_DREAM_1.3.8.apk",
-  "artifact_sha256": "350eac181b8078b032a1fd81f0cf9c3be8ac8c995b3d49cefe3ecdc124b4a8e8",
+  "version": "1.3.9",
+  "version_code": 139,
+  "artifact_path": "releases/STORM_DREAM_1.3.9.apk",
+  "artifact_sha256": "e5da9a2436c9abcc78c67a56368349b4aa81915dd0cd68ce291e74c7fde7a8f9",
   "release_artifacts": {
     "android_apk": {
-      "path": "releases/STORM_DREAM_1.3.8.apk",
-      "sha256": "350eac181b8078b032a1fd81f0cf9c3be8ac8c995b3d49cefe3ecdc124b4a8e8",
-      "size_bytes": 52023485
+      "path": "releases/STORM_DREAM_1.3.9.apk",
+      "sha256": "e5da9a2436c9abcc78c67a56368349b4aa81915dd0cd68ce291e74c7fde7a8f9",
+      "size_bytes": 52025838
     },
     "windows_setup": {
-      "path": "releases/STORM_DREAM_1.3.8_Setup.exe",
-      "sha256": "fc2bf6a89ed87a52ea13f135e20e19f0400202c85c7e9913bc0e69e8e3dc334c",
+      "path": "releases/STORM_DREAM_1.3.9_Setup.exe",
+      "sha256": "4555a38980c2704df0e656ffec730390e8b992ea2011cb113d4a7a03389de29d",
       "size_bytes": 165400488
     },
     "windows_zip": {
-      "path": "releases/STORM_DREAM_1.3.8_Windows.zip",
-      "sha256": "dfc05fe43ee6db0d3b28c4d569a774a0ca206e526b166b217bfae99669a386b9",
-      "size_bytes": 113309104
+      "path": "releases/STORM_DREAM_1.3.9_Windows.zip",
+      "sha256": "4d373f73cc1f757ec07b7d1fc1916f4acf695b06d5dcded0d47ecc395d396e0d",
+      "size_bytes": 113309171
     }
   },
-  "verified_at_utc": "2026-12-21T11:02:40Z",
+  "verified_at_utc": "2026-12-21T12:41:37Z",
   "previous_version": "1.3.7",
   "platforms_verified": [
     {

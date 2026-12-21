@@ -1,5 +1,6 @@
 package com.stormdream.emulator.ui.emulator.skin
 
+import com.stormdream.emulator.utils.StormUserStorage
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -72,7 +73,7 @@ object BezelRepository {
     @Volatile
     private var manifestCache: Map<String, BezelCutoutSpec>? = null
 
-    fun bezelsDir(context: Context): File = File(context.filesDir, "bezels").apply { mkdirs() }
+    fun bezelsDir(context: Context): File = StormUserStorage.resolveSubdir(context, "bezels")
 
     fun getCutoutSpec(context: Context, styleKey: String, system: ConsoleSystem? = null): BezelCutoutSpec? {
         if (styleKey.equals("none", ignoreCase = true) || styleKey.equals("custom", ignoreCase = true)) return null

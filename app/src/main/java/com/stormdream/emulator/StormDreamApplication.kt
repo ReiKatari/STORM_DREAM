@@ -1,5 +1,6 @@
 package com.stormdream.emulator
 
+import com.stormdream.emulator.utils.StormUserStorage
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -44,6 +45,7 @@ class StormDreamApplication : Application() {
         DreamPrefs.init(this)
         AppOrientationManager.registerLifecycleCallbacks(this)
         AppThemeManager.init(this)
+        StormUserStorage.ensureAndMigrateAsync(this)
         createNotificationChannels()
     }
 
