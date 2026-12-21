@@ -76,6 +76,10 @@ public sealed class StormDreamUiState
     public event Action<NavSectionKind>? NavSectionChanged;
     public event Action? FilterChanged;
     public event Action? SkinOrOverlayChanged;
+    public event Action? TvCalibrationChanged;
+    public event Action? TvCalibrationPreviewRequested;
+    public void NotifyTvCalibrationChanged() => TvCalibrationChanged?.Invoke();
+    public void RequestTvCalibrationPreview() => TvCalibrationPreviewRequested?.Invoke();
     public event Action? UiScaleChanged;
     public event Action? FullscreenToggled;
     public event Action<bool>? FullscreenChanged;

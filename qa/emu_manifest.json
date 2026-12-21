@@ -11,7 +11,7 @@
     "resolution": "1440x3120",
     "gpu": "Adreno (TM) 830 (Vulkan 1.3.284 / OpenGL ES 3.2)"
   },
-  "rules_version_audited": 300,
+  "rules_version_audited": 308,
   "screen_categories_verified": [
     "about_credits",
     "ingame_hud",
@@ -36,29 +36,29 @@
     "hotkey_no_overlap_verified": true,
     "windows_parity_verified": true
   },
-  "version": "1.3.6",
-  "version_code": 136,
-  "artifact_path": "releases/STORM_DREAM_1.3.6.apk",
-  "artifact_sha256": "98ff23f409929861aa1418baf7fd61b4455a10dcea817bb9231f2ec51d0da300",
+  "version": "1.3.7",
+  "version_code": 137,
+  "artifact_path": "releases/STORM_DREAM_1.3.7.apk",
+  "artifact_sha256": "e08c9fee522133b8e397cd4669fb55f4011e8617bdf5cf969eadf91c1064b2b5",
   "release_artifacts": {
     "android_apk": {
-      "path": "releases/STORM_DREAM_1.3.6.apk",
-      "sha256": "98ff23f409929861aa1418baf7fd61b4455a10dcea817bb9231f2ec51d0da300",
-      "size_bytes": 52003392
+      "path": "releases/STORM_DREAM_1.3.7.apk",
+      "sha256": "e08c9fee522133b8e397cd4669fb55f4011e8617bdf5cf969eadf91c1064b2b5",
+      "size_bytes": 52026247
     },
     "windows_setup": {
-      "path": "releases/STORM_DREAM_1.3.6_Setup.exe",
-      "sha256": "83592fd21a9cc2a1279ef777c1e5a9f0d235955514b44a3ee08d1ffd1e29baba",
-      "size_bytes": 164471208
+      "path": "releases/STORM_DREAM_1.3.7_Setup.exe",
+      "sha256": "11ecd1fdf7172212c1b511894d54582767d022d59e4999f5bdb372be47766c55",
+      "size_bytes": 165394344
     },
     "windows_zip": {
-      "path": "releases/STORM_DREAM_1.3.6_Windows.zip",
-      "sha256": "f1aee3a5f2e51d25974635dff59f01d9a1561d9d176f1826260dcf2de062e8f3",
-      "size_bytes": 112379528
+      "path": "releases/STORM_DREAM_1.3.7_Windows.zip",
+      "sha256": "e280e38b86e94475b6166a8799e4e4479c9990faba3826ed5fc456a2e334eb63",
+      "size_bytes": 113302891
     }
   },
-  "verified_at_utc": "2026-12-20T13:44:37Z",
-  "previous_version": "1.3.5",
+  "verified_at_utc": "2026-12-21T07:09:02Z",
+  "previous_version": "1.3.6",
   "platforms_verified": [
     {
       "platform": "Sega Dreamcast",
