@@ -1839,7 +1839,12 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
         NativeCore.nativeCheatsClear(h)
         cheats.forEach { c ->
             if (c.enabled) {
-                NativeCore.nativeCheatAdd(h, c.name, c.code, true)
+                c.code.split(Regex("\r?\n"))
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .forEach { line ->
+                        NativeCore.nativeCheatAdd(h, c.name, line, true)
+                    }
             }
         }
     }

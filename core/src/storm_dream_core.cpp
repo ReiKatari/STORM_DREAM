@@ -2150,7 +2150,19 @@ STORM_DREAM_API int storm_dream_cheat_add(StormDreamContext* ctx, const char* na
         ctx->libretro.cheat_reset();
         unsigned idx = 0;
         for (const auto& c : ctx->cheats) {
-            if (c.enabled) ctx->libretro.cheat_set(idx++, true, c.code.c_str());
+            if (!c.enabled) continue;
+            size_t pos = 0;
+            while (pos <= c.code.size()) {
+                const size_t nl = c.code.find('\n', pos);
+                std::string line = (nl == std::string::npos) ? c.code.substr(pos) : c.code.substr(pos, nl - pos);
+                while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t')) line.pop_back();
+                size_t lead = 0;
+                while (lead < line.size() && (line[lead] == ' ' || line[lead] == '\t')) ++lead;
+                if (lead > 0) line.erase(0, lead);
+                if (!line.empty()) ctx->libretro.cheat_set(idx++, true, line.c_str());
+                if (nl == std::string::npos) break;
+                pos = nl + 1;
+            }
         }
     }
     return 0;

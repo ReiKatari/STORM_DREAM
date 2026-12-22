@@ -515,7 +515,7 @@ fun StormGamesWorldScreen(
 
             // Platform Dropdown Selector with left platform icons ("All" first + 7 supported systems)
             val tabs = listOf(
-                SgwStoreTab.ALL to (stringResource(R.string.sgw_filter_all) to snapshot.allMainGames.size),
+                SgwStoreTab.ALL to (stringResource(R.string.filter_all_platforms) to snapshot.allMainGames.size),
                 SgwStoreTab.DREAMCAST to (stringResource(R.string.sgw_tab_dreamcast) to snapshot.dreamcastGames.size),
                 SgwStoreTab.VMU to (stringResource(R.string.sgw_tab_vmu) to snapshot.vmuGames.size),
                 SgwStoreTab.NAOMI to (stringResource(R.string.sgw_tab_naomi) to snapshot.naomiGames.size),

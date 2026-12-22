@@ -11,7 +11,7 @@
     "resolution": "1440x3120",
     "gpu": "Adreno (TM) 830 (Vulkan 1.3.284 / OpenGL ES 3.2)"
   },
-  "rules_version_audited": 329,
+  "rules_version_audited": 332,
   "screen_categories_verified": [
     "about_credits",
     "ingame_hud",
@@ -42,29 +42,29 @@
     "internal_storage_storm_root_verified": true,
     "live_game_boot_verified": true
   },
-  "version": "1.3.10",
-  "version_code": 140,
-  "artifact_path": "releases/STORM_DREAM_1.3.10.apk",
-  "artifact_sha256": "201ce4914ff8f114f34218712726aa9c20308e71fef33a4f517d0e30e9c8bf8d",
+  "version": "1.3.11",
+  "version_code": 141,
+  "artifact_path": "releases/STORM_DREAM_1.3.11.apk",
+  "artifact_sha256": "69e610de4520694ffa870698c6402526aa3c4c39bb7a7e0147c7d320df4e5b4f",
   "release_artifacts": {
     "android_apk": {
-      "path": "releases/STORM_DREAM_1.3.10.apk",
-      "sha256": "201ce4914ff8f114f34218712726aa9c20308e71fef33a4f517d0e30e9c8bf8d",
-      "size_bytes": 52026475
+      "path": "releases/STORM_DREAM_1.3.11.apk",
+      "sha256": "69e610de4520694ffa870698c6402526aa3c4c39bb7a7e0147c7d320df4e5b4f",
+      "size_bytes": 52031290
     },
     "windows_setup": {
-      "path": "releases/STORM_DREAM_1.3.10_Setup.exe",
-      "sha256": "efb13ced5f1fdfbb76d86d63de6912f5f6cf20eabc8f8cf02f4519affb608d86",
-      "size_bytes": 165401000
+      "path": "releases/STORM_DREAM_1.3.11_Setup.exe",
+      "sha256": "72903da9e9851ad84e9333397c8f10e86a5fa74469212963d1a92cd2ff052012",
+      "size_bytes": 165402024
     },
     "windows_zip": {
-      "path": "releases/STORM_DREAM_1.3.10_Windows.zip",
-      "sha256": "2ba9bbde8f1e0a4fe8798fd6fa65d896b0bcca4b42b2d840dec2823d29e4ec6a",
-      "size_bytes": 113309589
+      "path": "releases/STORM_DREAM_1.3.11_Windows.zip",
+      "sha256": "b01ff018b408780685712e47b77ab82f673845ee1579c22dddbb05710e464e11",
+      "size_bytes": 113310538
     }
   },
-  "verified_at_utc": "2026-12-22T13:34:45Z",
-  "previous_version": "1.3.7",
+  "verified_at_utc": "2026-12-22T19:38:43Z",
+  "previous_version": "1.3.10",
   "platforms_verified": [
     {
       "platform": "Sega Dreamcast",

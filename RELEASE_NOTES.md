@@ -1,4 +1,66 @@
-# STORM DREAM 1.3.7
+# STORM DREAM 1.3.11
+
+## 1.3.11
+
+### Русский (ru)
+- **Единый фильтр платформ в SGW (E323):** в первом выпадающем списке платформ указано «Все платформы» со счётчиком справа без сокращения до «Все».
+- **Унифицированное меню паузы (E330):** убран лишний баннер фильтра видео из меню паузы, увеличена высота сетки кнопок с нижним отступом, чтобы нижняя строка не обрезалась.
+- **Многострочные чит-коды (E331):** поле ввода чита переведено в многострочный режим с моноширинным шрифтом и кнопкой «Добавить к коду» рядом с «Добавить» (Android и Windows); многострочные коды построчно применяются в ядре.
+
+### English (en)
+- **Unified SGW platform filter (E323):** Row 1 platform dropdown now reads 'All platforms' with count badge on the right.
+- **Unified Pause Menu (E330):** removed the inline video filter banner from Pause Menu and expanded the portrait tile grid height with bottom padding so the bottom row never clips.
+- **Multi-line cheat codes (E331):** cheat input is now multi-line with monospace typography and an 'Add to code' button alongside 'Add' (Android and Windows); cores apply multi-line codes line by line.
+
+### Deutsch (de)
+- **Einheitlicher SGW-Plattformfilter (E323):** Das erste Plattform-Menü zeigt 'Alle Plattformen' mit Zähler rechts.
+- **Einheitliches Pausenmenü (E330):** Der Video-Filterbanner wurde entfernt und das Hochformat-Raster mit unterem Abstand vergrößert.
+- **Mehrzeilige Cheat-Codes (E331):** Das Eingabefeld ist mehrzeilig mit Monospace-Schrift und der Schaltfläche 'Zum Code hinzufügen' neben 'Hinzufügen'.
+
+### Français (fr)
+- **Filtre de plateformes SGW unifié (E323) :** le menu principal affiche 'Toutes les plateformes' avec le compteur à droite.
+- **Menu pause unifié (E330) :** bannière de filtre vidéo retirée du menu pause et hauteur de la grille augmentée avec marge inférieure.
+- **Codes de triche multilignes (E331) :** champ multiligne à chasse fixe avec le bouton 'Ajouter au code' à côté de 'Ajouter'.
+
+### Español (es)
+- **Filtro de plataformas SGW unificado (E323):** el primer desplegable muestra 'Todas las plataformas' con el contador a la derecha.
+- **Menú de pausa unificado (E330):** se eliminó el banner de filtro de vídeo y se amplió la altura de la cuadrícula con relleno inferior.
+- **Códigos de trucos multilínea (E331):** campo multilínea monoespaciado con botón 'Añadir al código' junto a 'Añadir'.
+
+### Italiano (it)
+- **Filtro piattaforme SGW unificato (E323):** il primo menu a discesa mostra 'Tutte le piattaforme' con il contatore a destra.
+- **Menu pausa unificato (E330):** rimosso il banner del filtro video e aumentata l'altezza della griglia verticale con spazio inferiore.
+- **Codici trucco multilinea (E331):** campo multilinea monospazio con il pulsante 'Aggiungi al codice' accanto ad 'Aggiungi'.
+
+### Português (pt-BR)
+- **Filtro de plataformas SGW unificado (E323):** o primeiro menu exibe 'Todas as plataformas' com o contador à direita.
+- **Menu de pausa unificado (E330):** banner de filtro de vídeo removido e altura da grade aumentada com preenchimento inferior.
+- **Códigos de trapaça multilinha (E331):** campo multilinha monoespaçado com botão 'Adicionar ao código' ao lado de 'Adicionar'.
+
+### 日本語 (ja)
+- **SGWプラットフォーム絞り込み統一 (E323):** 最初のドロップダウン表記を「すべてのプラットフォーム」にし、件数を右側に表示しました。
+- **ポーズメニュー統一 (E330):** ポーズメニュー内のビデオフィルタバナーを削除し、縦画面グリッドの高さと下部余白を拡張しました。
+- **複数行チートコード (E331):** 等幅フォントの複数行入力と「コードに追加」ボタンをAndroidおよびWindowsに追加し、行ごとに適用するよう対応しました。
+
+### 中文 (zh-Hans)
+- **统一 SGW 平台筛选 (E323):** 首个平台下拉菜单显示「全部平台」，计数徽章位于右侧。
+- **统一暂停菜单 (E330):** 移除暂停菜单中的视频滤镜横幅，增加竖屏网格高度和底部内边距避免裁切。
+- **多行金手指代码 (E331):** 输入框升级为等宽多行模式并在「添加」旁新增「添加到代码」按钮（Android 与 Windows），内核按行应用。
+
+### 한국어 (ko)
+- **SGW 플랫폼 필터 통일 (E323):** 첫 번째 플랫폼 드롭다운에 '모든 플랫폼'과 우측 개수 배지를 표시합니다.
+- **일시정지 메뉴 통일 (E330):** 일시정지 메뉴에서 비디오 필터 배너를 제거하고 세로 그리드 높이와 하단 여백을 확장했습니다.
+- **여러 줄 치트 코드 (E331):** 고정폭 여러 줄 입력과 '코드에 추가' 버튼을 Android 및 Windows에 추가하고 줄 단위로 적용합니다.
+
+### हिन्दी (hi)
+- **एकीकृत SGW प्लेटफ़ॉर्म फ़िल्टर (E323):** पहले ड्रॉपडाउन में दाईं ओर गिनती बैज के साथ 'सभी प्लेटफॉर्म' दिखता है।
+- **एकीकृत पॉज़ मेनू (E330):** पॉज़ मेनू से वीडियो फ़िल्टर बैनर हटाया गया और नीचे पैडिंग के साथ पोर्ट्रेट ग्रिड की ऊँचाई बढ़ाई गई।
+- **मल्टी-लाइन चीट कोड (E331):** मोनोस्पेस मल्टी-लाइन इनपुट और 'कोड में जोड़ें' बटन Android और Windows में जोड़ा गया; कोड पंक्ति-दर-पंक्ति लागू होते हैं।
+
+### Bahasa Indonesia (id)
+- **Filter platform SGW terpadu (E323):** dropdown platform baris pertama menampilkan 'Semua Platform' dengan lencana jumlah di kanan.
+- **Menu jeda terpadu (E330):** spanduk filter video dihapus dari menu jeda dan tinggi kisi potret diperbesar dengan bantalan bawah.
+- **Kode cheat multi-baris (E331):** input cheat mendukung multi-baris dengan font monospace dan tombol 'Tambah ke kode' di samping 'Tambah'.
 
 ## 1.3.10
 

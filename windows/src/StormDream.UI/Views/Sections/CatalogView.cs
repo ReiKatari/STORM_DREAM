@@ -456,7 +456,7 @@ public sealed class CatalogView : Grid
         try
         {
             _filterOptions.Clear();
-            _filterOptions.Add(new StormDropdownOptionItem { Key = nameof(CatalogFilterKind.All), Label = $"{DreamLoc.T("CatalogFilterAll")} ({allGames.Count})", IconFile = "ic_plat_all.png" });
+            _filterOptions.Add(new StormDropdownOptionItem { Key = nameof(CatalogFilterKind.All), Label = $"{DreamLoc.T("FilterAllPlatforms")} ({allGames.Count})", IconFile = "ic_plat_all.png" });
             _filterOptions.Add(new StormDropdownOptionItem { Key = nameof(CatalogFilterKind.Dreamcast), Label = $"Sega Dreamcast ({c0})", IconFile = "ic_plat_dreamcast.png" });
             _filterOptions.Add(new StormDropdownOptionItem { Key = nameof(CatalogFilterKind.Vmu), Label = $"Sega VMU ({c1})", IconFile = "ic_plat_vmu.png" });
             _filterOptions.Add(new StormDropdownOptionItem { Key = nameof(CatalogFilterKind.Naomi), Label = $"Sega Naomi ({c2})", IconFile = "ic_plat_naomi.png" });
