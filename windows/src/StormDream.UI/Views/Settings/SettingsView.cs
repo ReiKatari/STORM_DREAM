@@ -595,17 +595,6 @@ public class SettingsView : Grid
         }
         p.Children.Add(rwCheck);
         p.Children.Add(CreateSlider(DreamLoc.T("SetRewindBufLabel"), 8, 64, s.RewindBufferMb, DreamLoc.T("UnitMb"), v => s.RewindBufferMb = (int)v));
-        float[] rwPresets = [0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f];
-        int rwSpeedIdx = 1;
-        float bestRwDiff = float.MaxValue;
-        for (int i = 0; i < rwPresets.Length; i++)
-        {
-            float d = Math.Abs(rwPresets[i] - s.RewindSpeed);
-            if (d < bestRwDiff) { bestRwDiff = d; rwSpeedIdx = i; }
-        }
-        p.Children.Add(CreateCombo(DreamLoc.T("SysRewindSpeed"), ["0.5x", "1x", "1.5x", "2x", "3x", "4x"], rwSpeedIdx, idx => s.RewindSpeed = rwPresets[Math.Clamp(idx, 0, rwPresets.Length - 1)]));
-        p.Children.Add(CreateSlider(DreamLoc.T("SetFastForwardLabel"), 1, 8, s.FastForwardMultiplier, "x", v => s.FastForwardMultiplier = (float)v));
-        p.Children.Add(CreateCombo(DreamLoc.T("SetFfModeLabel"), [DreamLoc.T("FfModeToggle"), DreamLoc.T("FfModeHold")], string.Equals(s.FastForwardMode, "hold", StringComparison.OrdinalIgnoreCase) ? 1 : 0, i => s.FastForwardMode = i == 1 ? "hold" : "toggle"));
         p.Children.Add(CreateCheck(DreamLoc.T("SetShowTouchTitle"), s.ShowTouchControls, v => { s.ShowTouchControls = v; StormDreamUiState.Instance.NotifySkinOrOverlayChanged(); }));
         p.Children.Add(CreateCheck(DreamLoc.T("SetHideTouchGamepadTitle"), s.HideTouchOnGamepad, v => { s.HideTouchOnGamepad = v; StormDreamUiState.Instance.NotifySkinOrOverlayChanged(); }));
         p.Children.Add(CreateCheck(DreamLoc.T("KeyLockScreenView"), s.ScreenViewLocked, v => { s.ScreenViewLocked = v; StormDreamUiState.Instance.NotifySkinOrOverlayChanged(); }));
@@ -1731,6 +1720,17 @@ bool isLiteProfile = s.OptimizationProfile == StormOptimizationProfile.Lite;
     private void BuildInputTab(StackPanel p)
     {
         var s = StormDreamUiState.Instance.Settings;
+        float[] rwPresets = [0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f];
+        int rwSpeedIdx = 1;
+        float bestRwDiff = float.MaxValue;
+        for (int i = 0; i < rwPresets.Length; i++)
+        {
+            float d = Math.Abs(rwPresets[i] - s.RewindSpeed);
+            if (d < bestRwDiff) { bestRwDiff = d; rwSpeedIdx = i; }
+        }
+        p.Children.Add(CreateCombo(DreamLoc.T("SysRewindSpeed"), ["0.5x", "1x", "1.5x", "2x", "3x", "4x"], rwSpeedIdx, idx => s.RewindSpeed = rwPresets[Math.Clamp(idx, 0, rwPresets.Length - 1)]));
+        p.Children.Add(CreateSlider(DreamLoc.T("SetFastForwardLabel"), 1, 8, s.FastForwardMultiplier, "x", v => s.FastForwardMultiplier = (float)v));
+        p.Children.Add(CreateCombo(DreamLoc.T("SetFfModeLabel"), [DreamLoc.T("FfModeToggle"), DreamLoc.T("FfModeHold")], string.Equals(s.FastForwardMode, "hold", StringComparison.OrdinalIgnoreCase) ? 1 : 0, i => s.FastForwardMode = i == 1 ? "hold" : "toggle"));
         var gp = StormDreamUiState.Instance.Emulator.Gamepad;
         gp.RefreshConnectionStates();
 

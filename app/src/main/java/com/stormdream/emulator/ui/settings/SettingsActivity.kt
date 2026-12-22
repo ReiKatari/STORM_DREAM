@@ -1532,14 +1532,6 @@ StormDsSwitchPreferenceCard(
     checked = cfg.rewindEnabled,
     onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(rewindEnabled = c) } },
 )
-if (cfg.rewindEnabled) {
-    val rwLabel = if (cfg.rewindSpeed == 0.5f) "0.5x" else "${cfg.rewindSpeed.roundToInt()}x"
-    StormDsPreferenceCard(
-        title = stringResource(R.string.sys_rewind_speed),
-        summary = rwLabel,
-        onClick = { onOpenChoice(SettingsChoiceKind.REWIND_SPEED )},
-    )
-}
 val regionRes = when (cfg.regionMode) {
     NativeCore.REGION_NTSC -> R.string.nes_region_ntsc
     NativeCore.REGION_PAL -> R.string.nes_region_pal
@@ -2055,6 +2047,14 @@ StormDsSwitchPreferenceCard(
         }
     },
 )
+if (cfg.rewindEnabled) {
+    val rwLabel = if (cfg.rewindSpeed == 0.5f) "0.5x" else "${cfg.rewindSpeed.roundToInt()}x"
+    StormDsPreferenceCard(
+        title = stringResource(R.string.sys_rewind_speed),
+        summary = rwLabel,
+        onClick = { onOpenChoice(SettingsChoiceKind.REWIND_SPEED )},
+    )
+}
 
 StormDsPreferenceCategory(stringResource(R.string.ctrl_gamepad))
 StormDsPreferenceCard(

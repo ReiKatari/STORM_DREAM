@@ -1,5 +1,61 @@
 # STORM DREAM 1.3.7
 
+## 1.3.10
+
+### Русский (ru)
+- **Ограниченное окно обновлений без коллапса (E318):** проверена и гарантирована ограниченная высота `StormUpdateDialogCardShell` без внешнего `verticalScroll` поверх внутренних блоков `weight(1f)`.
+- **Агрессивная стереопанорама Dual-Tap Haas без клиппинга (E319):** обновлены C++ `StormAudioStereoPanorama.hpp` и Windows C# `StormStereoPanoramaDsp.cs` (кривая `pow(t, 0.68)`, ширина `1.52x..3.80x`, `pseudo_gain 0.177..0.960`, моно-бас `125 Гц`, двухточечный Haas `86/211` семплов, двухкаскадный all-pass, лимитер `0.85`, кэш коэффициентов и тесты монотонности `L0 < L1 < L3 < L6 < L12`).
+- **Диалог доступа к хранилищу при первом запуске (E320):** добавлен локализованный `StoragePermissionPromptDialog` с ветками для Android 11+ (`API >= 30`) и Android 8-10 (`API < 30`), отложенным показом после первого кадра и автосканированием при выдаче разрешения.
+- **Чистый ввод и единое расположение настроек скорости (E321, E322):** подтверждено отсутствие перехвата `START + SELECT`, а настройка скорости перемотки перенесена из раздела системы в раздел управления.
+- **Унификация Block 26 (E323-E329):** диалог доступа к хранилищу переведён на `StormModalDialog` (`StoragePermissionPromptDialog.kt`), унифицировано окно обновлений с `UnifiedBackButton`, улучшена потоковая обработка и сохранение ROM из SGW (`.part`, `mkdirs()`, `onNewIntent` для `ACTION_VIEW`).
+
+### English (en)
+- **Bounded Update Dialog Layout (E318):** verified `StormUpdateDialogCardShell` keeps bounded height with zero outer `verticalScroll` collapsing inner `weight(1f)` blocks.
+- **Aggressive Clip-Free Dual-Tap Haas Stereo Panorama DSP (E319):** upgraded C++ `StormAudioStereoPanorama.hpp` and Windows C# `StormStereoPanoramaDsp.cs` (`pow(t, 0.68)`, `1.52x..3.80x` width, `pseudo_gain 0.177..0.960`, `125 Hz` mono-bass anchor, `86/211`-sample dual-tap Haas decorrelator, 2-stage all-pass, `0.85` soft-knee limiter, cached coefficients, and monotonic `L0 < L1 < L3 < L6 < L12` smoke test).
+- **First-Launch Storage Permission Prompt (E320):** added localized post-frame `StoragePermissionPromptDialog` supporting both Android 11+ (`API >= 30`) and Android 8-10 (`API < 30`) with auto-migration and library rescan on grant.
+- **Clean Input & Deduplicated Speed Setting (E321, E322):** confirmed zero `START + SELECT` quick-menu intercepts and moved rewind speed exclusively to Controls & Gamepads.
+- **Block 26 Unification (E323-E329):** migrated `StoragePermissionPromptDialog.kt` to `StormModalDialog`, unified update dialog shell with `UnifiedBackButton`, and hardened zero-OOM ROM streaming and SGW saves (`.part` staging, `mkdirs()`, `onNewIntent` for `ACTION_VIEW`).
+
+### Español (es)
+- **STORM DREAM 1.3.10:** Correcciones Block 25 (E318-E322, 322 reglas EQ8 Ultra): dialogo de actualizaciones acotado, panorama estereo Dual-Tap Haas agresivo sin clipping, aviso inicial de almacenamiento (API >=30 y <30) y velocidad de rebobinado solo en Controles.
+- **Block 26 (E323-E329):** `StoragePermissionPromptDialog` en `StormModalDialog`, dialogo de actualizacion unificado con `UnifiedBackButton` y mejoras de descarga/guardado SGW sin OOM.
+
+### Français (fr)
+- **STORM DREAM 1.3.10 :** Correctifs Block 25 (E318-E322, 322 regles EQ8 Ultra) : dialogue de mise a jour borne, panorama stereo Dual-Tap Haas sans ecretage, dialogue initial de stockage (API >=30 et <30) et vitesse de rembobinage deplacee dans Commandes.
+- **Block 26 (E323-E329) :** `StoragePermissionPromptDialog` via `StormModalDialog`, dialogue de mise a jour unifie avec `UnifiedBackButton` et telechargements SGW securises.
+
+### Deutsch (de)
+- **STORM DREAM 1.3.10:** Block-25-Updates (E318-E322, 322 Regeln EQ8 Ultra): begrenzter Update-Dialog, aggressives Dual-Tap-Haas-Stereopanorama ohne Clipping, Speicherhinweis beim ersten Start (API >=30 und <30) und Rueckspulgeschwindigkeit nur unter Steuerung.
+- **Block 26 (E323-E329):** `StoragePermissionPromptDialog` mit `StormModalDialog`, einheitlicher Update-Dialog mit `UnifiedBackButton` und verbessertes SGW-ROM-Streaming.
+
+### Italiano (it)
+- **STORM DREAM 1.3.10:** Correzioni Block 25 (E318-E322, 322 regole EQ8 Ultra): finestra aggiornamenti delimitata, panorama stereo Dual-Tap Haas senza clipping, richiesta iniziale di archiviazione (API >=30 e <30) e velocita riavvolgimento solo in Controlli.
+- **Block 26 (E323-E329):** `StoragePermissionPromptDialog` su `StormModalDialog`, finestra aggiornamenti unificata con `UnifiedBackButton` e salvataggi SGW sicuri.
+
+### Português (pt)
+- **STORM DREAM 1.3.10:** Correcoes Block 25 (E318-E322, 322 regras EQ8 Ultra): dialogo de atualizacao limitado, panorama estereo Dual-Tap Haas sem clipping, aviso inicial de armazenamento (API >=30 e <30) e velocidade de retrocesso apenas em Controles.
+- **Block 26 (E323-E329):** `StoragePermissionPromptDialog` em `StormModalDialog`, dialogo de atualizacao unificado com `UnifiedBackButton` e streaming SGW seguro.
+
+### Bahasa Indonesia (id)
+- **STORM DREAM 1.3.10:** Perbaikan Block 25 (E318-E322, 322 aturan EQ8 Ultra): dialog pembaruan terbatas, panorama stereo Dual-Tap Haas tanpa kliping, dialog izin penyimpanan awal (API >=30 dan <30), dan kecepatan mundur hanya di Kontrol.
+- **Block 26 (E323-E329):** `StoragePermissionPromptDialog` pada `StormModalDialog`, dialog pembaruan terpadu dengan `UnifiedBackButton`, dan penyimpanan SGW lebih aman.
+
+### 日本語 (ja)
+- **STORM DREAM 1.3.10:** Block 25修正（E318-E322、322ルールEQ8 Ultra）：更新ダイアログ高さ制限、クリップフリーDual-Tap Haasステレオパノラマ、初回ストレージ許可ダイアログ（API >=30 / <30）、巻き戻し速度の操作設定への統合。
+- **Block 26 (E323-E329):** `StormModalDialog`版`StoragePermissionPromptDialog`、`UnifiedBackButton`付き更新ダイアログ、SGW保存とストリーミング処理を強化しました。
+
+### 한국어 (ko)
+- **STORM DREAM 1.3.10:** Block 25 수정(E318-E322, 322개 규칙 EQ8 Ultra): 업데이트 대화상자 높이 제한, 클리핑 없는 Dual-Tap Haas 스테레오 파노라마, 최초 실행 저장소 권한 안내(API >=30 / <30), 되감기 속도 제어 설정으로 이동.
+- **Block 26 (E323-E329):** `StormModalDialog` 기반 `StoragePermissionPromptDialog`, `UnifiedBackButton` 통합 업데이트 대화상자, SGW 저장 및 스트리밍 안정화.
+
+### 中文 (zh)
+- **STORM DREAM 1.3.10：** Block 25 修复（E318-E322，322 条规则 EQ8 Ultra）：更新弹窗高度约束、无削波 Dual-Tap Haas 立体声声场、首次启动存储权限弹窗（API >=30 与 <30）以及将回退速度统一移至控制设置。
+- **Block 26 (E323-E329)：** 迁移 `StoragePermissionPromptDialog` 至 `StormModalDialog`，统一带 `UnifiedBackButton` 的更新弹窗，并增强 SGW 下载保存与流式读取。
+
+### हिन्दी (hi)
+- **STORM DREAM 1.3.10:** Block 25 सुधार (E318-E322, 322 नियम EQ8 Ultra): सीमित अपडेट डायलॉग, क्लिप-मुक्त Dual-Tap Haas स्टीरियो पैनोरमा, प्रथम लॉन्च संग्रहण अनुमति संवाद (API >=30 व <30), और रिवाइंड गति केवल नियंत्रण सेटिंग्स में।
+- **Block 26 (E323-E329):** `StormModalDialog` आधारित `StoragePermissionPromptDialog`, `UnifiedBackButton` युक्त एकीकृत अपडेट डायलॉग और सुरक्षित SGW स्ट्रीमिंग।
+
 ## 1.3.9
 
 ### Русский (ru)

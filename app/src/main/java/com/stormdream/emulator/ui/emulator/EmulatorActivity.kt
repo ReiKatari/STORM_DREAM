@@ -1780,7 +1780,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
             cfg.enableVmuAudio,
             if (effFilter == NativeCore.FILTER_FSR3) 2 else if (effFilter == NativeCore.FILTER_FSR1) 1 else 0,
             cfg.fsrQualityMode,
-            cfg.biosDcDir,
+            cfg.biosDcDir.ifBlank { StormUserStorage.resolveSubdir(this, "bios").absolutePath },
             cfg.vmuBiosPath,
             cfg.colorCorrectionMode,
             effFilter,
