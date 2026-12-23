@@ -908,7 +908,7 @@ public class SingleScreenSessionView : Grid
     {
         var emu = StormDreamUiState.Instance.Emulator;
         var settings = StormDreamUiState.Instance.Settings;
-        var effectiveFilter = settings.VideoFilter;
+        var effectiveFilter = emu.ResolveEffectiveVideoFilter(settings);
 
         var plat = emu.ActivePlatform == StormPlatform.None ? StormPlatform.Dreamcast : emu.ActivePlatform;
         var activeProf = settings.GetOverlayProfileForPlatform(plat);

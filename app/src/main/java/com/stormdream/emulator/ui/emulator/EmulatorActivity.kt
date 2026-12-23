@@ -135,6 +135,7 @@ import javax.microedition.khronos.opengles.GL10
 import kotlin.concurrent.withLock
 import kotlin.math.roundToInt
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.mutableIntStateOf
 
 class EmulatorActivity : AppCompatActivity(), SensorEventListener {
     companion object {
@@ -153,7 +154,22 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
 
     private var nativeHandle: Long = 0L
     private var romEntry: RomEntry? = null
+    private var activeRomKey: String = ""
+    private val romFilterOverrideState = mutableIntStateOf(-1)
+    private val romAspectOverrideState = mutableIntStateOf(-1)
     private var activeSystem: ConsoleSystem = ConsoleSystem.DREAMCAST
+
+    private fun refreshRomOverrides() {
+        val key = activeRomKey
+        if (key.isBlank()) {
+            romFilterOverrideState.intValue = -1
+            romAspectOverrideState.intValue = -1
+            return
+        }
+        val uiPrefs = getSharedPreferences("storm_dream_ui_prefs", MODE_PRIVATE)
+        romFilterOverrideState.intValue = uiPrefs.getInt("rom_override_filter_$key", -1)
+        romAspectOverrideState.intValue = uiPrefs.getInt("rom_override_aspect_$key", -1)
+    }
     private var glView: GLSurfaceView? = null
     private var vkView: SurfaceView? = null
     private var shaderSource: String = ""
@@ -343,6 +359,8 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
             finish()
             return
         }
+        activeRomKey = RomRepository.getRomStorageKey(rom)
+        refreshRomOverrides()
         activeSystem = rom.consoleSystem
         videoWidthState.intValue = if (activeSystem == ConsoleSystem.VMU) 480 else 640
         videoHeightState.intValue = if (activeSystem == ConsoleSystem.VMU) 320 else 480
@@ -400,7 +418,8 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                 val skinId = remember(skinKey, activeSystem, coreCfg.consoleSkinEnabled) {
                     if (coreCfg.consoleSkinEnabled) DreamSkinId.fromKey(skinKey, activeSystem) else DreamSkinId.NONE
                 }
-                val aspectMode = coreCfg.aspectMode
+                val aspectMode = romAspectOverrideState.intValue.takeIf { it >= 0 } ?: coreCfg.aspectMode
+                val effectiveOverlayFilter = romFilterOverrideState.intValue.takeIf { it >= 0 } ?: overlayProfile.shaderOverlay
                 val isVulkanActive = useVulkanState.value
 
                 LaunchedEffect(overlayProfile.retroArchShaderPath) {
@@ -413,7 +432,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                 }
 
                 LaunchedEffect(
-                    overlayProfile.shaderOverlay,
+                    effectiveOverlayFilter,
                     coreCfg.fsrSharpness,
                     coreCfg.fsrQualityMode,
                     coreCfg.frameGenerationEnabled,
@@ -1060,11 +1079,12 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                 if (h == 0L) return
                 val cfg = DreamPrefs.coreConfigState.value
                 val overlayProf = DreamPrefs.getOverlayProfile(activeSystem)
-                val displayMode = overlayProf.shaderOverlay
+                val displayMode = romFilterOverrideState.intValue.takeIf { it >= 0 } ?: overlayProf.shaderOverlay
                 val ghosting = 0f
                 val ccStrength = if (cfg.colorCorrectionMode == NativeCore.CC_DISABLED) 0f else 1f
                 val isGray = false
-                val intScale = cfg.aspectMode == 1
+                val effectiveAspect = romAspectOverrideState.intValue.takeIf { it >= 0 } ?: cfg.aspectMode
+                val intScale = effectiveAspect == 1
                 coreLock.withLock {
                     NativeCore.nativeGlesRender(
                         h, glVpX, glVpY, glVpW, glVpH,
@@ -1156,7 +1176,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
             containerW = cw,
             containerH = ch,
             skinId = skinId,
-            aspectMode = cfg.aspectMode,
+            aspectMode = romAspectOverrideState.intValue.takeIf { it >= 0 } ?: cfg.aspectMode,
             nativeW = videoWidthState.intValue,
             nativeH = videoHeightState.intValue,
             customScreen = activeScreen,
@@ -1213,11 +1233,12 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
         if (!vulkanReady.get() || nativeHandle == 0L) return
         val cfg = DreamPrefs.coreConfigState.value
         val overlayProf = DreamPrefs.getOverlayProfile(activeSystem)
-        val displayMode = overlayProf.shaderOverlay
+        val displayMode = romFilterOverrideState.intValue.takeIf { it >= 0 } ?: overlayProf.shaderOverlay
         val ghosting = 0f
         val ccStrength = if (cfg.colorCorrectionMode == NativeCore.CC_DISABLED) 0f else 1f
         val isGray = false
-        val intScale = cfg.aspectMode == 1
+        val effectiveAspect = romAspectOverrideState.intValue.takeIf { it >= 0 } ?: cfg.aspectMode
+        val intScale = effectiveAspect == 1
         var rendered = true
         vkLock.withLock {
             if (vulkanReady.get()) {
@@ -1489,7 +1510,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
     private fun syncPostProcessConfig() {
         val cfg = DreamPrefs.coreConfigState.value
         val overlayProf = DreamPrefs.getOverlayProfile(activeSystem)
-        val effectiveFilter = overlayProf.shaderOverlay
+        val effectiveFilter = romFilterOverrideState.intValue.takeIf { it >= 0 } ?: overlayProf.shaderOverlay
         val fsrMode = when (effectiveFilter) {
             NativeCore.FILTER_FSR1 -> 1
             NativeCore.FILTER_FSR3 -> 2
@@ -1750,6 +1771,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
 
     private fun applyCoreConfig() {
         val rom = romEntry ?: return
+        refreshRomOverrides()
         coreLock.withLock {
             if (nativeHandle != 0L) applyCoreConfigLocked(nativeHandle, rom)
         }
@@ -1761,7 +1783,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
     private fun applyCoreConfigLocked(h: Long, @Suppress("UNUSED_PARAMETER") rom: RomEntry) {
         val cfg = DreamPrefs.coreConfigState.value
         val overlayProf = DreamPrefs.getOverlayProfile(activeSystem)
-        val effFilter = overlayProf.shaderOverlay
+        val effFilter = romFilterOverrideState.intValue.takeIf { it >= 0 } ?: overlayProf.shaderOverlay
         val hc = raHardcoreActive.get()
         val thermalThrottle = isThermalThrottled.get()
         val effRunAhead = if (thermalThrottle) 0 else cfg.runAheadFrames
@@ -2579,7 +2601,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
         val stickY = if (MotionEvent.AXIS_Y in boundAxes) 0f else event.getAxisValue(MotionEvent.AXIS_Y)
         val lTrigBound = MotionEvent.AXIS_LTRIGGER in boundAxes || MotionEvent.AXIS_BRAKE in boundAxes
         val rTrigBound = MotionEvent.AXIS_RTRIGGER in boundAxes || MotionEvent.AXIS_GAS in boundAxes
-        val stickDz = (DreamPrefs.coreConfigState.value.gamepadDeadzonePercent / 100f).coerceIn(0.05f, 0.45f)
+        val stickDz = (DreamPrefs.coreConfigState.value.gamepadDeadzonePercent / 100f).coerceIn(0f, 0.35f)
         val sx = if (kotlin.math.abs(stickX) > stickDz) (stickX * 32767f).roundToInt().coerceIn(-32768, 32767) else 0
         val sy = if (kotlin.math.abs(stickY) > stickDz) (stickY * 32767f).roundToInt().coerceIn(-32768, 32767) else 0
         val lTrig = if (lTrigBound) 0 else (GamepadHotkeyHelper.readAxisWithFallback(event, MotionEvent.AXIS_LTRIGGER, baselines) * 255f).roundToInt().coerceIn(0, 255)

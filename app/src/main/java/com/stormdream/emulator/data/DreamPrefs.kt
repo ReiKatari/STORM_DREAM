@@ -97,7 +97,7 @@ object DreamPrefs {
 
     fun defaultOverlayFor(system: ConsoleSystem): SystemOverlayProfile = when (system) {
         ConsoleSystem.DREAMCAST -> SystemOverlayProfile(
-            layoutVersion = 11,
+            layoutVersion = 12,
             buttonStyle = "dc_swirl",
             shaderOverlay = NativeCore.FILTER_NEAREST,
             useAnalogStick = true,
@@ -108,7 +108,7 @@ object DreamPrefs {
             landscapeControls = OrientationControlsLayout.defaultLandscape(system),
         )
         ConsoleSystem.VMU -> SystemOverlayProfile(
-            layoutVersion = 11,
+            layoutVersion = 12,
             buttonStyle = "vmu_emerald",
             shaderOverlay = NativeCore.FILTER_LCD_GRID,
             useAnalogStick = false,
@@ -119,7 +119,7 @@ object DreamPrefs {
             landscapeControls = OrientationControlsLayout.defaultLandscape(system),
         )
         ConsoleSystem.NAOMI, ConsoleSystem.NAOMI2 -> SystemOverlayProfile(
-            layoutVersion = 11,
+            layoutVersion = 12,
             buttonStyle = "naomi_arcade",
             shaderOverlay = NativeCore.FILTER_NEAREST,
             useAnalogStick = true,
@@ -130,7 +130,7 @@ object DreamPrefs {
             landscapeControls = OrientationControlsLayout.defaultLandscape(system),
         )
         ConsoleSystem.ATOMISWAVE -> SystemOverlayProfile(
-            layoutVersion = 11,
+            layoutVersion = 12,
             buttonStyle = "aw_blue",
             shaderOverlay = NativeCore.FILTER_NEAREST,
             useAnalogStick = true,
@@ -141,7 +141,7 @@ object DreamPrefs {
             landscapeControls = OrientationControlsLayout.defaultLandscape(system),
         )
         ConsoleSystem.HIKARU, ConsoleSystem.SYSTEM_SP -> SystemOverlayProfile(
-            layoutVersion = 11,
+            layoutVersion = 12,
             buttonStyle = "hikaru_gold",
             shaderOverlay = NativeCore.FILTER_NEAREST,
             useAnalogStick = true,
@@ -348,6 +348,7 @@ object DreamPrefs {
             rewindSpeed = cfg.rewindSpeed.coerceIn(0.5f, 4.0f),
             audioLatencyMs = cfg.audioLatencyMs.coerceIn(6, 96),
             audioStereoPanorama = cfg.audioStereoPanorama.coerceIn(0, 12),
+            gamepadDeadzonePercent = cfg.gamepadDeadzonePercent.coerceIn(0, 35),
             stormCompilerMode = if (cfg.enableStormCompiler) {
                 cfg.stormCompilerMode.coerceIn(NativeCore.COMPILER_LOW_LATENCY, NativeCore.COMPILER_AUTO)
             } else {
@@ -486,13 +487,15 @@ object DreamPrefs {
         if (!raw.isNullOrBlank()) {
             val decoded = runCatching { json.decodeFromString<SystemOverlayProfile>(raw) }.getOrNull()
             if (decoded != null) {
-                if (decoded.layoutVersion < 10) {
+                if (decoded.layoutVersion < 12) {
+                    val isPre10 = decoded.layoutVersion < 10
                     val migrated = sanitizeOverlayForSystem(
                         system,
                         decoded.copy(
-                            layoutVersion = 10,
-                            portraitControls = OrientationControlsLayout.defaultPortrait(system),
-                            landscapeControls = OrientationControlsLayout.defaultLandscape(system),
+                            layoutVersion = 12,
+                            showTurboButtons = true,
+                            portraitControls = if (isPre10) OrientationControlsLayout.defaultPortrait(system) else decoded.portraitControls,
+                            landscapeControls = if (isPre10) OrientationControlsLayout.defaultLandscape(system) else decoded.landscapeControls,
                         ),
                     )
                     prefs.edit().putString(overlayPrefKey(system), json.encodeToString(migrated)).apply()

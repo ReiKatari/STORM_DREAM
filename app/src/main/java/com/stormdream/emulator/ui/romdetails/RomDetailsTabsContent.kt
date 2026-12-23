@@ -95,6 +95,7 @@ import com.stormdream.emulator.ui.common.StormDsDialogScaffold
 import com.stormdream.emulator.ui.common.StormDsSwitchPreferenceCard
 import com.stormdream.emulator.ui.common.StormSettingsChoiceDialog
 import com.stormdream.emulator.ui.common.WatermelonCard
+import com.stormdream.emulator.ui.common.StormHintTrigger
 import com.stormdream.emulator.ui.common.WatermelonRowSeparator
 import com.stormdream.emulator.ui.common.WatermelonSectionLabel
 import com.stormdream.emulator.ui.common.WatermelonSwitch
@@ -152,7 +153,7 @@ fun RomConfigTab(
     val context = LocalContext.current
     val cfg = DreamPrefs.coreConfigState.value
     val romKey = remember(rom.uriString) { RomRepository.getRomStorageKey(rom) }
-    val romUiPrefs = remember(context) { context.getSharedPreferences("gbca_ui_prefs", Context.MODE_PRIVATE) }
+    val romUiPrefs = remember(context) { context.getSharedPreferences("storm_dream_ui_prefs", Context.MODE_PRIVATE) }
 
     var romFilterOverride by remember(romKey) { mutableIntStateOf(romUiPrefs.getInt("rom_override_filter_$romKey", -1)) }
     var romAspectOverride by remember(romKey) { mutableIntStateOf(romUiPrefs.getInt("rom_override_aspect_$romKey", -1)) }
@@ -390,12 +391,14 @@ fun RomConfigTab(
                     title = stringResource(R.string.vid_builtin_filter),
                     value = filterSummary,
                     showDivider = false,
+                    hintText = stringResource(R.string.shader_off_desc),
                     onClick = { showVideoFilterDialog = true },
                 )
                 ConfigRow(
                     title = stringResource(R.string.vid_aspect),
                     value = aspectSummary,
                     showDivider = true,
+                    hintText = stringResource(R.string.vid_aspect_orig_desc),
                     onClick = { showAspectDialog = true },
                 )
             }
@@ -462,6 +465,7 @@ fun RomConfigTab(
                     value = stringResource(R.string.reset),
                     enabled = activeOverridesCount > 0,
                     showDivider = false,
+                    hintText = stringResource(R.string.rom_config_reset_all_confirm),
                     onClick = { showResetConfigDialog = true },
                 )
             }
@@ -1609,6 +1613,7 @@ private fun ConfigRow(
     value: String,
     enabled: Boolean = true,
     showDivider: Boolean = false,
+    hintText: String? = null,
     onClick: () -> Unit,
 ) {
     val colors = watermelon
@@ -1634,6 +1639,10 @@ private fun ConfigRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        if (!hintText.isNullOrBlank()) {
+            Spacer(Modifier.width(6.dp))
+            StormHintTrigger(title = title, hint = hintText)
+        }
         Spacer(Modifier.width(12.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,

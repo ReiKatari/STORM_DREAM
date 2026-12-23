@@ -68,4 +68,6 @@
     <string name="remove_rom_directory_message">Remove %1$s from the ROM search directories?</string>
     <string name="action_remove">Remove</string>
     <string name="input_assigned_controller">Assigned controller</string>
+    <string name="region_brazil">BRA</string>
+    <string name="region_korea">KOR</string>
 </resources>

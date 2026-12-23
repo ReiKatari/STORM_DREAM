@@ -49,10 +49,10 @@
     <string name="shader_cat_custom_short">Personnalisés</string>
     <string name="shader_cat_handheld_short">Portables (LCD)</string>
     <string name="shader_cat_crt_short">CRT</string>
-    <string name="shader_cat_pixel_short">Pixel Art</string>
+    <string name="shader_cat_pixel_short">Pixel-Art</string>
     <string name="shader_cat_upscale_short">Mise à l\'échelle</string>
     <string name="shader_cat_analog_short">Analogique</string>
-    <string name="shader_preview_original">Original</string>
+    <string name="shader_preview_original">Image brute</string>
     <string name="shader_preview_after">Aperçu</string>
     <string name="shader_preview_split">Divisé</string>
     <string name="shader_preview_mode_after">Après</string>
@@ -68,4 +68,6 @@
     <string name="remove_rom_directory_message">Supprimer %1$s des répertoires de recherche de ROM ?</string>
     <string name="action_remove">Supprimer</string>
     <string name="input_assigned_controller">Manette attribuée</string>
+    <string name="region_brazil">BRA</string>
+    <string name="region_korea">KOR</string>
 </resources>

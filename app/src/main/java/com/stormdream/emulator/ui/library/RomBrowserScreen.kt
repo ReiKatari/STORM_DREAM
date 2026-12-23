@@ -214,7 +214,9 @@ import com.stormdream.emulator.ui.common.StormPopupImmersiveEffect
 import com.stormdream.emulator.ui.common.WatermelonMark
 import com.stormdream.emulator.ui.common.WatermelonRowSeparator
 import com.stormdream.emulator.ui.common.platformCoverPillColor
-import com.stormdream.emulator.ui.common.stormAllSystemBarsPadding
+import com.stormdream.emulator.ui.common.stormBottomSystemBarPadding
+import com.stormdream.emulator.ui.common.stormHorizontalSafePadding
+import com.stormdream.emulator.ui.common.stormTopSystemBarPadding
 import com.stormdream.emulator.ui.sgw.SgwPlatformIcons
 import com.stormdream.emulator.ui.emulator.LinkStatusInfo
 import com.stormdream.emulator.ui.emulator.MultiplayerDialog
@@ -341,7 +343,9 @@ fun RomBrowserScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .stormAllSystemBarsPadding(),
+                .stormTopSystemBarPadding()
+                .stormHorizontalSafePadding()
+                .stormBottomSystemBarPadding(),
         ) {
             WatermelonLibraryHeader(
                 searchOpen = searchOpen,
@@ -2767,6 +2771,9 @@ private fun RomTechnicalInfoDialog(
             color = colors.surface,
             elevation = 22.dp,
             modifier = Modifier
+                .stormTopSystemBarPadding()
+                .stormHorizontalSafePadding()
+                .stormBottomSystemBarPadding()
                 .padding(16.dp)
                 .widthIn(max = 400.dp)
                 .fillMaxWidth(),
@@ -3005,6 +3012,9 @@ private fun RomContextDialog(
             color = colors.surface,
             elevation = 22.dp,
             modifier = Modifier
+                .stormTopSystemBarPadding()
+                .stormHorizontalSafePadding()
+                .stormBottomSystemBarPadding()
                 .padding(16.dp)
                 .widthIn(max = 345.dp)
                 .fillMaxWidth(),

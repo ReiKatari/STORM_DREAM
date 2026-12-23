@@ -248,8 +248,8 @@ public sealed class DreamAppSettings
 
     public int RunAheadFrames { get; set; } = 0;
     public bool RewindEnabled { get; set; } = true;
-    public int RewindBufferMb { get; set; } = 16;
-    public int RewindInterval { get; set; } = 1;
+    public int RewindBufferMb { get; set; } = 32;
+    public int RewindInterval { get; set; } = 2;
     public float RewindSpeed { get; set; } = 1.0f;
     public float FastForwardMultiplier { get; set; } = 3.0f;
     public bool ShowTouchControls { get; set; } = true;
@@ -499,6 +499,10 @@ public sealed class DreamRomRecord
     public bool SgwIsStormTeam { get; set; }
     public string SgwTranslator { get; set; } = string.Empty;
     public string SgwVersion { get; set; } = string.Empty;
+    public StormVideoFilter? OverrideVideoFilter { get; set; }
+    public DreamScaleMode? OverrideScaleMode { get; set; }
+    public float? OverrideFastForwardMultiplier { get; set; }
+    public bool? OverrideRewindEnabled { get; set; }
 
     [JsonIgnore]
     public string Crc32Hex => $"{Crc32:X8}";
@@ -718,7 +722,7 @@ public static class DreamSettingsStore
         }
         s.RewindSpeed = Math.Clamp(s.RewindSpeed <= 0f ? 1.0f : s.RewindSpeed, 0.5f, 4.0f);
         s.ActiveVirtualPort = 0;
-        s.GamepadDeadzonePercent = Math.Clamp(s.GamepadDeadzonePercent <= 0 ? 15 : s.GamepadDeadzonePercent, 5, 45);
+        s.GamepadDeadzonePercent = Math.Clamp(s.GamepadDeadzonePercent, 0, 35);
         s.CloudFavoriteUris ??= [];
         s.TurboRateHz = Math.Clamp(s.TurboRateHz, 5, 30);
         if (string.IsNullOrWhiteSpace(s.RightStickLeftAction)) s.RightStickLeftAction = "Rewind";

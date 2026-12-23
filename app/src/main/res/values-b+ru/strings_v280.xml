@@ -68,4 +68,6 @@
     <string name="remove_rom_directory_message">Удалить %1$s из каталогов поиска игр?</string>
     <string name="action_remove">Удалить</string>
     <string name="input_assigned_controller">Назначенный контроллер</string>
+    <string name="region_brazil">BRA</string>
+    <string name="region_korea">KOR</string>
 </resources>

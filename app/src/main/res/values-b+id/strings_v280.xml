@@ -12,7 +12,7 @@
     <string name="shader_cat_featured">Unggulan</string>
     <string name="shader_cat_handheld">Genggam &amp; LCD</string>
     <string name="shader_cat_pixel">Piksel &amp; Penghalusan</string>
-    <string name="shader_cat_upscale_aa">Upscale &amp; Anti-Aliasing</string>
+    <string name="shader_cat_upscale_aa">Upscale &amp; Anti-Aliasing (Halus)</string>
     <string name="storage_volume_internal">Penyimpanan Internal</string>
     <string name="storage_volume_microsd">MicroSD</string>
     <string name="storage_volume_usb">USB OTG</string>
@@ -25,11 +25,11 @@
     <string name="shader_cat_all">Semua</string>
     <string name="shader_cat_builtin">Bawaan</string>
     <string name="shader_cat_custom_short">Kustom</string>
-    <string name="shader_cat_handheld_short">Handheld (LCD)</string>
+    <string name="shader_cat_handheld_short">Genggam (LCD)</string>
     <string name="shader_cat_crt_short">CRT</string>
-    <string name="shader_cat_pixel_short">Pixel Art</string>
-    <string name="shader_cat_upscale_short">Upscale</string>
-    <string name="shader_cat_analog_short">Analog</string>
+    <string name="shader_cat_pixel_short">Seni Piksel</string>
+    <string name="shader_cat_upscale_short">Perbesar</string>
+    <string name="shader_cat_analog_short">Efek Analog</string>
     <string name="shader_preview_original">Asli</string>
     <string name="shader_preview_after">Pratinjau</string>
     <string name="shader_preview_split">Bagi</string>
@@ -46,4 +46,6 @@
     <string name="remove_rom_directory_message">Hapus %1$s dari direktori pencarian ROM?</string>
     <string name="action_remove">Hapus</string>
     <string name="input_assigned_controller">Pengontrol yang ditetapkan</string>
+    <string name="region_brazil">BRA</string>
+    <string name="region_korea">KOR</string>
 </resources>

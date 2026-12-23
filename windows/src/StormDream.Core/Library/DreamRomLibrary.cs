@@ -137,6 +137,8 @@ public sealed partial class DreamRomLibrary
         }
     }
 
+    public void PersistCache() => SaveCache();
+
     private void SaveCache()
     {
         try

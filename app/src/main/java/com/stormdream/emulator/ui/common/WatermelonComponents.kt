@@ -58,11 +58,13 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.AlertDialog
 import androidx.compose.material.Icon
 import androidx.compose.material.Slider
 import androidx.compose.material.SliderDefaults
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AspectRatio
@@ -136,6 +138,7 @@ import com.stormdream.emulator.ui.theme.SpaceGrotesk
 import com.stormdream.emulator.ui.theme.WatermelonMono
 import com.stormdream.emulator.ui.theme.findComponentActivity
 import com.stormdream.emulator.ui.theme.watermelon
+import androidx.compose.foundation.layout.navigationBars
 
 @Composable
 fun WatermelonSwitch(
@@ -307,7 +310,7 @@ fun stormTopSystemBarInsets(): WindowInsets =
         .union(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
 
 @Composable
-fun stormBottomSystemBarInsets(): WindowInsets = WindowInsets(0, 0, 0, 0)
+fun stormBottomSystemBarInsets(): WindowInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Bottom))
 
 @Composable
 fun stormHorizontalSafeInsets(): WindowInsets =
@@ -919,6 +922,7 @@ fun StormDsPreferenceCard(
     horizontalPadding: Dp = 16.dp,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    hintText: String? = null,
 ) {
     val colors = watermelon
     val shape = RoundedCornerShape(13.dp)
@@ -984,6 +988,10 @@ fun StormDsPreferenceCard(
                     )
                 }
             }
+            if (!hintText.isNullOrBlank()) {
+                Spacer(Modifier.width(8.dp))
+                StormHintTrigger(title = title, hint = hintText)
+            }
             if (trailing != null) {
                 Spacer(Modifier.width(10.dp))
                 trailing()
@@ -1001,6 +1009,7 @@ fun StormDsSwitchPreferenceCard(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     horizontalPadding: Dp = 16.dp,
+    hintText: String? = null,
 ) {
     StormDsPreferenceCard(
         title = title,
@@ -1009,6 +1018,7 @@ fun StormDsSwitchPreferenceCard(
         enabled = enabled,
         horizontalPadding = horizontalPadding,
         onClick = { onCheckedChange(!checked) },
+        hintText = hintText,
         trailing = {
             StormDsSwitch(
                 checked = checked,
@@ -1032,6 +1042,7 @@ fun StormDsSeekBarPreferenceCard(
     enabled: Boolean = true,
     horizontalPadding: Dp = 16.dp,
     summary: String? = null,
+    hintText: String? = null,
 ) {
     val colors = watermelon
     var showDialog by remember { mutableStateOf(false) }
@@ -1086,6 +1097,10 @@ fun StormDsSeekBarPreferenceCard(
                             fontWeight = FontWeight.Medium,
                         )
                     }
+                }
+                if (!hintText.isNullOrBlank()) {
+                    Spacer(Modifier.width(8.dp))
+                    StormHintTrigger(title = title, hint = hintText)
                 }
             }
 
@@ -1527,6 +1542,78 @@ fun StormDsCompactConfirmDialog(
                             fontSize = 13.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StormHintTrigger(
+    title: String,
+    hint: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = watermelon
+    var showHint by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .stormTvFocusRing(interactionSource, shape = CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+            ) { showHint = true },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Info,
+            contentDescription = title,
+            tint = colors.text2,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+    if (showHint) {
+        StormModalDialog(
+            onDismissRequest = { showHint = false },
+            showBottomBackButton = true,
+            maxWidth = 420.dp,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.surface2, RoundedCornerShape(16.dp))
+                    .border(1.dp, colors.line, RoundedCornerShape(16.dp))
+                    .padding(20.dp),
+            ) {
+                Text(
+                    text = title,
+                    color = colors.text,
+                    fontFamily = SpaceGrotesk,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = hint,
+                    color = colors.text2,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = { showHint = false }) {
+                        Text(
+                            text = stringResource(R.string.ok),
+                            color = colors.green,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
                 }

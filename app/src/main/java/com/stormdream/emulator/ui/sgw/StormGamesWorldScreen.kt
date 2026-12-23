@@ -134,8 +134,8 @@ private enum class SgwRegionFilter(val code: String?, val labelRes: Int?, val fa
     EUR("EU", R.string.region_europe, "EUR"),
     JPN("JP", R.string.region_japan, "JPN"),
     WW("WW", R.string.region_world, "WW"),
-    BRA("BR", null, "BRA"),
-    KOR("KR", null, "KOR"),
+    BRA("BR", R.string.region_brazil, "BRA"),
+    KOR("KR", R.string.region_korea, "KOR"),
 }
 
 private enum class SgwSortMode(val labelRes: Int) {
@@ -1042,8 +1042,6 @@ private fun SgwGameCard(
         else -> colors.line
     }
 
-    val (platShort, platAccent) = platformShortBadge(entry.platform, pills)
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1330,7 +1328,6 @@ private fun SgwSelectedDetailsCard(
     val cleanTransVer = entry.translationVersion?.let(SgwVersionMatcher::stripVersionPrefix).orEmpty()
     val copyTarget = entry.serialId?.takeIf { it.isNotBlank() }
         ?: entry.codeName?.takeIf { it.isNotBlank() }
-    val (platShort, platAccent) = platformShortBadge(entry.platform, pills)
 
     Column(
         modifier = modifier
@@ -1668,38 +1665,6 @@ private fun SgwDetailsPlaceholderCard(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SgwFilterChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = watermelon
-    Box(
-        modifier = Modifier
-            .height(32.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) colors.greenDim else colors.surface)
-            .border(
-                1.dp,
-                if (selected) colors.green else colors.line,
-                RoundedCornerShape(16.dp),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            color = if (selected) colors.green else colors.text2,
-            fontFamily = Manrope,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            fontSize = 11.5.sp,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
 private fun SgwGlobalDownloadBar(
     downloadProgress: SgwDownloadProgress,
     onCancelDownload: () -> Unit,
@@ -1951,26 +1916,6 @@ private fun SgwEmptyState(
             }
         }
     }
-}
-
-private fun platformShortBadge(platform: SgwPlatform, @Suppress("UNUSED_PARAMETER") pills: StormPillPalette): Pair<String, Color> = when (platform) {
-    SgwPlatform.DREAMCAST -> platform.label to Color(0xD90284C7)
-    SgwPlatform.VMU -> platform.label to Color(0xD9059669)
-    SgwPlatform.NAOMI -> platform.label to Color(0xD92563EB)
-    SgwPlatform.NAOMI2 -> platform.label to Color(0xD94F46E5)
-    SgwPlatform.ATOMISWAVE -> platform.label to Color(0xD9EA580C)
-    SgwPlatform.HIKARU -> platform.label to Color(0xD9D97706)
-    SgwPlatform.SYSTEM_SP -> platform.label to Color(0xD9EC4899)
-}
-
-private fun consoleSystemShortBadge(system: ConsoleSystem): Pair<String, Color> = when (system) {
-    ConsoleSystem.DREAMCAST -> system.label to Color(0xD90284C7)
-    ConsoleSystem.VMU -> system.label to Color(0xD9059669)
-    ConsoleSystem.NAOMI -> system.label to Color(0xD92563EB)
-    ConsoleSystem.NAOMI2 -> system.label to Color(0xD94F46E5)
-    ConsoleSystem.ATOMISWAVE -> system.label to Color(0xD9EA580C)
-    ConsoleSystem.HIKARU -> system.label to Color(0xD9D97706)
-    ConsoleSystem.SYSTEM_SP -> system.label to Color(0xD9EC4899)
 }
 
 @Composable

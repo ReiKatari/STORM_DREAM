@@ -68,4 +68,6 @@
     <string name="remove_rom_directory_message">要从 ROM 搜索目录中移除 %1$s 吗？</string>
     <string name="action_remove">移除</string>
     <string name="input_assigned_controller">已分配手柄</string>
+    <string name="region_brazil">BRA</string>
+    <string name="region_korea">KOR</string>
 </resources>

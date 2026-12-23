@@ -1928,7 +1928,7 @@ bool isLiteProfile = s.OptimizationProfile == StormOptimizationProfile.Lite;
             TextWrapping = TextWrapping.Wrap
         });
         p.Children.Add(CreateCheck(DreamLoc.T("SetXinputXyTurbo"), s.XInputXYAsTurbo, v => { s.XInputXYAsTurbo = v; StormDreamUiState.Instance.Emulator.ApplySettings(s); }));
-        p.Children.Add(CreateSlider(DreamLoc.T("InputDeadzone"), 5, 45, s.GamepadDeadzonePercent, "%", v => { s.GamepadDeadzonePercent = (int)Math.Round(v); StormDreamUiState.Instance.Emulator.ApplySettings(s); }));
+        p.Children.Add(CreateSlider(DreamLoc.T("InputDeadzone"), 0, 35, s.GamepadDeadzonePercent, "%", v => { s.GamepadDeadzonePercent = Math.Clamp((int)Math.Round(v), 0, 35); StormDreamUiState.Instance.Emulator.ApplySettings(s); }));
         p.Children.Add(CreateSlider(DreamLoc.T("SetTurboRateLabel"), 5, 30, s.TurboRateHz, "Hz", v => { s.TurboRateHz = (int)Math.Round(v); StormDreamUiState.Instance.Emulator.ApplySettings(s); }));
 
         string[] xiPresetKeys = ["None", "Start+Back", "Back+LeftShoulder", "Back+RightShoulder", "Back+Y", "Back+A", "Back+X", "Back+B", "LeftThumb", "RightThumb", "LeftTrigger+RightTrigger"];
@@ -2574,7 +2574,7 @@ bool isLiteProfile = s.OptimizationProfile == StormOptimizationProfile.Lite;
         TextWrapping = TextWrapping.Wrap
     };
 
-    private Control CreateCheck(string label, bool initial, Action<bool> onChange)
+    private Control CreateCheck(string label, bool initial, Action<bool> onChange, string? tooltip = null)
     {
         var cb = new AuroraNeonCheckBox { Label = label, IsChecked = initial, Margin = new Thickness(0, 2) };
         cb.IsCheckedChanged += (_, chk) =>
@@ -2582,13 +2582,13 @@ bool isLiteProfile = s.OptimizationProfile == StormOptimizationProfile.Lite;
             onChange(chk);
             CommitSave();
         };
-        return cb;
+        return StormTooltipHelper.Apply(cb, string.IsNullOrWhiteSpace(tooltip) ? label : tooltip, revealOnFocus: true);
     }
 
     private static string FormatSliderLabel(string label, double value, string unit) =>
         unit == "%" ? $"{label} {value:0.##}%" : (string.IsNullOrEmpty(unit) ? $"{label} {value:0.##}" : $"{label} {value:0.##} {unit}");
 
-    private Grid CreateSlider(string label, double min, double max, double initial, string unit, Action<double> onChange, Func<double, double>? quantize = null)
+    private Grid CreateSlider(string label, double min, double max, double initial, string unit, Action<double> onChange, Func<double, double>? quantize = null, string? tooltip = null)
     {
         double initVal = quantize != null ? quantize(initial) : initial;
         var g = new Grid { Margin = new Thickness(0, 4), RowDefinitions = new RowDefinitions("Auto,Auto") };
@@ -2602,9 +2602,10 @@ bool isLiteProfile = s.OptimizationProfile == StormOptimizationProfile.Lite;
             onChange(qv);
             ScheduleDebouncedSave();
         };
+        StormTooltipHelper.Apply(slider, string.IsNullOrWhiteSpace(tooltip) ? label : tooltip, revealOnFocus: true);
         g.Children.Add(slider);
         Grid.SetRow(slider, 1);
-        return g;
+        return StormTooltipHelper.Apply(g, string.IsNullOrWhiteSpace(tooltip) ? label : tooltip);
     }
 
     private Grid CreateComboWithDesc(string label, string[] options, string[] descriptions, int selectedIndex, Action<int> onSelect, bool reloadAfter = false)
@@ -2646,12 +2647,16 @@ bool isLiteProfile = s.OptimizationProfile == StormOptimizationProfile.Lite;
             ItemsSource = options,
             SelectedIndex = clamped
         };
+        string initTip = clamped < descriptions.Length && !string.IsNullOrWhiteSpace(descriptions[clamped]) ? descriptions[clamped] : label;
+        StormTooltipHelper.Apply(combo, initTip, revealOnFocus: true);
         combo.SelectionChanged += (_, _) =>
         {
             if (combo.SelectedIndex >= 0)
             {
                 int idx = combo.SelectedIndex;
-                descText.Text = idx < descriptions.Length ? descriptions[idx] : string.Empty;
+                string nextDesc = idx < descriptions.Length ? descriptions[idx] : string.Empty;
+                descText.Text = nextDesc;
+                StormTooltipHelper.Apply(combo, !string.IsNullOrWhiteSpace(nextDesc) ? nextDesc : label);
                 onSelect(idx);
                 CommitSave();
                 if (reloadAfter)
@@ -2665,7 +2670,7 @@ bool isLiteProfile = s.OptimizationProfile == StormOptimizationProfile.Lite;
         return g;
     }
 
-    private Grid CreateCombo(string label, string[] options, int selectedIndex, Action<int> onSelect, bool reloadAfter = false)
+    private Grid CreateCombo(string label, string[] options, int selectedIndex, Action<int> onSelect, bool reloadAfter = false, string? tooltip = null)
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 4) };
         g.Children.Add(new TextBlock
@@ -2686,6 +2691,7 @@ bool isLiteProfile = s.OptimizationProfile == StormOptimizationProfile.Lite;
             ItemsSource = options,
             SelectedIndex = Math.Clamp(selectedIndex, 0, Math.Max(0, options.Length - 1))
         };
+        StormTooltipHelper.Apply(combo, string.IsNullOrWhiteSpace(tooltip) ? label : tooltip, revealOnFocus: true);
         combo.SelectionChanged += (_, _) =>
         {
             if (combo.SelectedIndex >= 0)
@@ -2700,10 +2706,10 @@ bool isLiteProfile = s.OptimizationProfile == StormOptimizationProfile.Lite;
         };
         g.Children.Add(combo);
         Grid.SetColumn(combo, 1);
-        return g;
+        return StormTooltipHelper.Apply(g, string.IsNullOrWhiteSpace(tooltip) ? label : tooltip);
     }
 
-    private Grid CreateTextRow(string label, string initial, Action<string> onChange)
+    private Grid CreateTextRow(string label, string initial, Action<string> onChange, string? tooltip = null)
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 4) };
         g.Children.Add(new TextBlock
@@ -2716,6 +2722,7 @@ bool isLiteProfile = s.OptimizationProfile == StormOptimizationProfile.Lite;
             Margin = new Thickness(0, 0, 12, 0)
         });
         var tb = new TextBox { Text = initial, HorizontalAlignment = HorizontalAlignment.Right, MinWidth = 200, MaxWidth = 260, Width = 240, Height = 30 };
+        StormTooltipHelper.Apply(tb, string.IsNullOrWhiteSpace(tooltip) ? label : tooltip, revealOnFocus: true);
         tb.TextChanged += (_, _) =>
         {
             onChange(tb.Text ?? string.Empty);
@@ -2726,7 +2733,7 @@ bool isLiteProfile = s.OptimizationProfile == StormOptimizationProfile.Lite;
         return g;
     }
 
-    private Grid CreatePathRow(string label, string initial, string[] patterns, Action<string> onTextChange, Action<string> onPicked)
+    private Grid CreatePathRow(string label, string initial, string[] patterns, Action<string> onTextChange, Action<string> onPicked, string? tooltip = null)
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,210,Auto"), Margin = new Thickness(0, 4) };
         g.Children.Add(new TextBlock
@@ -2739,6 +2746,7 @@ bool isLiteProfile = s.OptimizationProfile == StormOptimizationProfile.Lite;
             Margin = new Thickness(0, 0, 12, 0)
         });
         var tb = new TextBox { Text = initial, Height = 30, MinWidth = 0 };
+        StormTooltipHelper.Apply(tb, string.IsNullOrWhiteSpace(tooltip) ? label : tooltip, revealOnFocus: true);
         tb.TextChanged += (_, _) => onTextChange(tb.Text ?? string.Empty);
         g.Children.Add(tb);
         Grid.SetColumn(tb, 1);
@@ -2753,6 +2761,7 @@ bool isLiteProfile = s.OptimizationProfile == StormOptimizationProfile.Lite;
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center
         };
+        StormTooltipHelper.Apply(btn, label, revealOnFocus: true);
         btn.Click += async (_, _) =>
         {
             var top = TopLevel.GetTopLevel(this);

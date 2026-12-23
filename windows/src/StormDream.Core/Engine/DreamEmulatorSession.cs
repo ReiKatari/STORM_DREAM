@@ -88,6 +88,7 @@ public sealed unsafe class DreamEmulatorSession : IDisposable
     private float _lastRumble;
     private string _activeCoreName = "STORM CORE";
     private string _activeRomKey = string.Empty;
+    private DreamRomRecord? _activeRom;
     private string _activeSramPath = string.Empty;
     private bool _sramLoaded;
 
@@ -112,6 +113,9 @@ public sealed unsafe class DreamEmulatorSession : IDisposable
     public StormPlatform ActivePlatform { get; private set; } = StormPlatform.None;
     public StormHwFlags ActiveHardwareFlags { get; private set; } = StormHwFlags.None;
     public string ActiveRomKey => _activeRomKey;
+    public DreamRomRecord? ActiveRom => _activeRom;
+    public StormVideoFilter ResolveEffectiveVideoFilter(DreamAppSettings settings) => _activeRom?.OverrideVideoFilter ?? settings.VideoFilter;
+    public DreamScaleMode ResolveEffectiveScaleMode(DreamAppSettings settings) => _activeRom?.OverrideScaleMode ?? settings.ScaleMode;
     public string LoadedRaHash { get; private set; } = string.Empty;
     public string CurrentRichPresence => _currentRichPresence;
     public XInputGamepadService Gamepad => _gamepad;
@@ -160,7 +164,8 @@ public sealed unsafe class DreamEmulatorSession : IDisposable
         cfg.cable_type = (int)settings.CableType;
         cfg.vmu_palette = (int)settings.VmuPalette;
         cfg.enable_vmu_audio = settings.EnableVmuAudio ? 1 : 0;
-        cfg.fsr_mode = settings.VideoFilter == StormVideoFilter.Fsr3 ? 2 : (settings.VideoFilter == StormVideoFilter.Fsr1 ? 1 : 0);
+        var effVideoFilter = _activeRom?.OverrideVideoFilter ?? settings.VideoFilter;
+        cfg.fsr_mode = effVideoFilter == StormVideoFilter.Fsr3 ? 2 : (effVideoFilter == StormVideoFilter.Fsr1 ? 1 : 0);
         cfg.fsr_quality = Math.Clamp(settings.FsrQualityMode, 0, 5);
         if (!string.IsNullOrWhiteSpace(settings.BiosDcDir))
         {
@@ -174,7 +179,7 @@ public sealed unsafe class DreamEmulatorSession : IDisposable
         }
         if (File.Exists(settings.VmuBiosPath)) cfg.SetVmuBiosPath(settings.VmuBiosPath);
         cfg.color_correction_mode = (int)settings.ColorCorrectionMode;
-        cfg.video_filter = (int)settings.VideoFilter;
+        cfg.video_filter = (int)effVideoFilter;
         cfg.audio_highpass_mode = (int)settings.AudioHighpassMode;
         cfg.audio_interp_mode = (int)settings.AudioInterpMode;
         for (int i = 0; i < 6; i++)
@@ -184,7 +189,8 @@ public sealed unsafe class DreamEmulatorSession : IDisposable
         cfg.master_volume = Math.Clamp(settings.MasterVolume, 0f, 2.0f);
         bool effHardcore = hardcoreActive || _hardcoreMode;
         cfg.run_ahead_frames = Math.Clamp(settings.RunAheadFrames, 0, 2);
-        cfg.rewind_enabled = (settings.RewindEnabled && !effHardcore) ? 1 : 0;
+        bool effRewindEnabled = _activeRom?.OverrideRewindEnabled ?? settings.RewindEnabled;
+        cfg.rewind_enabled = (effRewindEnabled && !effHardcore) ? 1 : 0;
         cfg.rewind_buffer_mb = Math.Clamp(settings.RewindBufferMb, 4, 128);
         cfg.rewind_interval = Math.Clamp(settings.RewindInterval, 1, 10);
         _rewindSpeed = Math.Clamp(settings.RewindSpeed <= 0f ? 1.0f : settings.RewindSpeed, 0.5f, 4.0f);
@@ -215,9 +221,8 @@ public sealed unsafe class DreamEmulatorSession : IDisposable
         _rsRightAction = string.IsNullOrWhiteSpace(settings.RightStickRightAction) ? "FastForward" : settings.RightStickRightAction;
         _rsUpAction = string.IsNullOrWhiteSpace(settings.RightStickUpAction) ? "None" : settings.RightStickUpAction;
         _rsDownAction = string.IsNullOrWhiteSpace(settings.RightStickDownAction) ? "None" : settings.RightStickDownAction;
-        _fastForwardMult = effHardcore
-            ? Math.Clamp(settings.FastForwardMultiplier, 1f, 8f)
-            : Math.Clamp(settings.FastForwardMultiplier, 1f, 8f);
+        float effFastForwardMult = _activeRom?.OverrideFastForwardMultiplier ?? settings.FastForwardMultiplier;
+        _fastForwardMult = Math.Clamp(effFastForwardMult, 1f, 8f);
     }
 
     public bool LoadAndStartRom(
@@ -229,6 +234,7 @@ public sealed unsafe class DreamEmulatorSession : IDisposable
         Stop();
         if (_ctx == nint.Zero || !File.Exists(rom.FilePath)) return false;
 
+        _activeRom = rom;
         _raService = raService;
         _hardcoreMode = raService.IsEnabled && raService.IsHardcoreMode;
         LoadedRaHash = string.Empty;
@@ -382,6 +388,7 @@ public sealed unsafe class DreamEmulatorSession : IDisposable
             _runnerThread.Join(1500);
         }
         _runnerThread = null;
+        _activeRom = null;
         _gamepad.CurrentPlatform = StormPlatform.None;
         _gamepad.StopRumble();
         _audioOut.ResetQueue();

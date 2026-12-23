@@ -233,7 +233,7 @@ data class ScreenRectConfig(
 
 @Serializable
 data class SystemOverlayProfile(
-    val layoutVersion: Int = 11,
+    val layoutVersion: Int = 12,
     val layoutPreset: String = OverlayLayoutPreset.CLASSIC_HANDHELD.key,
     val buttonStyle: String = "storm_neon",
     val customAccentColorHex: String = "",
@@ -411,13 +411,13 @@ data class DreamCoreConfig(
     val masterVolume: Float = 1.0f,
     val audioMuted: Boolean = false,
     val runAheadFrames: Int = 0,
-    val rewindEnabled: Boolean = false,
+    val rewindEnabled: Boolean = true,
     val rewindBufferMb: Int = 32,
     val rewindInterval: Int = 2,
     val rewindSpeed: Float = 1.0f,
     val dynamicRateControl: Boolean = true,
     val drcMaxSkew: Float = 0.005f,
-    val fastForwardMultiplier: Float = 2.0f,
+    val fastForwardMultiplier: Float = 3.0f,
     val showBootSplash: Boolean = false,
     val showTranslateButton: Boolean = false,
     val showLibretroCovers: Boolean = true,
