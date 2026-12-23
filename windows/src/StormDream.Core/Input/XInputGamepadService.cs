@@ -130,7 +130,7 @@ public sealed unsafe class XInputGamepadService
         }
 
         _connectedPlayers[playerIndex] = true;
-        int dzThreshold = Math.Clamp((int)Math.Round(32767.0 * Math.Clamp(DeadzonePercent, 5, 45) / 100.0), 1600, 16000);
+        int dzThreshold = (int)Math.Round(32767.0 * Math.Clamp(DeadzonePercent, 0, 35) / 100.0);
         float dzNorm = dzThreshold / 32767f;
         float lxRaw = Math.Clamp(state.Gamepad.sThumbLX / 32767f, -1f, 1f);
         float lyRaw = Math.Clamp(state.Gamepad.sThumbLY / 32767f, -1f, 1f);

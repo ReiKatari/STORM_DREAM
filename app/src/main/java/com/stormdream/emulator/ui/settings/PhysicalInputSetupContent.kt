@@ -429,12 +429,12 @@ fun PhysicalInputSetupContent(
             title = stringResource(R.string.ctrl_gamepad_deadzone),
             valueText = "${coreCfg.gamepadDeadzonePercent}%",
             value = coreCfg.gamepadDeadzonePercent.toFloat(),
-            valueRange = 5f..45f,
-            steps = 39,
-            formatValue = { "${kotlin.math.round(it).toInt().coerceIn(5, 45)}%" },
+            valueRange = 0f..35f,
+            steps = 34,
+            formatValue = { "${kotlin.math.round(it).toInt().coerceIn(0, 35)}%" },
             horizontalPadding = 0.dp,
             onValueChangeFinished = { v ->
-                val dz = kotlin.math.round(v).toInt().coerceIn(5, 45)
+                val dz = kotlin.math.round(v).toInt().coerceIn(0, 35)
                 DreamPrefs.updateCoreConfig { it.copy(gamepadDeadzonePercent = dz) }
             },
         )

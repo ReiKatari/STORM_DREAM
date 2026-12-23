@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
 enum class SystemBezelStyle(
@@ -59,15 +60,52 @@ data class BezelCutoutSpec(
 )
 
 object BezelRepository {
-    private const val STUDIO_CACHE_KB = 16 * 1024
-    private const val CUSTOM_CACHE_KB = 8 * 1024
+    private const val STUDIO_CACHE_BYTES = 16 * 1024 * 1024
+    private const val CUSTOM_CACHE_BYTES = 8 * 1024 * 1024
 
-    private val studioCache = object : LruCache<String, Bitmap>(STUDIO_CACHE_KB) {
-        override fun sizeOf(key: String, value: Bitmap): Int = (value.allocationByteCount / 1024).coerceAtLeast(1)
+    internal class RefCountedBitmap(val bitmap: Bitmap) {
+        private val refs = AtomicInteger(1)
+
+        fun tryAcquire(): Boolean {
+            while (true) {
+                val cur = refs.get()
+                if (cur <= 0 || bitmap.isRecycled) return false
+                if (refs.compareAndSet(cur, cur + 1)) return true
+            }
+        }
+
+        fun release() {
+            if (refs.decrementAndGet() == 0 && !bitmap.isRecycled) {
+                bitmap.recycle()
+            }
+        }
     }
 
-    private val customCache = object : LruCache<String, Bitmap>(CUSTOM_CACHE_KB) {
-        override fun sizeOf(key: String, value: Bitmap): Int = (value.allocationByteCount / 1024).coerceAtLeast(1)
+    internal class BitmapLease(
+        val imageBitmap: ImageBitmap,
+        private val entry: RefCountedBitmap,
+    ) : AutoCloseable {
+        @Volatile private var closed = false
+        override fun close() {
+            if (!closed) {
+                closed = true
+                entry.release()
+            }
+        }
+    }
+
+    private val studioCache = object : LruCache<String, RefCountedBitmap>(STUDIO_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: RefCountedBitmap): Int = value.bitmap.allocationByteCount.coerceAtLeast(1)
+        override fun entryRemoved(evicted: Boolean, key: String, oldValue: RefCountedBitmap, newValue: RefCountedBitmap?) {
+            oldValue.release()
+        }
+    }
+
+    private val customCache = object : LruCache<String, RefCountedBitmap>(CUSTOM_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: RefCountedBitmap): Int = value.bitmap.allocationByteCount.coerceAtLeast(1)
+        override fun entryRemoved(evicted: Boolean, key: String, oldValue: RefCountedBitmap, newValue: RefCountedBitmap?) {
+            oldValue.release()
+        }
     }
 
     @Volatile
@@ -115,22 +153,24 @@ object BezelRepository {
         return out
     }
 
-    fun loadStudioBezelBitmap(
+    internal fun acquireStudioBezelLease(
         context: Context,
         styleKey: String,
         isPortrait: Boolean,
         maxW: Int,
         maxH: Int,
         system: ConsoleSystem? = null,
-    ): ImageBitmap? {
+    ): BitmapLease? {
         if (styleKey.isBlank() || styleKey.equals("none", ignoreCase = true) || styleKey.equals("custom", ignoreCase = true)) {
             return null
         }
         val normSys = system?.bezelPlatformKey.orEmpty()
-        val suffix = if (isPortrait) "_portrait.webp" else ".webp"
+        val suffix = if (isPortrait) "_portrait.webp" else "_landscape.webp"
         val targetMax = maxOf(maxW, maxH).coerceIn(256, 2400)
         val cacheKey = "${normSys}_${styleKey}${suffix}_$targetMax"
-        studioCache.get(cacheKey)?.takeIf { !it.isRecycled }?.let { return it.asImageBitmap() }
+        studioCache.get(cacheKey)?.let { existing ->
+            if (existing.tryAcquire()) return BitmapLease(existing.bitmap.asImageBitmap(), existing)
+        }
 
         val candidates = buildList {
             if (normSys.isNotBlank()) {
@@ -138,6 +178,7 @@ object BezelRepository {
                     add("bezels/$normSys/${styleKey}_portrait.webp")
                     add("bezels/$normSys/${styleKey}.webp")
                 } else {
+                    add("bezels/$normSys/${styleKey}_landscape.webp")
                     add("bezels/$normSys/${styleKey}.webp")
                 }
             }
@@ -145,21 +186,34 @@ object BezelRepository {
                 add("bezels/${styleKey}_portrait.webp")
                 add("bezels/${styleKey}.webp")
             } else {
+                add("bezels/${styleKey}_landscape.webp")
                 add("bezels/${styleKey}.webp")
             }
         }
         for (assetPath in candidates) {
             val bmp = runCatching {
-                val bytes = context.assets.open(assetPath).use { it.readBytes() }
-                decodeSampled(bytes, targetMax)
+                decodeSampledStream({ context.assets.open(assetPath) }, targetMax)
             }.getOrNull()
             if (bmp != null) {
-                studioCache.put(cacheKey, bmp)
-                return bmp.asImageBitmap()
+                val rc = RefCountedBitmap(bmp)
+                if (rc.tryAcquire()) {
+                    studioCache.put(cacheKey, rc)
+                    return BitmapLease(bmp.asImageBitmap(), rc)
+                }
+                rc.release()
             }
         }
         return null
     }
+
+    fun loadStudioBezelBitmap(
+        context: Context,
+        styleKey: String,
+        isPortrait: Boolean,
+        maxW: Int,
+        maxH: Int,
+        system: ConsoleSystem? = null,
+    ): ImageBitmap? = acquireStudioBezelLease(context, styleKey, isPortrait, maxW, maxH, system)?.imageBitmap
 
     suspend fun importCustomBezel(
         context: Context,
@@ -179,13 +233,15 @@ object BezelRepository {
         }.getOrNull()
     }
 
-    fun loadScaledBitmap(path: String, maxW: Int, maxH: Int): ImageBitmap? {
+    internal fun acquireScaledLease(path: String, maxW: Int, maxH: Int): BitmapLease? {
         if (path.isBlank()) return null
         val f = File(path)
         if (!f.isFile || f.length() <= 0L) return null
         val targetMax = maxOf(maxW, maxH).coerceIn(256, 2048)
         val cacheKey = "${f.absolutePath}_${f.lastModified()}_$targetMax"
-        customCache.get(cacheKey)?.takeIf { !it.isRecycled }?.let { return it.asImageBitmap() }
+        customCache.get(cacheKey)?.let { existing ->
+            if (existing.tryAcquire()) return BitmapLease(existing.bitmap.asImageBitmap(), existing)
+        }
 
         val bmp = runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -198,19 +254,28 @@ object BezelRepository {
             BitmapFactory.decodeFile(f.absolutePath, opts)
         }.getOrNull() ?: return null
 
-        customCache.put(cacheKey, bmp)
-        return bmp.asImageBitmap()
+        val rc = RefCountedBitmap(bmp)
+        if (rc.tryAcquire()) {
+            customCache.put(cacheKey, rc)
+            return BitmapLease(bmp.asImageBitmap(), rc)
+        }
+        rc.release()
+        return null
     }
 
-    private fun decodeSampled(bytes: ByteArray, targetMax: Int): Bitmap? {
+    fun loadScaledBitmap(path: String, maxW: Int, maxH: Int): ImageBitmap? =
+        acquireScaledLease(path, maxW, maxH)?.imageBitmap
+
+    private fun decodeSampledStream(openStream: () -> java.io.InputStream?, targetMax: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        openStream()?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         val sample = computeInSampleSize(bounds.outWidth, bounds.outHeight, targetMax)
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+        return openStream()?.use { BitmapFactory.decodeStream(it, null, opts) }
     }
 
     private fun computeInSampleSize(outW: Int, outH: Int, targetMax: Int): Int {
