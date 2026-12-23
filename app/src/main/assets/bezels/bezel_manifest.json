@@ -49,7 +49,10 @@
       "portraitWidth": 720,
       "portraitHeight": 1600,
       "portraitCanvasW": 720,
-      "portraitCanvasH": 1600
+      "portraitCanvasH": 1600,
+      "file": "dreamcast/hardware_art.webp",
+      "portraitFile": "dreamcast/hardware_art_portrait.webp",
+      "sizeBytes": 22336
     },
     {
       "id": "classic_cartridge",
@@ -98,7 +101,10 @@
       "portraitWidth": 720,
       "portraitHeight": 1600,
       "portraitCanvasW": 720,
-      "portraitCanvasH": 1600
+      "portraitCanvasH": 1600,
+      "file": "dreamcast/classic_cartridge.webp",
+      "portraitFile": "dreamcast/classic_cartridge_portrait.webp",
+      "sizeBytes": 16718
     },
     {
       "id": "super_border",
@@ -147,7 +153,10 @@
       "portraitWidth": 720,
       "portraitHeight": 1600,
       "portraitCanvasW": 720,
-      "portraitCanvasH": 1600
+      "portraitCanvasH": 1600,
+      "file": "dreamcast/super_border.webp",
+      "portraitFile": "dreamcast/super_border_portrait.webp",
+      "sizeBytes": 16740
     },
     {
       "id": "cyber_arcade",
@@ -196,7 +205,10 @@
       "portraitWidth": 720,
       "portraitHeight": 1600,
       "portraitCanvasW": 720,
-      "portraitCanvasH": 1600
+      "portraitCanvasH": 1600,
+      "file": "dreamcast/cyber_arcade.webp",
+      "portraitFile": "dreamcast/cyber_arcade_portrait.webp",
+      "sizeBytes": 21430
     },
     {
       "id": "museum_dark",
@@ -245,7 +257,10 @@
       "portraitWidth": 720,
       "portraitHeight": 1600,
       "portraitCanvasW": 720,
-      "portraitCanvasH": 1600
+      "portraitCanvasH": 1600,
+      "file": "dreamcast/museum_dark.webp",
+      "portraitFile": "dreamcast/museum_dark_portrait.webp",
+      "sizeBytes": 12464
     },
     {
       "id": "retro_magazine",
@@ -294,7 +309,10 @@
       "portraitWidth": 720,
       "portraitHeight": 1600,
       "portraitCanvasW": 720,
-      "portraitCanvasH": 1600
+      "portraitCanvasH": 1600,
+      "file": "dreamcast/retro_magazine.webp",
+      "portraitFile": "dreamcast/retro_magazine_portrait.webp",
+      "sizeBytes": 24422
     },
     {
       "id": "dreamcast__hardware_art",
@@ -332,7 +350,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 22336
+      "sizeBytes": 22336,
+      "file": "dreamcast/hardware_art.webp",
+      "portraitFile": "dreamcast/hardware_art_portrait.webp"
     },
     {
       "id": "dreamcast__classic_cartridge",
@@ -370,7 +390,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 16718
+      "sizeBytes": 16718,
+      "file": "dreamcast/classic_cartridge.webp",
+      "portraitFile": "dreamcast/classic_cartridge_portrait.webp"
     },
     {
       "id": "dreamcast__super_border",
@@ -408,7 +430,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 16740
+      "sizeBytes": 16740,
+      "file": "dreamcast/super_border.webp",
+      "portraitFile": "dreamcast/super_border_portrait.webp"
     },
     {
       "id": "dreamcast__cyber_arcade",
@@ -446,7 +470,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 21430
+      "sizeBytes": 21430,
+      "file": "dreamcast/cyber_arcade.webp",
+      "portraitFile": "dreamcast/cyber_arcade_portrait.webp"
     },
     {
       "id": "dreamcast__museum_dark",
@@ -484,7 +510,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 12464
+      "sizeBytes": 12464,
+      "file": "dreamcast/museum_dark.webp",
+      "portraitFile": "dreamcast/museum_dark_portrait.webp"
     },
     {
       "id": "dreamcast__retro_magazine",
@@ -522,7 +550,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 24422
+      "sizeBytes": 24422,
+      "file": "dreamcast/retro_magazine.webp",
+      "portraitFile": "dreamcast/retro_magazine_portrait.webp"
     },
     {
       "id": "vmu__hardware_art",
@@ -560,7 +590,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 34216
+      "sizeBytes": 34216,
+      "file": "vmu/hardware_art.webp",
+      "portraitFile": "vmu/hardware_art_portrait.webp"
     },
     {
       "id": "vmu__classic_cartridge",
@@ -598,7 +630,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 17646
+      "sizeBytes": 17646,
+      "file": "vmu/classic_cartridge.webp",
+      "portraitFile": "vmu/classic_cartridge_portrait.webp"
     },
     {
       "id": "vmu__super_border",
@@ -636,7 +670,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 19192
+      "sizeBytes": 19192,
+      "file": "vmu/super_border.webp",
+      "portraitFile": "vmu/super_border_portrait.webp"
     },
     {
       "id": "vmu__cyber_arcade",
@@ -674,7 +710,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 26470
+      "sizeBytes": 26470,
+      "file": "vmu/cyber_arcade.webp",
+      "portraitFile": "vmu/cyber_arcade_portrait.webp"
     },
     {
       "id": "vmu__museum_dark",
@@ -712,7 +750,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 14160
+      "sizeBytes": 14160,
+      "file": "vmu/museum_dark.webp",
+      "portraitFile": "vmu/museum_dark_portrait.webp"
     },
     {
       "id": "vmu__retro_magazine",
@@ -750,7 +790,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 40620
+      "sizeBytes": 40620,
+      "file": "vmu/retro_magazine.webp",
+      "portraitFile": "vmu/retro_magazine_portrait.webp"
     },
     {
       "id": "naomi__hardware_art",
@@ -788,7 +830,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 44152
+      "sizeBytes": 44152,
+      "file": "naomi/hardware_art.webp",
+      "portraitFile": "naomi/hardware_art_portrait.webp"
     },
     {
       "id": "naomi__classic_cartridge",
@@ -826,7 +870,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 28506
+      "sizeBytes": 28506,
+      "file": "naomi/classic_cartridge.webp",
+      "portraitFile": "naomi/classic_cartridge_portrait.webp"
     },
     {
       "id": "naomi__super_border",
@@ -864,7 +910,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 30084
+      "sizeBytes": 30084,
+      "file": "naomi/super_border.webp",
+      "portraitFile": "naomi/super_border_portrait.webp"
     },
     {
       "id": "naomi__cyber_arcade",
@@ -902,7 +950,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 38014
+      "sizeBytes": 38014,
+      "file": "naomi/cyber_arcade.webp",
+      "portraitFile": "naomi/cyber_arcade_portrait.webp"
     },
     {
       "id": "naomi__museum_dark",
@@ -940,7 +990,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 22670
+      "sizeBytes": 22670,
+      "file": "naomi/museum_dark.webp",
+      "portraitFile": "naomi/museum_dark_portrait.webp"
     },
     {
       "id": "naomi__retro_magazine",
@@ -978,7 +1030,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 51420
+      "sizeBytes": 51420,
+      "file": "naomi/retro_magazine.webp",
+      "portraitFile": "naomi/retro_magazine_portrait.webp"
     },
     {
       "id": "naomi2__hardware_art",
@@ -1016,7 +1070,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 42896
+      "sizeBytes": 42896,
+      "file": "naomi2/hardware_art.webp",
+      "portraitFile": "naomi2/hardware_art_portrait.webp"
     },
     {
       "id": "naomi2__classic_cartridge",
@@ -1054,7 +1110,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 30286
+      "sizeBytes": 30286,
+      "file": "naomi2/classic_cartridge.webp",
+      "portraitFile": "naomi2/classic_cartridge_portrait.webp"
     },
     {
       "id": "naomi2__super_border",
@@ -1092,7 +1150,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 29988
+      "sizeBytes": 29988,
+      "file": "naomi2/super_border.webp",
+      "portraitFile": "naomi2/super_border_portrait.webp"
     },
     {
       "id": "naomi2__cyber_arcade",
@@ -1130,7 +1190,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 38524
+      "sizeBytes": 38524,
+      "file": "naomi2/cyber_arcade.webp",
+      "portraitFile": "naomi2/cyber_arcade_portrait.webp"
     },
     {
       "id": "naomi2__museum_dark",
@@ -1168,7 +1230,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 22396
+      "sizeBytes": 22396,
+      "file": "naomi2/museum_dark.webp",
+      "portraitFile": "naomi2/museum_dark_portrait.webp"
     },
     {
       "id": "naomi2__retro_magazine",
@@ -1206,7 +1270,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 48600
+      "sizeBytes": 48600,
+      "file": "naomi2/retro_magazine.webp",
+      "portraitFile": "naomi2/retro_magazine_portrait.webp"
     },
     {
       "id": "atomiswave__hardware_art",
@@ -1244,7 +1310,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 45660
+      "sizeBytes": 45660,
+      "file": "atomiswave/hardware_art.webp",
+      "portraitFile": "atomiswave/hardware_art_portrait.webp"
     },
     {
       "id": "atomiswave__classic_cartridge",
@@ -1282,7 +1350,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 27782
+      "sizeBytes": 27782,
+      "file": "atomiswave/classic_cartridge.webp",
+      "portraitFile": "atomiswave/classic_cartridge_portrait.webp"
     },
     {
       "id": "atomiswave__super_border",
@@ -1320,7 +1390,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 30570
+      "sizeBytes": 30570,
+      "file": "atomiswave/super_border.webp",
+      "portraitFile": "atomiswave/super_border_portrait.webp"
     },
     {
       "id": "atomiswave__cyber_arcade",
@@ -1358,7 +1430,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 38904
+      "sizeBytes": 38904,
+      "file": "atomiswave/cyber_arcade.webp",
+      "portraitFile": "atomiswave/cyber_arcade_portrait.webp"
     },
     {
       "id": "atomiswave__museum_dark",
@@ -1396,7 +1470,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 22570
+      "sizeBytes": 22570,
+      "file": "atomiswave/museum_dark.webp",
+      "portraitFile": "atomiswave/museum_dark_portrait.webp"
     },
     {
       "id": "atomiswave__retro_magazine",
@@ -1434,7 +1510,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 52370
+      "sizeBytes": 52370,
+      "file": "atomiswave/retro_magazine.webp",
+      "portraitFile": "atomiswave/retro_magazine_portrait.webp"
     },
     {
       "id": "hikaru__hardware_art",
@@ -1472,7 +1550,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 35868
+      "sizeBytes": 35868,
+      "file": "hikaru/hardware_art.webp",
+      "portraitFile": "hikaru/hardware_art_portrait.webp"
     },
     {
       "id": "hikaru__classic_cartridge",
@@ -1510,7 +1590,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 23352
+      "sizeBytes": 23352,
+      "file": "hikaru/classic_cartridge.webp",
+      "portraitFile": "hikaru/classic_cartridge_portrait.webp"
     },
     {
       "id": "hikaru__super_border",
@@ -1548,7 +1630,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 24406
+      "sizeBytes": 24406,
+      "file": "hikaru/super_border.webp",
+      "portraitFile": "hikaru/super_border_portrait.webp"
     },
     {
       "id": "hikaru__cyber_arcade",
@@ -1586,7 +1670,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 30556
+      "sizeBytes": 30556,
+      "file": "hikaru/cyber_arcade.webp",
+      "portraitFile": "hikaru/cyber_arcade_portrait.webp"
     },
     {
       "id": "hikaru__museum_dark",
@@ -1624,7 +1710,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 17656
+      "sizeBytes": 17656,
+      "file": "hikaru/museum_dark.webp",
+      "portraitFile": "hikaru/museum_dark_portrait.webp"
     },
     {
       "id": "hikaru__retro_magazine",
@@ -1662,7 +1750,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 41910
+      "sizeBytes": 41910,
+      "file": "hikaru/retro_magazine.webp",
+      "portraitFile": "hikaru/retro_magazine_portrait.webp"
     },
     {
       "id": "system_sp__hardware_art",
@@ -1700,7 +1790,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 42438
+      "sizeBytes": 42438,
+      "file": "system_sp/hardware_art.webp",
+      "portraitFile": "system_sp/hardware_art_portrait.webp"
     },
     {
       "id": "system_sp__classic_cartridge",
@@ -1738,7 +1830,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 27916
+      "sizeBytes": 27916,
+      "file": "system_sp/classic_cartridge.webp",
+      "portraitFile": "system_sp/classic_cartridge_portrait.webp"
     },
     {
       "id": "system_sp__super_border",
@@ -1776,7 +1870,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 28466
+      "sizeBytes": 28466,
+      "file": "system_sp/super_border.webp",
+      "portraitFile": "system_sp/super_border_portrait.webp"
     },
     {
       "id": "system_sp__cyber_arcade",
@@ -1814,7 +1910,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 35090
+      "sizeBytes": 35090,
+      "file": "system_sp/cyber_arcade.webp",
+      "portraitFile": "system_sp/cyber_arcade_portrait.webp"
     },
     {
       "id": "system_sp__museum_dark",
@@ -1852,7 +1950,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 21370
+      "sizeBytes": 21370,
+      "file": "system_sp/museum_dark.webp",
+      "portraitFile": "system_sp/museum_dark_portrait.webp"
     },
     {
       "id": "system_sp__retro_magazine",
@@ -1890,7 +1990,9 @@
       "canvasH": 900,
       "portraitWidth": 720,
       "portraitHeight": 1600,
-      "sizeBytes": 47574
+      "sizeBytes": 47574,
+      "file": "system_sp/retro_magazine.webp",
+      "portraitFile": "system_sp/retro_magazine_portrait.webp"
     }
   ]
 }
