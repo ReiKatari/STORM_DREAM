@@ -302,7 +302,7 @@ fun computeOverlayControlRects(
     val isDreamcast = system == ConsoleSystem.DREAMCAST
     val isVmu = system == ConsoleSystem.VMU
 
-    val dpadR = (minDim * (if (isLandscape) 0.132f else 0.145f) * baseScale * ctrlScale(activeControls.dpadPos.scale)).coerceIn(dpPx(42f), dpPx(78f))
+    val dpadR = (minDim * (if (isLandscape) 0.144f else 0.158f) * baseScale * ctrlScale(activeControls.dpadPos.scale)).coerceIn(dpPx(46f), dpPx(84f))
     val rStickR = (minDim * 0.120f * baseScale * ctrlScale(activeControls.rightStickPos.scale)).coerceIn(dpPx(38f), dpPx(72f))
     val baseAbR = (minDim * (if (isLandscape) 0.072f else 0.076f) * baseScale).coerceIn(dpPx(22f), dpPx(32f))
     val abClusterScale = ctrlScale(activeControls.abPos.scale)
@@ -529,8 +529,9 @@ fun computeOverlayControlRects(
         isArcade -> Offset(btnX.x, btnX.y - faceR - turboBR - 14f)
         else -> Offset(btnB.x, btnB.y - btnBR - turboBR - 18f)
     }
-    // Reserve >= 102dp in landscape top wings so enlarged 2x2 hotkeys NEVER overlap shoulders/TEST/SELECT
-    val landscapeHotkeyReservePx = if (isLandscape && profile.showQuickStrip) dpPx(102f).coerceAtMost(safeH * 0.24f) else 0f
+    // Reserve exact 2x2 landscape wing hotkey height (6 top + 46 max btn + 6 gap + 46 max btn) + 12dp clearance
+    // so L, DISC, and R ALWAYS sit symmetrically >= 12dp below the hotkeys bar.
+    val landscapeHotkeyReservePx = if (isLandscape && profile.showQuickStrip) dpPx(116f) else 0f
     val minShLY = safeTopPx + landscapeHotkeyReservePx + shLH * 0.5f + 8f
     val minShRY = safeTopPx + landscapeHotkeyReservePx + shRH * 0.5f + 8f
     val sidePad = if (bezelInvariantRail) edgeAnchorMargin else 8f
@@ -554,6 +555,15 @@ fun computeOverlayControlRects(
         rawTurboB.y.coerceIn(minTurboAY, (h - safeBottomPx - turboBR - 8f).coerceAtLeast(minTurboAY)),
     )
 
+    val minMainDpadY = if (isLandscape && hasRightAction) {
+        shLCenter.y + shLH * 0.5f + dpadR + dpPx(10f)
+    } else {
+        safeTopPx + dpadR + 8f
+    }
+    val mainDpadClamped = Offset(
+        dpadC.x.coerceIn(safeLeftPx + dpadR + 8f, (w - safeRightPx - dpadR - 8f).coerceAtLeast(safeLeftPx + dpadR + 8f)),
+        dpadC.y.coerceIn(minMainDpadY, (h - safeBottomPx - dpadR - 8f).coerceAtLeast(minMainDpadY)),
+    )
     val dpadAuxR = if (isDreamcast && profile.useAnalogStick) (dpadR * 0.56f).coerceIn(dpPx(24f), dpPx(38f)) else 0f
     val dpadAuxC = if (dpadAuxR > 0f) {
         val rawAux = if (isLandscape) {
@@ -561,9 +571,16 @@ fun computeOverlayControlRects(
         } else {
             Offset(safeLeftPx + safeW * 0.365f, safeTopPx + safeH * 0.835f)
         }
+        val clampedAuxX = rawAux.x.coerceIn(safeLeftPx + dpadAuxR + 8f, (w - safeRightPx - dpadAuxR - 8f).coerceAtLeast(safeLeftPx + dpadAuxR + 8f))
+        val horizOverlap = kotlin.math.abs(clampedAuxX - mainDpadClamped.x) < (dpadR + dpadAuxR + dpPx(4f))
+        val minAuxY = if (horizOverlap) {
+            mainDpadClamped.y + dpadR + dpadAuxR + dpPx(6f)
+        } else {
+            safeTopPx + dpadAuxR + 8f
+        }
         Offset(
-            rawAux.x.coerceIn(safeLeftPx + dpadAuxR + 8f, (w - safeRightPx - dpadAuxR - 8f).coerceAtLeast(safeLeftPx + dpadAuxR + 8f)),
-            rawAux.y.coerceIn(safeTopPx + dpadAuxR + 8f, (h - safeBottomPx - dpadAuxR - 8f).coerceAtLeast(safeTopPx + dpadAuxR + 8f)),
+            clampedAuxX,
+            rawAux.y.coerceIn(minAuxY, (h - safeBottomPx - dpadAuxR - 8f).coerceAtLeast(minAuxY)),
         )
     } else Offset.Zero
 
@@ -596,10 +613,6 @@ fun computeOverlayControlRects(
         )
     } else Offset.Zero
 
-    val mainDpadClamped = Offset(
-        dpadC.x.coerceIn(safeLeftPx + dpadR + 8f, (w - safeRightPx - dpadR - 8f).coerceAtLeast(safeLeftPx + dpadR + 8f)),
-        dpadC.y.coerceIn(safeTopPx + dpadR + 8f, (h - safeBottomPx - dpadR - 8f).coerceAtLeast(safeTopPx + dpadR + 8f)),
-    )
     val swapActive = profile.swapDpadAndStick && dpadAuxR > 0f
     val rawResolved = ResolvedControlRects(
         dpadCenter = if (swapActive) dpadAuxC else mainDpadClamped,
@@ -631,7 +644,7 @@ fun computeOverlayControlRects(
             selectC.x.coerceIn(safeLeftPx + selectW * 0.55f + 6f, (w - safeRightPx - selectW * 0.55f - 6f).coerceAtLeast(safeLeftPx + selectW * 0.55f + 6f)),
             run {
                 val minSelY = if (isLandscape && selectC.y < safeTopPx + safeH * 0.5f) {
-                    safeTopPx + landscapeHotkeyReservePx + selectH * 0.5f + 6f
+                    maxOf(safeTopPx + landscapeHotkeyReservePx + selectH * 0.5f + 8f, shLCenter.y)
                 } else {
                     safeTopPx + selectH + 6f
                 }
@@ -861,40 +874,12 @@ fun VirtualGamepadOverlay(
         val safeBottomPx = safeDrawing.getBottom(density).toFloat()
 
         val densityPx = density.density
-        val coreCfg = DreamPrefs.coreConfigState.value
-        val autoSkinBezel = DreamPrefs.autoSkinBezelOrientationState.value
-        val activeSkinKey = DreamPrefs.getSkinKey(system)
-        val screenCfg = (if (isLandscape) profile.landscapeScreen else profile.portraitScreen)
-        val isFullscreenMode = screenCfg.screenPreset == 1 || screenCfg.screenPreset == 2 ||
-            (screenCfg.useCustom && screenCfg.widthFraction >= 0.96f && screenCfg.heightFraction >= 0.88f)
-        val isSkin3DActive = coreCfg.consoleSkinEnabled &&
-            !activeSkinKey.equals("none", ignoreCase = true) &&
-            !(isFullscreenMode && screenCfg.hideSkinInFullscreen) &&
-            !(autoSkinBezel && isLandscape) &&
-            preset != OverlayLayoutPreset.CUSTOM
-        val skin3DQuery = if (isSkin3DActive) {
-            val pDir = com.stormdream.emulator.ui.emulator.skin.Skin3DRepository.resolvePlatformDir(system, activeSkinKey)
-            val st = com.stormdream.emulator.ui.emulator.skin.Skin3DRepository.extractStyle(activeSkinKey)
-            "${pDir}__${st}"
-        } else null
-        val skin3DRegions = remember(skin3DQuery, isLandscape, w, h) {
-            if (skin3DQuery != null) {
-                com.stormdream.emulator.ui.emulator.skin.Skin3DTouchAlignmentMapper.resolveRegions(
-                    context = context,
-                    skinAssetPathOrId = skin3DQuery,
-                    isLandscape = isLandscape,
-                    containerWidth = w,
-                    containerHeight = h,
-                )
-            } else {
-                emptyMap()
-            }
-        }
+        // E295: Keep overlay rects bezel- and 3D-skin-invariant so shoulders/DISC stay below hotkeys and stick/DPAD/ABXY match VMU geometry.
         val rects = remember(
             w, h, system, isLandscape, preset, profile, baseScale, activeControls,
-            safeLeftPx, safeTopPx, safeRightPx, safeBottomPx, densityPx, skin3DRegions,
+            safeLeftPx, safeTopPx, safeRightPx, safeBottomPx, densityPx,
         ) {
-            val base = computeOverlayControlRects(
+            computeOverlayControlRects(
                 width = w,
                 height = h,
                 system = system,
@@ -905,9 +890,7 @@ fun VirtualGamepadOverlay(
                 safeBottomPx = safeBottomPx,
                 densityPx = densityPx,
             )
-            applySkin3DRegions(base, skin3DRegions)
         }
-
         val leftMode = profile.effectiveLeftControlModeFor(system)
         val isFloatingStickMode = leftMode == LeftControlMode.FLOATING_STICK
         val useStickOrLever = isArcadeSystem || leftMode != LeftControlMode.DPAD
@@ -3235,10 +3218,10 @@ private fun PillButton(
                 Text(
                     text = label,
                     color = textColor,
-                    fontFamily = WatermelonMono,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.6.sp,
+                    fontFamily = SpaceGrotesk,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.4.sp,
                     textAlign = TextAlign.Center,
                 )
             }
