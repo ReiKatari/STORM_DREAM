@@ -42,10 +42,10 @@
     "internal_storage_storm_root_verified": true,
     "live_game_boot_verified": true
   },
-  "version": "1.3.11",
-  "version_code": 141,
-  "artifact_path": "releases/STORM_DREAM_1.3.11.apk",
-  "artifact_sha256": "69e610de4520694ffa870698c6402526aa3c4c39bb7a7e0147c7d320df4e5b4f",
+  "version": "1.3.13",
+  "version_code": 143,
+  "artifact_path": "F:\\STORM DREAM\\app\\build\\outputs\\apk\\release\\STORM_DREAM_1.3.13.apk",
+  "artifact_sha256": "6318022177a4c951318ffb9a697edfad62413c8b6d35dbbaa30203ecc44d2d58",
   "release_artifacts": {
     "android_apk": {
       "path": "releases/STORM_DREAM_1.3.11.apk",

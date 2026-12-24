@@ -9,7 +9,7 @@
 
 > Флагманский кроссплатформенный эмулятор Sega Dreamcast, VMU, Naomi, Naomi 2, Atomiswave, Hikaru и System SP для Android и Windows x64 на базе STORM CORE (Flycast) с AMD FSR 3.1, 70 3D-скинами, живым экраном VMU LCD и 4 режимами мультиплеера.
 
-**Версия:** `1.3.12` | **GitHub:** [STORM_DREAM](https://github.com/ReiKatari/STORM_DREAM) | **Релизы:** [Релиз 1.3.12](https://github.com/ReiKatari/STORM_DREAM/releases/tag/1.3.12) | **STORM GAMES WORLD:** [Страница программы](https://stormgamesworld.ru/programs?repo=STORM_DREAM) | **Конфиденциальность:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) | **Лицензии:** [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
+**Версия:** `1.3.13` | **GitHub:** [STORM_DREAM](https://github.com/ReiKatari/STORM_DREAM) | **Релизы:** [Релиз 1.3.13](https://github.com/ReiKatari/STORM_DREAM/releases/tag/1.3.13) | **STORM GAMES WORLD:** [Страница программы](https://stormgamesworld.ru/programs?repo=STORM_DREAM) | **Конфиденциальность:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) | **Лицензии:** [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)
 
 ## О проекте
 
@@ -40,9 +40,9 @@
 
 | Файл релиза | Платформа | Описание |
 | --- | --- | --- |
-| `STORM_DREAM_1.3.12.apk` | Android 8.0+ (`arm64-v8a`) | Подписанный APK с ядром Flycast + VMU + Hikaru, `/storage/emulated/0/STORM DREAM/` и 12 языками |
-| `STORM_DREAM_1.3.12_Windows.zip` | Windows 10/11 (x64) | Портативная сборка `STORM DREAM.exe` + `storm_dream_core.dll` |
-| `STORM_DREAM_1.3.12_Setup.exe` | Windows 10/11 (x64) | Установщик `STORM INSTALLER` с подписью `STORM TEAM` и чистым удалением |
+| `STORM_DREAM_1.3.13.apk` | Android 8.0+ (`arm64-v8a`) | Подписанный APK с ядром Flycast + VMU + Hikaru, `/storage/emulated/0/STORM DREAM/` и 12 языками |
+| `STORM_DREAM_1.3.13_Windows.zip` | Windows 10/11 (x64) | Портативная сборка `STORM DREAM.exe` + `storm_dream_core.dll` |
+| `STORM_DREAM_1.3.13_Setup.exe` | Windows 10/11 (x64) | Установщик `STORM INSTALLER` с подписью `STORM TEAM` и чистым удалением |
 
 ## Ключевые возможности
 
