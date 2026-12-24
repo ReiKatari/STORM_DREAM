@@ -1397,7 +1397,7 @@ private fun FilterChipsRow(
     }
     val platformOptions = platformItems.map { f ->
         val label = when (f) {
-            RomFilter.ALL -> "${stringResource(R.string.info_platform)}: ${stringResource(R.string.rom_filter_all)}"
+            RomFilter.ALL -> stringResource(R.string.filter_all_platforms)
             RomFilter.DREAMCAST -> stringResource(R.string.sgw_tab_dreamcast)
             RomFilter.VMU -> stringResource(R.string.sgw_tab_vmu)
             RomFilter.NAOMI -> stringResource(R.string.sgw_tab_naomi)
@@ -1405,7 +1405,7 @@ private fun FilterChipsRow(
             RomFilter.ATOMISWAVE -> stringResource(R.string.sgw_tab_atomiswave)
             RomFilter.HIKARU -> stringResource(R.string.sgw_tab_hikaru)
             RomFilter.SYSTEM_SP -> stringResource(R.string.sgw_tab_system_sp)
-            else -> "${stringResource(R.string.info_platform)}: ${stringResource(R.string.rom_filter_all)}"
+            else -> stringResource(R.string.filter_all_platforms)
         }
         StormDropdownOption(
             value = f,

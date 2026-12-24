@@ -233,7 +233,7 @@ data class ScreenRectConfig(
 
 @Serializable
 data class SystemOverlayProfile(
-    val layoutVersion: Int = 12,
+    val layoutVersion: Int = 13,
     val layoutPreset: String = OverlayLayoutPreset.CLASSIC_HANDHELD.key,
     val buttonStyle: String = "storm_neon",
     val customAccentColorHex: String = "",
@@ -270,7 +270,7 @@ data class SystemOverlayProfile(
     val swapDpadAndStick: Boolean = false,
     val showRightStick: Boolean = false,
     val rightStickMapping: String = RightStickMapping.AB_LR.key,
-    val showTurboButtons: Boolean = true,
+    val showTurboButtons: Boolean = false,
     val portraitScreen: ScreenRectConfig = ScreenRectConfig(
         useCustom = false, screenPreset = 0, hideSkinInFullscreen = true, centerX = 0.50f, centerY = 0.30f, widthFraction = 0.94f, heightFraction = 0.43f, aspectMode = 0, rotationDeg = 0,
     ),
@@ -400,6 +400,10 @@ data class DreamCoreConfig(
     val vmuPalette: Int = NativeCore.VMU_PALETTE_CLASSIC_GREEN,
     val enableVmuAudio: Boolean = true,
     val showVmuPip: Boolean = true,
+    val vmuPipXPortrait: Float = -1f,
+    val vmuPipYPortrait: Float = -1f,
+    val vmuPipXLandscape: Float = -1f,
+    val vmuPipYLandscape: Float = -1f,
     val biosDcDir: String = "",
     val vmuBiosPath: String = "",
     val colorCorrectionMode: Int = NativeCore.CC_DISABLED,

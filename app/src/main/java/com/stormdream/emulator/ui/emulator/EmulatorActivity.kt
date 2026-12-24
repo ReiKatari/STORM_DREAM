@@ -639,7 +639,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                         }
                     }
 
-                    if (activeSystem == ConsoleSystem.DREAMCAST && coreCfg.showVmuPip) {
+                    if (activeSystem == ConsoleSystem.DREAMCAST) {
                         val isPortraitPip = hPx > wPx
                         if (isPortraitPip) {
                             val pipRects = remember(wPx, hPx, activeSystem, overlayProfile, vpSafeL, vpSafeT, vpSafeR, vpSafeB, vpDensity.density) {
@@ -671,29 +671,108 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                             } else {
                                 screenRect.bottom
                             }
-                            val vmuBelowHotkeys = true
-                            val vmuEstHeightPx = with(vpDensity) { 64.dp.toPx() }
-                            val vmuTopPx = (dockBottom + with(vpDensity) { 4.dp.toPx() })
-                                .coerceAtMost((pipControlsTopPx - vmuEstHeightPx - with(vpDensity) { 4.dp.toPx() }).coerceAtLeast(dockBottom + 2f))
-                            @Suppress("UNUSED_VARIABLE")
-                            val keepVmuBelowHotkeys = vmuBelowHotkeys
+                            val vmuEstHeightPx = with(vpDensity) { 68.dp.toPx() }
+                            val vmuTopPx = (dockBottom + with(vpDensity) { 8.dp.toPx() })
+                                .coerceAtMost((pipControlsTopPx - vmuEstHeightPx - with(vpDensity) { 4.dp.toPx() }).coerceAtLeast(dockBottom + with(vpDensity) { 6.dp.toPx() }))
+                            val defFracY = ((vmuTopPx + vmuEstHeightPx * 0.5f) / hPx.toFloat().coerceAtLeast(1f)).coerceIn(0.08f, 0.90f)
                             VmuLcdPipOverlay(
-                                vmuBitmap = vmuLcdBitmapState.value,
+                                vmuBitmapState = vmuLcdBitmapState,
                                 compact = true,
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = with(vpDensity) { vmuTopPx.toDp() }),
+                                visible = coreCfg.showVmuPip,
+                                onToggleVisible = { show -> DreamPrefs.updateCoreConfig { it.copy(showVmuPip = show) } },
+                                containerW = wPx.toFloat(),
+                                containerH = hPx.toFloat(),
+                                savedXFraction = coreCfg.vmuPipXPortrait,
+                                savedYFraction = coreCfg.vmuPipYPortrait,
+                                defaultXFraction = 0.50f,
+                                defaultYFraction = defFracY,
+                                minTopPx = dockBottom + with(vpDensity) { 6.dp.toPx() },
+                                maxBottomPx = hPx.toFloat() - vpSafeB - with(vpDensity) { 4.dp.toPx() },
+                                minLeftPx = vpSafeL + with(vpDensity) { 4.dp.toPx() },
+                                maxRightPx = wPx.toFloat() - vpSafeR - with(vpDensity) { 4.dp.toPx() },
+                                onPositionCommitted = { fx, fy ->
+                                    DreamPrefs.updateCoreConfig { it.copy(vmuPipXPortrait = fx, vmuPipYPortrait = fy) }
+                                },
+                                modifier = Modifier.align(Alignment.TopStart),
                             )
                         } else {
-                            val landscapeEndPad = if (coreCfg.showTouchControls && overlayProfile.showQuickStrip) 124.dp else 12.dp
+                            // Landscape default: place cleanly below A/X beside START in the right wing (fallback to R-Y gap or left wing),
+                            // clamping minTopPx below hotkeys and R so stale saved drag coordinates cannot collide with them.
+                            val pipRectsLand = remember(wPx, hPx, activeSystem, overlayProfile, vpSafeL, vpSafeT, vpSafeR, vpSafeB, vpDensity.density) {
+                                computeOverlayControlRects(
+                                    width = wPx.toFloat(),
+                                    height = hPx.toFloat(),
+                                    system = activeSystem,
+                                    profile = overlayProfile,
+                                    safeLeftPx = vpSafeL,
+                                    safeTopPx = vpSafeT,
+                                    safeRightPx = vpSafeR,
+                                    safeBottomPx = vpSafeB,
+                                    densityPx = vpDensity.density,
+                                )
+                            }
+                            val vmuEstWPx = with(vpDensity) { 78.dp.toPx() }
+                            val vmuEstHPx = with(vpDensity) { 70.dp.toPx() }
+                            val padPx = with(vpDensity) { 4.dp.toPx() }
+                            val hkClusterBottomPx = vpSafeT + with(vpDensity) { 104.dp.toPx() }
+                            val rBottomPx = pipRectsLand.shoulderRCenter.y + pipRectsLand.shoulderRH * 0.5f
+                            val yTopPx = pipRectsLand.btnYCenter.y - pipRectsLand.btnYRadius
+                            val axBottomPx = maxOf(
+                                pipRectsLand.btnACenter.y + pipRectsLand.btnARadius,
+                                pipRectsLand.btnXCenter.y + pipRectsLand.btnXRadius,
+                            )
+                            val startLeftPx = pipRectsLand.startCenter.x - pipRectsLand.startW * 0.5f
+                            val aLeftPx = pipRectsLand.btnACenter.x - pipRectsLand.btnARadius
+                            val xBottomPx = pipRectsLand.btnXCenter.y + pipRectsLand.btnXRadius
+                            val bottomRightSlotW = startLeftPx - screenRect.right - padPx * 2f
+                            val bottomRightSlotH = (hPx - vpSafeB - padPx) - (axBottomPx + padPx)
+                            val useBottomRightBesideStart = bottomRightSlotW >= vmuEstWPx * 0.92f && bottomRightSlotH >= vmuEstHPx * 0.92f
+                            val besideAStartW = minOf(aLeftPx, startLeftPx) - screenRect.right - padPx * 2f
+                            val besideAStartH = (hPx - vpSafeB - padPx) - (xBottomPx + padPx)
+                            val useBottomRightBesideAAndStart = !useBottomRightBesideStart &&
+                                besideAStartW >= vmuEstWPx * 0.92f && besideAStartH >= vmuEstHPx * 0.92f
+                            val rightGapRY = yTopPx - rBottomPx
+                            val useRightGapRY = !useBottomRightBesideStart && !useBottomRightBesideAAndStart && rightGapRY >= vmuEstHPx + padPx * 2f
+                            val defLandCenterX = when {
+                                useBottomRightBesideStart -> (screenRect.right + startLeftPx) * 0.5f
+                                useBottomRightBesideAAndStart -> (screenRect.right + minOf(aLeftPx, startLeftPx)) * 0.5f
+                                useRightGapRY -> (maxOf(screenRect.right + padPx, wPx - vpSafeR - with(vpDensity) { 108.dp.toPx() }) + (wPx - vpSafeR - padPx)) * 0.5f
+                                (screenRect.left - vpSafeL) >= vmuEstWPx + padPx * 2f -> (vpSafeL + minOf(screenRect.left, vpSafeL + with(vpDensity) { 112.dp.toPx() })) * 0.5f
+                                else -> wPx - vpSafeR - vmuEstWPx * 0.5f - padPx
+                            }
+                            val defLandCenterY = when {
+                                useBottomRightBesideStart -> ((axBottomPx + padPx) + (hPx - vpSafeB - padPx)) * 0.5f
+                                useBottomRightBesideAAndStart -> ((xBottomPx + padPx) + (hPx - vpSafeB - padPx)) * 0.5f
+                                useRightGapRY -> (maxOf(hkClusterBottomPx + padPx, rBottomPx + padPx) + (yTopPx - padPx)) * 0.5f
+                                else -> {
+                                    val dpadBot = pipRectsLand.dpadCenter.y + pipRectsLand.dpadRadius
+                                    val auxTop = pipRectsLand.dpadAuxCenter.y - pipRectsLand.dpadAuxRadius
+                                    if (auxTop - dpadBot >= vmuEstHPx + padPx * 2f) (dpadBot + auxTop) * 0.5f
+                                    else (pipRectsLand.shoulderLCenter.y + pipRectsLand.shoulderLH * 0.5f + pipRectsLand.dpadCenter.y - pipRectsLand.dpadRadius) * 0.5f
+                                }
+                            }
+                            val defLandX = (defLandCenterX / wPx.toFloat().coerceAtLeast(1f)).coerceIn(0.05f, 0.96f)
+                            val defLandY = (defLandCenterY / hPx.toFloat().coerceAtLeast(1f)).coerceIn(0.32f, 0.94f)
+                            val clampedMinTopPx = maxOf(hkClusterBottomPx + padPx * 1.5f, rBottomPx + padPx * 1.5f)
                             VmuLcdPipOverlay(
-                                vmuBitmap = vmuLcdBitmapState.value,
-                                compact = false,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .stormTopSystemBarPadding()
-                                    .stormHorizontalSafePadding()
-                                    .padding(top = 10.dp, end = landscapeEndPad),
+                                vmuBitmapState = vmuLcdBitmapState,
+                                compact = true,
+                                visible = coreCfg.showVmuPip,
+                                onToggleVisible = { show -> DreamPrefs.updateCoreConfig { it.copy(showVmuPip = show) } },
+                                containerW = wPx.toFloat(),
+                                containerH = hPx.toFloat(),
+                                savedXFraction = coreCfg.vmuPipXLandscape,
+                                savedYFraction = coreCfg.vmuPipYLandscape,
+                                defaultXFraction = defLandX,
+                                defaultYFraction = defLandY,
+                                minTopPx = clampedMinTopPx,
+                                maxBottomPx = hPx.toFloat() - vpSafeB - padPx,
+                                minLeftPx = vpSafeL + padPx,
+                                maxRightPx = wPx.toFloat() - vpSafeR - padPx,
+                                onPositionCommitted = { fx, fy ->
+                                    DreamPrefs.updateCoreConfig { it.copy(vmuPipXLandscape = fx, vmuPipYLandscape = fy) }
+                                },
+                                modifier = Modifier.align(Alignment.TopStart),
                             )
                         }
                     }

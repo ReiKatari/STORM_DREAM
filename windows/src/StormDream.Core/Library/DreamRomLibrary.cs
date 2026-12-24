@@ -218,23 +218,26 @@ public sealed partial class DreamRomLibrary
                             }
                             stems.Add(Path.GetFileNameWithoutExtension(f));
                         }
-                        if (ext is ".gdi" or ".cue")
+                        if (ext is ".gdi" or ".cue" or ".m3u" or ".m3u8" or ".ccd" or ".mds")
                         {
-                            dirHasSheet.Add(parent);
+                            if (ext is ".gdi" or ".cue") dirHasSheet.Add(parent);
                             if (!dirTracks.TryGetValue(parent, out var set))
                             {
                                 set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                                 dirTracks[parent] = set;
                             }
+                            if (ext == ".ccd") { string st = Path.GetFileNameWithoutExtension(f); set.Add(st + ".img"); set.Add(st + ".sub"); continue; }
+                            if (ext == ".mds") { set.Add(Path.GetFileNameWithoutExtension(f) + ".mdf"); continue; }
                             try
                             {
                                 foreach (string line in File.ReadLines(f))
                                 {
                                     string t = line.Trim();
                                     if (string.IsNullOrEmpty(t) || t.StartsWith('#')) continue;
-                                    if (ext == ".cue")
+                                    if (ext is ".m3u" or ".m3u8") { set.Add(Path.GetFileName(t.Replace('\\', '/'))); }
+                                    else if (ext == ".cue")
                                     {
-                                        var m = Regex.Match(t, @"(?i)FILE\s+(?:""([^""]+)""|(\S+))\s+");
+                                        var m = Regex.Match(t, @"(?i)\bFILE\s+(?:""([^""]+)""|(\S+))\s+");
                                         if (m.Success)
                                         {
                                             string rf = (m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).Trim();
@@ -264,10 +267,11 @@ public sealed partial class DreamRomLibrary
                         if (s_ignoredBiosFiles.Contains(fname)) continue;
                         string parent = Path.GetDirectoryName(file) ?? string.Empty;
                         string ext = Path.GetExtension(file).ToLowerInvariant();
+                        if (ext is not (".m3u" or ".m3u8") && dirTracks.TryGetValue(parent, out var allRefs) && allRefs.Contains(fname)) continue;
                         if (ext is ".bin" or ".raw" or ".img" or ".iso")
                         {
                             if (dirTracks.TryGetValue(parent, out var refs) && refs.Contains(fname)) continue;
-                            if (dirHasSheet.Contains(parent) && (ext == ".raw" || Regex.IsMatch(fname, @"(?i)(?:track\s*\d+|_track\d+)\.(bin|raw)$"))) continue;
+                            if (dirHasSheet.Contains(parent) && (ext == ".raw" || Regex.IsMatch(fname, @"(?i)(?:track\s*\d+|_track\d+)\.(bin|raw|img|iso)$"))) continue;
                         }
                         string? grandParent = Path.GetDirectoryName(parent);
                         string parentName = Path.GetFileName(parent);

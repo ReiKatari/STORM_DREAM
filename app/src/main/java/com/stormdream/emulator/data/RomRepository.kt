@@ -27,11 +27,11 @@ object RomRepository {
     private const val HEADER_INSPECT_BYTES = 65536
     private const val VMU_INSPECT_MAX_BYTES = 256 * 1024
     private val ROM_EXTENSIONS = setOf(
-        "cdi", "chd", "gdi", "cue", "m3u", "vms", "vmu", "dci", "lst", "bin",
+        "cdi", "chd", "gdi", "cue", "m3u", "m3u8", "vms", "vmu", "dci", "lst", "bin",
         "dat", "elf", "iso", "mds", "mdf", "cso", "ccd", "nrg", "img",
     )
     private val ARCHIVE_EXTENSIONS = setOf("zip", "7z")
-    private val DISC_SHEET_EXTENSIONS = setOf("gdi", "cue", "m3u")
+    private val DISC_SHEET_EXTENSIONS = setOf("gdi", "cue", "m3u", "m3u8")
     private val SINGLE_DISC_EXTENSIONS = setOf("cdi", "chd", "elf", "iso", "mds", "mdf", "cso", "ccd", "nrg", "img")
     private val VMU_EXTENSIONS = setOf("vms", "vmu", "dci")
     private val TRACK_DATA_EXTENSIONS = setOf("bin", "raw", "img", "iso")
@@ -228,10 +228,17 @@ object RomRepository {
         var hasDiscSheet = false
         for (f in files) {
             val ext = f.extension.lowercase()
-            if (ext != "gdi" && ext != "cue") continue
-            hasDiscSheet = true
+            if (ext !in setOf("gdi", "cue", "m3u", "m3u8", "ccd", "mds")) continue
+            if (ext == "gdi" || ext == "cue") hasDiscSheet = true
             val text = runCatching { f.readText() }.getOrNull() ?: continue
-            val parsed = if (ext == "cue") parseCueReferencedFiles(text) else parseGdiReferencedFiles(text)
+            val parsed = when (ext) {
+                "cue" -> parseCueReferencedFiles(text)
+                "gdi" -> parseGdiReferencedFiles(text)
+                "m3u", "m3u8" -> parseM3uReferencedFiles(text)
+                "ccd" -> listOf(f.nameWithoutExtension + ".img", f.nameWithoutExtension + ".sub")
+                "mds" -> listOf(f.nameWithoutExtension + ".mdf")
+                else -> emptyList()
+            }
             for (r in parsed) {
                 val base = r.replace('\\', '/').substringAfterLast('/').lowercase()
                 if (base.isNotBlank()) refs.add(base)
@@ -245,12 +252,28 @@ object RomRepository {
         var hasDiscSheet = false
         for ((doc, cname) in namedFiles) {
             val ext = cname.substringAfterLast('.', "").lowercase()
-            if (ext != "gdi" && ext != "cue") continue
-            hasDiscSheet = true
+            if (ext !in setOf("gdi", "cue", "m3u", "m3u8", "ccd", "mds")) continue
+            if (ext == "gdi" || ext == "cue") hasDiscSheet = true
+            if (ext == "ccd") {
+                val stem = cname.substringBeforeLast('.').lowercase()
+                refs.add("$stem.img")
+                refs.add("$stem.sub")
+                continue
+            }
+            if (ext == "mds") {
+                val stem = cname.substringBeforeLast('.').lowercase()
+                refs.add("$stem.mdf")
+                continue
+            }
             val text = runCatching {
                 context.contentResolver.openInputStream(doc.uri)?.use { readHeaderBytes(it, HEADER_INSPECT_BYTES).toString(Charsets.UTF_8) }
             }.getOrNull() ?: continue
-            val parsed = if (ext == "cue") parseCueReferencedFiles(text) else parseGdiReferencedFiles(text)
+            val parsed = when (ext) {
+                "cue" -> parseCueReferencedFiles(text)
+                "gdi" -> parseGdiReferencedFiles(text)
+                "m3u", "m3u8" -> parseM3uReferencedFiles(text)
+                else -> emptyList()
+            }
             for (r in parsed) {
                 val base = r.replace('\\', '/').substringAfterLast('/').lowercase()
                 if (base.isNotBlank()) refs.add(base)
@@ -262,6 +285,7 @@ object RomRepository {
     private fun isSuppressedTrackOrBios(fileName: String, ext: String, referencedTracks: Set<String>, hasDiscSheet: Boolean): Boolean {
         val lowName = fileName.lowercase()
         if (lowName in IGNORED_BIOS_FILES) return true
+        if (ext != "m3u" && ext != "m3u8" && lowName in referencedTracks) return true
         if (ext in TRACK_DATA_EXTENSIONS && lowName in referencedTracks) return true
         if (hasDiscSheet && (ext == "raw" || (ext in TRACK_DATA_EXTENSIONS && TRACK_FILE_NAME_REGEX.matches(lowName)))) return true
         return false
@@ -742,6 +766,50 @@ object RomRepository {
         }
 
         if (ext == "zip") {
+            val directZip = if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
+                File(uri.path!!).takeIf { it.isFile && it.canRead() }
+            } else if (uri.scheme == "content" && uri.authority == "com.android.externalstorage.documents") {
+                val docId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
+                if (docId != null && docId.startsWith("primary:")) {
+                    File("/storage/emulated/0", docId.removePrefix("primary:").trimStart('/')).takeIf { it.isFile && it.canRead() }
+                } else null
+            } else null
+
+            if (directZip != null) {
+                java.util.zip.ZipFile(directZip).use { zf ->
+                    val fileEntries = zf.entries().asSequence().filter { !it.isDirectory }.toList()
+                    val hasDiscEntry = fileEntries.any {
+                        it.name.substringAfterLast('.', "").lowercase() in (DISC_SHEET_EXTENSIONS + SINGLE_DISC_EXTENSIONS)
+                    }
+                    if (!hasDiscEntry) return@runCatching null
+                    for (entry in fileEntries) {
+                        val cleanName = File(entry.name).name
+                        if (cleanName.isBlank()) continue
+                        val outFile = File(unpackDir, cleanName)
+                        if (outFile.isFile && entry.size > 0L && outFile.length() == entry.size) {
+                            considerCandidate(outFile)
+                            continue
+                        }
+                        val tmpFile = File(unpackDir, "$cleanName.tmp")
+                        runCatching {
+                            zf.getInputStream(entry).use { input ->
+                                FileOutputStream(tmpFile).use { output -> input.copyTo(output, bufferSize = 256 * 1024) }
+                            }
+                            if (outFile.exists()) outFile.delete()
+                            if (!tmpFile.renameTo(outFile)) {
+                                tmpFile.copyTo(outFile, overwrite = true)
+                                tmpFile.delete()
+                            }
+                        }.onFailure {
+                            tmpFile.delete()
+                            throw it
+                        }
+                        considerCandidate(outFile)
+                    }
+                }
+                return@runCatching primaryFile ?: fallbackDisc
+            }
+
             var hasDiscEntry = false
             context.contentResolver.openInputStream(uri)?.use { s ->
                 ZipInputStream(s).use { zis ->
@@ -765,7 +833,18 @@ object RomRepository {
                         val cleanName = File(entry.name).name
                         if (cleanName.isBlank()) continue
                         val outFile = File(unpackDir, cleanName)
-                        FileOutputStream(outFile).use { zis.copyTo(it) }
+                        val tmpFile = File(unpackDir, "$cleanName.tmp")
+                        runCatching {
+                            FileOutputStream(tmpFile).use { zis.copyTo(it, bufferSize = 256 * 1024) }
+                            if (outFile.exists()) outFile.delete()
+                            if (!tmpFile.renameTo(outFile)) {
+                                tmpFile.copyTo(outFile, overwrite = true)
+                                tmpFile.delete()
+                            }
+                        }.onFailure {
+                            tmpFile.delete()
+                            throw it
+                        }
                         considerCandidate(outFile)
                     }
                 }
