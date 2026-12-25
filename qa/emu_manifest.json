@@ -42,29 +42,29 @@
     "internal_storage_storm_root_verified": true,
     "live_game_boot_verified": true
   },
-  "version": "1.3.13",
-  "version_code": 143,
-  "artifact_path": "F:\\STORM DREAM\\app\\build\\outputs\\apk\\release\\STORM_DREAM_1.3.13.apk",
-  "artifact_sha256": "6318022177a4c951318ffb9a697edfad62413c8b6d35dbbaa30203ecc44d2d58",
+  "version": "1.3.14",
+  "version_code": 144,
+  "artifact_path": "F:\\STORM DREAM\\Files\\STORM_DREAM_1.3.14.apk",
+  "artifact_sha256": "cc8cdad72661848055a638c8141b251aa73579d7d02eebebbbfeffbd8c743d70",
   "release_artifacts": {
     "android_apk": {
-      "path": "releases/STORM_DREAM_1.3.11.apk",
-      "sha256": "69e610de4520694ffa870698c6402526aa3c4c39bb7a7e0147c7d320df4e5b4f",
-      "size_bytes": 52031290
+      "path": "Files/STORM_DREAM_1.3.14.apk",
+      "sha256": "cc8cdad72661848055a638c8141b251aa73579d7d02eebebbbfeffbd8c743d70",
+      "size_bytes": 52936539
     },
     "windows_setup": {
-      "path": "releases/STORM_DREAM_1.3.11_Setup.exe",
-      "sha256": "72903da9e9851ad84e9333397c8f10e86a5fa74469212963d1a92cd2ff052012",
-      "size_bytes": 165402024
+      "path": "Files/STORM_DREAM_1.3.14_Setup.exe",
+      "sha256": "5499009a1df2f093d175583d5628254bbb750330be33b25c399ba8b5d1e20f7c",
+      "size_bytes": 100409320
     },
     "windows_zip": {
-      "path": "releases/STORM_DREAM_1.3.11_Windows.zip",
-      "sha256": "b01ff018b408780685712e47b77ab82f673845ee1579c22dddbb05710e464e11",
-      "size_bytes": 113310538
+      "path": "Files/STORM_DREAM_1.3.14_Portable.zip",
+      "sha256": "1a60e82ed54ddaddfaf45ea8f24fcca917d3ea75f5b517672bd991066fccb6e0",
+      "size_bytes": 47425640
     }
   },
-  "verified_at_utc": "2026-12-22T19:38:43Z",
-  "previous_version": "1.3.10",
+  "verified_at_utc": "2026-12-25T09:33:37Z",
+  "previous_version": "1.3.13",
   "platforms_verified": [
     {
       "platform": "Sega Dreamcast",

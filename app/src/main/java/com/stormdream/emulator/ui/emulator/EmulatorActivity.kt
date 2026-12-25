@@ -155,20 +155,14 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
     private var nativeHandle: Long = 0L
     private var romEntry: RomEntry? = null
     private var activeRomKey: String = ""
-    private val romFilterOverrideState = mutableIntStateOf(-1)
-    private val romAspectOverrideState = mutableIntStateOf(-1)
+    @Volatile private var romOverrides = RuntimeRomOverrides()
+    private val romOverridesState = androidx.compose.runtime.mutableStateOf(RuntimeRomOverrides())
     private var activeSystem: ConsoleSystem = ConsoleSystem.DREAMCAST
 
-    private fun refreshRomOverrides() {
-        val key = activeRomKey
-        if (key.isBlank()) {
-            romFilterOverrideState.intValue = -1
-            romAspectOverrideState.intValue = -1
-            return
-        }
-        val uiPrefs = getSharedPreferences("storm_dream_ui_prefs", MODE_PRIVATE)
-        romFilterOverrideState.intValue = uiPrefs.getInt("rom_override_filter_$key", -1)
-        romAspectOverrideState.intValue = uiPrefs.getInt("rom_override_aspect_$key", -1)
+    private fun refreshRomOverrides(rom: RomEntry? = romEntry) {
+        val loaded = RuntimeRomOverrides.load(this, rom)
+        romOverrides = loaded
+        romOverridesState.value = loaded
     }
     private var glView: GLSurfaceView? = null
     private var vkView: SurfaceView? = null
@@ -370,10 +364,13 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
             assets.open("storm_dream_lcd.glsl").bufferedReader().use { it.readText() }
         }.getOrDefault("")
 
-        // Apply active per-system RetroArch .slangp shader immediately before renderer creation
+        // Apply active per-game / per-system RetroArch .slangp shader immediately before renderer creation
         val initOverlay = DreamPrefs.getOverlayProfile(activeSystem)
         NativeCore.nativeSetRetroArchShader(
-            ShaderRepository.resolvePlayableSlangpPath(this, initOverlay.retroArchShaderPath),
+            ShaderRepository.resolvePlayableSlangpPath(
+                this,
+                romOverrides.effectiveShaderPath(initOverlay.retroArchShaderPath),
+            ),
         )
 
         refreshDisplayHz()
@@ -410,16 +407,15 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                 initOverlayForTheme.uiThemeKey.takeIf { it.isNotBlank() }?.let { Theme.fromPreference(it) }
             }
             StormWatermelonTheme(themeOverride = systemThemeOverride) {
-                val skinKey = DreamPrefs.skinStateFor(activeSystem).value
+                val romOv = romOverridesState.value
+                val skinKey = romOv.effectiveSkinKey(DreamPrefs.skinStateFor(activeSystem).value)
                 val skinDim = DreamPrefs.skinDimmingStateFor(activeSystem).intValue
-                val overlayProfile = DreamPrefs.overlayStateFor(activeSystem).value
+                val rawOverlayProfile = DreamPrefs.overlayStateFor(activeSystem).value
+                val overlayProfile = remember(rawOverlayProfile, romOv) { romOv.applyToOverlayProfile(rawOverlayProfile) }
                 val coreCfg = DreamPrefs.coreConfigState.value
                 val autoSkinBezel = DreamPrefs.autoSkinBezelOrientationState.value
-                val skinId = remember(skinKey, activeSystem, coreCfg.consoleSkinEnabled) {
-                    if (coreCfg.consoleSkinEnabled) DreamSkinId.fromKey(skinKey, activeSystem) else DreamSkinId.NONE
-                }
-                val aspectMode = romAspectOverrideState.intValue.takeIf { it >= 0 } ?: coreCfg.aspectMode
-                val effectiveOverlayFilter = romFilterOverrideState.intValue.takeIf { it >= 0 } ?: overlayProfile.shaderOverlay
+                val aspectMode = romOv.effectiveAspect(coreCfg.aspectMode)
+                val effectiveOverlayFilter = overlayProfile.shaderOverlay
                 val isVulkanActive = useVulkanState.value
 
                 LaunchedEffect(overlayProfile.retroArchShaderPath) {
@@ -455,8 +451,8 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                     val hPx = with(density) { maxHeight.toPx() }.roundToInt().coerceAtLeast(1)
                     val isLandscape = wPx > hPx
                     val activeScreenCfg = if (isLandscape) overlayProfile.landscapeScreen else overlayProfile.portraitScreen
-                    val orientationSkinId = remember(skinKey, activeSystem, coreCfg.consoleSkinEnabled, autoSkinBezel, isLandscape) {
-                        val skinOn = if (autoSkinBezel) !isLandscape else coreCfg.consoleSkinEnabled
+                    val orientationSkinId = remember(skinKey, activeSystem, coreCfg.consoleSkinEnabled, autoSkinBezel, isLandscape, romOv) {
+                        val skinOn = romOv.effectiveSkinEnabled(coreCfg.consoleSkinEnabled, autoSkinBezel, isLandscape)
                         if (skinOn) DreamSkinId.fromKey(skinKey, activeSystem) else DreamSkinId.NONE
                     }
 
@@ -528,16 +524,14 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                         modifier = Modifier.fillMaxSize(),
                         skinKeyOverride = if (effectiveSkinId != DreamSkinId.NONE) skinKey else null,
                     )
-                    val effectiveBezelStyle = if (autoSkinBezel && isLandscape) {
-                        if (overlayProfile.bezelStyle.isBlank() || overlayProfile.bezelStyle.equals("none", ignoreCase = true)) {
-                            "hardware_art"
-                        } else {
-                            overlayProfile.bezelStyle
-                        }
+                    val effectiveBezelStyle = romOv.effectiveBezelStyle(overlayProfile.bezelStyle, autoSkinBezel, isLandscape)
+                    val showBezel = if (romOv.overrides.bezelOverride.isNotEmpty()) {
+                        !effectiveBezelStyle.equals("none", ignoreCase = true)
+                    } else if (autoSkinBezel) {
+                        isLandscape
                     } else {
-                        overlayProfile.bezelStyle
+                        effectiveSkinId == DreamSkinId.NONE
                     }
-                    val showBezel = if (autoSkinBezel) isLandscape else (effectiveSkinId == DreamSkinId.NONE)
                     if (showBezel &&
                         com.stormdream.emulator.ui.emulator.skin.SystemBezelStyle.fromKey(effectiveBezelStyle) !=
                         com.stormdream.emulator.ui.emulator.skin.SystemBezelStyle.NONE
@@ -1139,7 +1133,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                 NativeCore.nativeGlesInit(shaderSource)
                 val playable = ShaderRepository.resolvePlayableSlangpPath(
                     this@EmulatorActivity,
-                    DreamPrefs.getOverlayProfile(activeSystem).retroArchShaderPath,
+                    romOverrides.effectiveShaderPath(DreamPrefs.getOverlayProfile(activeSystem).retroArchShaderPath),
                 )
                 NativeCore.nativeSetRetroArchShader(playable)
                 syncPostProcessConfig()
@@ -1157,12 +1151,13 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                 val h = nativeHandle
                 if (h == 0L) return
                 val cfg = DreamPrefs.coreConfigState.value
+                val romOv = romOverrides
                 val overlayProf = DreamPrefs.getOverlayProfile(activeSystem)
-                val displayMode = romFilterOverrideState.intValue.takeIf { it >= 0 } ?: overlayProf.shaderOverlay
+                val displayMode = romOv.effectiveFilter(overlayProf.shaderOverlay)
                 val ghosting = 0f
                 val ccStrength = if (cfg.colorCorrectionMode == NativeCore.CC_DISABLED) 0f else 1f
                 val isGray = false
-                val effectiveAspect = romAspectOverrideState.intValue.takeIf { it >= 0 } ?: cfg.aspectMode
+                val effectiveAspect = romOv.effectiveAspect(cfg.aspectMode)
                 val intScale = effectiveAspect == 1
                 coreLock.withLock {
                     NativeCore.nativeGlesRender(
@@ -1193,7 +1188,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                     activeBackendLabelState.value = "Vulkan"
                     val playable = ShaderRepository.resolvePlayableSlangpPath(
                         this@EmulatorActivity,
-                        DreamPrefs.getOverlayProfile(activeSystem).retroArchShaderPath,
+                        romOverrides.effectiveShaderPath(DreamPrefs.getOverlayProfile(activeSystem).retroArchShaderPath),
                     )
                     NativeCore.nativeSetRetroArchShader(playable)
                     syncPostProcessConfig()
@@ -1245,17 +1240,18 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
         val ch = height.coerceAtLeast(1)
         val isLand = cw > ch
         val cfg = DreamPrefs.coreConfigState.value
+        val romOv = romOverrides
         val ov = DreamPrefs.getOverlayProfile(activeSystem)
         val activeScreen = if (isLand) ov.landscapeScreen else ov.portraitScreen
-        val skinKey = DreamPrefs.getSkinKey(activeSystem)
+        val skinKey = romOv.effectiveSkinKey(DreamPrefs.getSkinKey(activeSystem))
         val autoSkinBezel = DreamPrefs.autoSkinBezelOrientationState.value
-        val skinOn = if (autoSkinBezel) !isLand else cfg.consoleSkinEnabled
+        val skinOn = romOv.effectiveSkinEnabled(cfg.consoleSkinEnabled, autoSkinBezel, isLand)
         val skinId = if (skinOn) com.stormdream.emulator.ui.emulator.skin.DreamSkinId.fromKey(skinKey, activeSystem) else com.stormdream.emulator.ui.emulator.skin.DreamSkinId.NONE
         val rect = com.stormdream.emulator.ui.emulator.skin.computeGameViewportRect(
             containerW = cw,
             containerH = ch,
             skinId = skinId,
-            aspectMode = romAspectOverrideState.intValue.takeIf { it >= 0 } ?: cfg.aspectMode,
+            aspectMode = romOv.effectiveAspect(cfg.aspectMode),
             nativeW = videoWidthState.intValue,
             nativeH = videoHeightState.intValue,
             customScreen = activeScreen,
@@ -1311,12 +1307,13 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
     private fun renderVulkanFrame() {
         if (!vulkanReady.get() || nativeHandle == 0L) return
         val cfg = DreamPrefs.coreConfigState.value
+        val romOv = romOverrides
         val overlayProf = DreamPrefs.getOverlayProfile(activeSystem)
-        val displayMode = romFilterOverrideState.intValue.takeIf { it >= 0 } ?: overlayProf.shaderOverlay
+        val displayMode = romOv.effectiveFilter(overlayProf.shaderOverlay)
         val ghosting = 0f
         val ccStrength = if (cfg.colorCorrectionMode == NativeCore.CC_DISABLED) 0f else 1f
         val isGray = false
-        val effectiveAspect = romAspectOverrideState.intValue.takeIf { it >= 0 } ?: cfg.aspectMode
+        val effectiveAspect = romOv.effectiveAspect(cfg.aspectMode)
         val intScale = effectiveAspect == 1
         var rendered = true
         vkLock.withLock {
@@ -1444,15 +1441,15 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
 
                 // Sync Hardcore gatekeeper BEFORE running any frames (never load save states or cheats in Hardcore)
                 NativeCore.setHardcoreMode(h, raActiveHardcore)
-                if (raActiveHardcore) {
+                if (raActiveHardcore || !romOverrides.effectiveCheatsEnabled()) {
                     NativeCore.nativeCheatsClear(h)
                 } else {
                     val cheats = DreamPrefs.getCheatsForRom(RomRepository.getRomStorageKey(rom))
                     applyCheatsLocked(h, cheats)
                 }
 
-                NativeCore.nativeSetAudioLatencyMs(h, DreamPrefs.coreConfigState.value.audioLatencyMs)
-                NativeCore.nativeSetAudioStereoPanorama(h, DreamPrefs.coreConfigState.value.audioStereoPanorama)
+                NativeCore.nativeSetAudioLatencyMs(h, romOverrides.effectiveAudioLatencyMs(DreamPrefs.coreConfigState.value.audioLatencyMs))
+                NativeCore.nativeSetAudioStereoPanorama(h, romOverrides.effectiveStereoPanorama(DreamPrefs.coreConfigState.value.audioStereoPanorama))
                 NativeCore.nativeAudioStart(h)
                 if (DreamPrefs.coreConfigState.value.audioMuted) {
                     NativeCore.nativeAudioPause(true)
@@ -1589,7 +1586,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
     private fun syncPostProcessConfig() {
         val cfg = DreamPrefs.coreConfigState.value
         val overlayProf = DreamPrefs.getOverlayProfile(activeSystem)
-        val effectiveFilter = romFilterOverrideState.intValue.takeIf { it >= 0 } ?: overlayProf.shaderOverlay
+        val effectiveFilter = romOverrides.effectiveFilter(overlayProf.shaderOverlay)
         val fsrMode = when (effectiveFilter) {
             NativeCore.FILTER_FSR1 -> 1
             NativeCore.FILTER_FSR3 -> 2
@@ -1861,21 +1858,24 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
 
     private fun applyCoreConfigLocked(h: Long, @Suppress("UNUSED_PARAMETER") rom: RomEntry) {
         val cfg = DreamPrefs.coreConfigState.value
+        val romOv = romOverrides
         val overlayProf = DreamPrefs.getOverlayProfile(activeSystem)
-        val effFilter = romFilterOverrideState.intValue.takeIf { it >= 0 } ?: overlayProf.shaderOverlay
+        val effFilter = romOv.effectiveFilter(overlayProf.shaderOverlay)
         val hc = raHardcoreActive.get()
         val thermalThrottle = isThermalThrottled.get()
         val effRunAhead = if (thermalThrottle) 0 else cfg.runAheadFrames
         val effRewindEnabled = if (hc) false else cfg.rewindEnabled
-                val effCompilerMode = if (cfg.enableStormCompiler) cfg.stormCompilerMode else NativeCore.COMPILER_ACCURACY
+        val effCompilerMode = romOv.effectiveCompilerMode(cfg)
+        val effResScale = romOv.effectiveResolutionScale(cfg.resolutionScale, thermalThrottle)
+        val effPerPixelAlpha = romOv.effectivePerPixelAlpha(cfg.perPixelAlpha)
 
         NativeCore.nativeSetConfig(
             h,
             effCompilerMode,
             cfg.regionMode,
-            cfg.resolutionScale.coerceIn(1, 4),
+            effResScale,
             cfg.widescreenHack,
-            cfg.perPixelAlpha,
+            effPerPixelAlpha,
             cfg.cableType,
             cfg.vmuPalette,
             cfg.enableVmuAudio,
@@ -1899,11 +1899,11 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
         )
         NativeCore.nativeSetUpscale(
             h,
-            if (thermalThrottle) 1 else cfg.resolutionScale,
+            effResScale,
             if (thermalThrottle) NativeCore.UPSCALE_NONE else cfg.upscaleMode,
         )
-        NativeCore.nativeSetAudioLatencyMs(h, cfg.audioLatencyMs)
-        NativeCore.nativeSetAudioStereoPanorama(h, cfg.audioStereoPanorama)
+        NativeCore.nativeSetAudioLatencyMs(h, romOv.effectiveAudioLatencyMs(cfg.audioLatencyMs))
+        NativeCore.nativeSetAudioStereoPanorama(h, romOv.effectiveStereoPanorama(cfg.audioStereoPanorama))
         NativeCore.nativeSetPerformance(h, if (hc) 100 else cfg.cpuOverclockPct, cfg.frameSkip)
         val wh = IntArray(2)
         val nativeFps = NativeCore.nativeGetVideoInfo(h, wh)
@@ -1932,7 +1932,10 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
             return
         }
         coreLock.withLock {
-            if (nativeHandle != 0L) applyCheatsLocked(nativeHandle, cheats)
+            if (nativeHandle != 0L) {
+                if (romOverrides.effectiveCheatsEnabled()) applyCheatsLocked(nativeHandle, cheats)
+                else NativeCore.nativeCheatsClear(nativeHandle)
+            }
         }
     }
 
@@ -2417,9 +2420,10 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
             }
             lastRaLoggedInState = isLoggedInNow
         }
+        refreshRomOverrides()
         val playableResumeShader = ShaderRepository.resolvePlayableSlangpPath(
             this,
-            DreamPrefs.getOverlayProfile(activeSystem).retroArchShaderPath,
+            romOverrides.effectiveShaderPath(DreamPrefs.getOverlayProfile(activeSystem).retroArchShaderPath),
         )
         NativeCore.nativeSetRetroArchShader(playableResumeShader)
         applyCoreConfig()
@@ -2996,8 +3000,12 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                 NativeCore.setHardcoreMode(nativeHandle, false)
                 romEntry?.let { rom ->
                     applyCoreConfigLocked(nativeHandle, rom)
-                    val cheats = DreamPrefs.getCheatsForRom(RomRepository.getRomStorageKey(rom))
-                    applyCheatsLocked(nativeHandle, cheats)
+                    if (romOverrides.effectiveCheatsEnabled()) {
+                        val cheats = DreamPrefs.getCheatsForRom(RomRepository.getRomStorageKey(rom))
+                        applyCheatsLocked(nativeHandle, cheats)
+                    } else {
+                        NativeCore.nativeCheatsClear(nativeHandle)
+                    }
                 }
                 raSessionState.value?.let { activateRaRuntimeLocked(nativeHandle, it, false) }
             }

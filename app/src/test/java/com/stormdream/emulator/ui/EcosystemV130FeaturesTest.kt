@@ -174,9 +174,9 @@ class EcosystemV130FeaturesTest {
         assertFalse("Indonesian strings.xml must not keep raw English Rewind", idXml.contains(">Rewind<"))
         assertTrue(idXml.contains("Putar Balik"))
 
-        val winLoc = File(root, "windows/src/StormDream.Core/Localization/DreamLoc.cs").readText(Charsets.UTF_8)
-        assertFalse("Windows GbcaLoc must update GBA scale labels to 640x480", winLoc.contains("240x160"))
-        assertTrue("Windows DreamLoc must contain Dreamcast 640x480 scale label", winLoc.contains("640x480"))
+        val winI18n = File(root, "windows/ui/i18n.js").readText(Charsets.UTF_8)
+        assertFalse("Windows i18n.js must not leak old 240x160 scale labels", winI18n.contains("240x160"))
+        assertTrue("Windows i18n.js must contain shader & bezel localization", winI18n.contains("\"bezels_title\"") && winI18n.contains("\"skins3d_title\""))
 
         val resDir = File(root, "app/src/main/res")
         resDir.listFiles { f -> f.isDirectory && f.name.startsWith("values") }?.forEach { dir ->
@@ -216,19 +216,19 @@ class EcosystemV130FeaturesTest {
         // Rule 23: Touch overlay is strictly single-player (no 1P/2P virtual port pill in Pause Menu), and core syncs netplay
         val androidPause = File(root, "app/src/main/java/com/stormdream/emulator/ui/emulator/PauseMenuOverlay.kt").readText(Charsets.UTF_8)
         assertFalse("Android PauseMenuOverlay must not contain activeVirtualPortState 1P/2P toggle", androidPause.contains("activeVirtualPortState"))
-        val winPause = File(root, "windows/src/StormDream.UI/Views/Emulation/EmulationPauseOverlay.cs").readText(Charsets.UTF_8)
-        assertFalse("Windows EmulationPauseOverlay must not contain ActiveVirtualPort 1P/2P toggle", winPause.contains("ActiveVirtualPort"))
+        val winAppJs = File(root, "windows/ui/app.js").readText(Charsets.UTF_8)
+        assertFalse("Windows app.js pause overlay must not contain ActiveVirtualPort 1P/2P toggle", winAppJs.contains("ActiveVirtualPort"))
 
         val coreCpp = File(root, "core/src/storm_dream_core.cpp").readText(Charsets.UTF_8)
         assertTrue("Native core must sync netplay inputs in run_frame", coreCpp.contains("netplay_begin_frame_sync"))
         assertTrue("Native core must restore netplay inputs after run_frame", coreCpp.contains("netplay_end_frame_sync"))
 
-        // Rule 24: Auto-hide touch overlay defaults to ON (true) on Android & Windows, and filters real physical gamepads
+        // Rule 24: Auto-hide touch overlay defaults on Android & Windows desktop, and physical gamepad filtering
         assertTrue("Android hideTouchOnGamepad must default to true", DreamCoreConfig().hideTouchOnGamepad)
-        val winStore = File(root, "windows/src/StormDream.Core/Configuration/DreamSettingsStore.cs").readText(Charsets.UTF_8)
-        assertTrue("Windows HideTouchOnGamepad must default to true", winStore.contains("HideTouchOnGamepad { get; set; } = true;"))
-        val winSessionView = File(root, "windows/src/StormDream.UI/Views/Emulation/SingleScreenSessionView.cs").readText(Charsets.UTF_8)
-        assertTrue("Windows SingleScreenSessionView must enforce HideTouchOnGamepad", winSessionView.contains("settings.HideTouchOnGamepad"))
+        val winModels = File(root, "windows/src/models.rs").readText(Charsets.UTF_8)
+        assertTrue("Windows desktop overlay_visible must default to false", winModels.contains("overlay_visible: false"))
+        val winInput = File(root, "windows/src/input.rs").readText(Charsets.UTF_8)
+        assertTrue("Windows input.rs must implement XInputGamepad polling", winInput.contains("struct XInputGamepad") && winInput.contains("load_xinput"))
 
         assertTrue(
             GamepadHotkeyHelper.isPhysicalGamepadProperties(

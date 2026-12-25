@@ -59,11 +59,11 @@ class Rules25To27Test {
             "ic_cat_translations.png",
         )
         val androidDir = File(root, "app/src/main/res/drawable-nodpi")
-        val windowsDir = File(root, "windows/src/StormDream.UI/Assets/Icons/Dropdowns")
         for (icon in expectedIcons) {
             assertTrue("Missing Android icon $icon", File(androidDir, icon).isFile)
-            assertTrue("Missing Windows icon $icon", File(windowsDir, icon).isFile)
         }
+        assertTrue("Missing Windows TV card asset", File(root, "windows/assets/tv_card_indian_head.png").isFile)
+        assertTrue("Missing Windows guide asset", File(root, "windows/assets/guide/01_library.png").isFile)
 
         assertEquals(R.drawable.ic_reg_all, SgwPlatformIcons.iconResForRegion("ALL"))
         assertEquals(R.drawable.ic_reg_all, SgwPlatformIcons.iconResForRegion(null))
@@ -249,14 +249,15 @@ class Rules25To27Test {
             "app/src/main/java/com/stormdream/emulator/ui/emulator/overlay/SpeedHotkeyGestureController.kt",
             "app/src/main/java/com/stormdream/emulator/ui/emulator/overlay/VirtualGamepadOverlay.kt",
             "app/src/main/java/com/stormdream/emulator/ui/emulator/EmulatorActivity.kt",
-            "windows/src/StormDream.UI/Common/StormPlatformDropdownHelper.cs",
-            "windows/src/StormDream.UI/Common/SpeedHotkeyGestureHandler.cs",
-            "windows/src/StormDream.UI/Views/Sections/CatalogView.cs",
-            "windows/src/StormDream.UI/Views/Emulation/RetroArchSkslShaderEngine.cs",
-            "windows/src/StormDream.UI/Views/Settings/SettingsView.cs",
-            "windows/src/StormDream.UI/Views/Emulation/SingleScreenSessionView.cs",
-            "windows/src/StormDream.Core/Engine/DreamEmulatorSession.cs",
-            "windows/src/StormDream.Core/Localization/DreamLoc.cs",
+            "windows/src/spec.rs",
+            "windows/src/sgw.rs",
+            "windows/src/core_abi.rs",
+            "windows/src/models.rs",
+            "windows/ui/i18n.js",
+            "windows/ui/app.js",
+            "windows/ui/shaders.js",
+            "windows/ui/viewport.js",
+            "windows/ui/index.html",
         )
         val forbidden = listOf('\u2012', '\u2013', '\u2014', '\u2015')
         for (rel in files) {
@@ -268,15 +269,18 @@ class Rules25To27Test {
             }
         }
 
-        val catalogCs = File(root, "windows/src/StormDream.UI/Views/Sections/CatalogView.cs").readText(Charsets.UTF_8)
-        assertTrue(catalogCs.contains("_sourceDropdown"))
-        assertTrue(catalogCs.contains("_regionDropdown"))
-        assertTrue(catalogCs.contains("GetRegionIconFile"))
-        assertTrue(catalogCs.contains("GetSourceTeamIconFile"))
+        val winSpec = File(root, "windows/src/spec.rs").readText(Charsets.UTF_8)
+        assertTrue(winSpec.contains("SGW_SLUG: &str = \"STORM_DREAM\""))
 
-        val sessionCs = File(root, "windows/src/StormDream.UI/Views/Emulation/SingleScreenSessionView.cs").readText(Charsets.UTF_8)
-        assertTrue(sessionCs.contains("SpeedHotkeyGestureHandler"))
-        assertTrue(sessionCs.contains("OpenSpeedRadialWheel"))
+        val winAppJs = File(root, "windows/ui/app.js").readText(Charsets.UTF_8)
+        assertTrue(winAppJs.contains("sgwPlatform") && winAppJs.contains("sgwLang") && winAppJs.contains("renderSgwView"))
+        assertTrue(winAppJs.contains("hk_rewind") && winAppJs.contains("hk_ff"))
+
+        val winShadersJs = File(root, "windows/ui/shaders.js").readText(Charsets.UTF_8)
+        assertTrue(winShadersJs.contains("FRAG_PROGRAMS") && winShadersJs.contains("sharp_bilinear"))
+
+        val winCoreAbi = File(root, "windows/src/core_abi.rs").readText(Charsets.UTF_8)
+        assertTrue(winCoreAbi.contains("pub fn rewind_step(") && winCoreAbi.contains("pub fn set_fast_forward("))
 
         val emuKt = File(root, "app/src/main/java/com/stormdream/emulator/ui/emulator/EmulatorActivity.kt").readText(Charsets.UTF_8)
         assertNotNull(emuKt)

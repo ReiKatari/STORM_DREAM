@@ -147,16 +147,19 @@ fun RomConfigTab(
     onSendSaveFile: () -> Unit,
     onImportSaveFile: () -> Unit,
     onResetPlayStats: () -> Unit,
+    onOpenCheatsTab: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = watermelon
     val context = LocalContext.current
     val cfg = DreamPrefs.coreConfigState.value
     val romKey = remember(rom.uriString) { RomRepository.getRomStorageKey(rom) }
-    val romUiPrefs = remember(context) { context.getSharedPreferences("storm_dream_ui_prefs", Context.MODE_PRIVATE) }
+    val romUiPrefs = remember(context) { context.getSharedPreferences(StormPerGamePrefs.PREFS_NAME, Context.MODE_PRIVATE) }
 
-    var romFilterOverride by remember(romKey) { mutableIntStateOf(romUiPrefs.getInt("rom_override_filter_$romKey", -1)) }
-    var romAspectOverride by remember(romKey) { mutableIntStateOf(romUiPrefs.getInt("rom_override_aspect_$romKey", -1)) }
+    var romFilterOverride by remember(romKey) { mutableIntStateOf(romUiPrefs.getInt("${StormPerGamePrefs.KEY_FILTER}$romKey", -1)) }
+    var romAspectOverride by remember(romKey) { mutableIntStateOf(romUiPrefs.getInt("${StormPerGamePrefs.KEY_ASPECT}$romKey", -1)) }
+    var overrides by remember(romKey) { mutableStateOf(StormPerGamePrefs.load(romUiPrefs, romKey, rom.coreOverride)) }
+    var activeUnifiedDialog by remember { mutableStateOf<String?>(null) }
     var selectedCategory by remember { mutableStateOf(RomConfigCategory.ALL) }
 
     var showRenameDialog by remember { mutableStateOf(false) }
@@ -214,12 +217,7 @@ fun RomConfigTab(
         stringResource(aspectOptions.firstOrNull { it.first == romAspectOverride }?.second ?: globalAspectRes)
     }
 
-    val activeOverridesCount = listOf(
-        rom.customName.isNotBlank(),
-        rom.softPatchUri.isNotBlank(),
-        romFilterOverride != -1,
-        romAspectOverride != -1,
-    ).count { it }
+    val activeOverridesCount = overrides.countActive(rom, romFilterOverride, romAspectOverride)
 
     val showSystem = selectedCategory == RomConfigCategory.ALL || selectedCategory == RomConfigCategory.SYSTEM
     val showVideo = selectedCategory == RomConfigCategory.ALL || selectedCategory == RomConfigCategory.VIDEO
@@ -361,6 +359,7 @@ fun RomConfigTab(
                 }
             }
 
+            StormPerGameUnifiedCoreCompilerSection(cfg = cfg, overrides = overrides, onOpenDialog = { activeUnifiedDialog = it })
             if (!rom.isCloudSgw) {
                 ConfigSection(title = stringResource(R.string.rom_config_section_system)) {
                     ConfigRow(
@@ -401,6 +400,7 @@ fun RomConfigTab(
                     hintText = stringResource(R.string.vid_aspect_orig_desc),
                     onClick = { showAspectDialog = true },
                 )
+                StormPerGameUnifiedVideoExtraRows(cfg = cfg, rom = rom, overrides = overrides, onOpenDialog = { activeUnifiedDialog = it })
             }
         }
 
@@ -426,6 +426,7 @@ fun RomConfigTab(
                     showDivider = true,
                     onClick = { showBezelPicker = true },
                 )
+                StormPerGameUnifiedBezelSkinRows(rom = rom, overrides = overrides, onOpenDialog = { activeUnifiedDialog = it })
                 ConfigRow(
                     title = stringResource(R.string.ctrl_overlay_fmt, rom.consoleSystem.label),
                     value = stringResource(R.string.overlay_subtitle),
@@ -436,6 +437,11 @@ fun RomConfigTab(
         }
 
         if (showAudio) {
+            StormPerGameUnifiedAudioControlsCheatsSections(
+                cfg = cfg, rom = rom, romKey = romKey, romUiPrefs = romUiPrefs,
+                overrides = overrides, onUpdateOverrides = { overrides = it },
+                onOpenDialog = { activeUnifiedDialog = it }, onOpenCheatsTab = onOpenCheatsTab,
+            )
             ConfigSection(title = stringResource(R.string.rom_config_section_saves)) {
                 ConfigRow(
                     title = stringResource(R.string.rom_action_send_save_file),
@@ -459,10 +465,10 @@ fun RomConfigTab(
         }
 
         if (activeOverridesCount > 0 || selectedCategory == RomConfigCategory.ALL) {
-            ConfigSection(title = stringResource(R.string.reset)) {
+            ConfigSection(title = stringResource(R.string.pg_reset_to_global)) {
                 ConfigRow(
                     title = stringResource(R.string.rom_config_reset_all),
-                    value = stringResource(R.string.reset),
+                    value = stringResource(R.string.pg_reset_to_global),
                     enabled = activeOverridesCount > 0,
                     showDivider = false,
                     hintText = stringResource(R.string.rom_config_reset_all_confirm),
@@ -674,10 +680,8 @@ fun RomConfigTab(
                 if (rom.softPatchUri.isNotBlank()) onClearSoftPatch()
                 romFilterOverride = -1
                 romAspectOverride = -1
-                romUiPrefs.edit()
-                    .remove("rom_override_filter_$romKey")
-                    .remove("rom_override_aspect_$romKey")
-                    .apply()
+                overrides = PerGameOverridesState()
+                StormPerGamePrefs.clearAll(romUiPrefs, romKey)
                 showResetConfigDialog = false
             },
             title = stringResource(R.string.rom_config_reset_all),
@@ -689,6 +693,12 @@ fun RomConfigTab(
             confirmColor = colors.red,
         )
     }
+
+    StormPerGameUnifiedDialogsHost(
+        activeDialogName = activeUnifiedDialog, cfg = cfg, rom = rom, romKey = romKey,
+        romUiPrefs = romUiPrefs, overrides = overrides, onUpdateOverrides = { overrides = it },
+        onSetCoreOverride = onSetCoreOverride, onDismiss = { activeUnifiedDialog = null },
+    )
 }
 
 @Composable
@@ -1592,7 +1602,7 @@ fun RomOfflineAchievementsTab(
 }
 
 @Composable
-private fun ConfigSection(
+internal fun ConfigSection(
     title: String? = null,
     modifier: Modifier = Modifier,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
@@ -1608,7 +1618,7 @@ private fun ConfigSection(
 }
 
 @Composable
-private fun ConfigRow(
+internal fun ConfigRow(
     title: String,
     value: String,
     enabled: Boolean = true,
@@ -1668,7 +1678,7 @@ private fun ConfigRow(
 }
 
 @Composable
-private fun ConfigToggleRow(
+internal fun ConfigToggleRow(
     title: String,
     subtitle: String? = null,
     isOn: Boolean,
