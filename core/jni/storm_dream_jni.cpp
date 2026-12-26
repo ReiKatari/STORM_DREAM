@@ -14,6 +14,8 @@
 #include <string>
 #include <vector>
 
+namespace storm { std::string vk_last_driver_info(); }
+
 namespace storm {
 bool android_audio_start(StormDreamContext* ctx);
 void android_audio_stop();
@@ -687,8 +689,8 @@ Java_ru_stormgames_dream_NativeCore_nativeGetVulkanDeviceName(JNIEnv* env, jclas
 JNIEXPORT jstring JNICALL
 Java_ru_stormgames_dream_NativeCore_nativeGetVulkanInfo(JNIEnv* env, jclass) {
     std::string dev, dev_ver, inst_ver;
-    if (!storm::vk_probe_info(dev, dev_ver, inst_ver)) return safe_new_string_utf(env, "||");
-    std::string out = dev + "|" + dev_ver + "|" + inst_ver;
+    if (!storm::vk_probe_info(dev, dev_ver, inst_ver)) return safe_new_string_utf(env, "|||");
+    std::string out = dev + "|" + dev_ver + "|" + inst_ver + "|" + storm::vk_last_driver_info();
     return safe_new_string_utf(env, out.c_str());
 }
 
@@ -701,9 +703,9 @@ Java_ru_stormgames_dream_NativeCore_nativeGetVulkanInfoWithDriver(
                               jstring_to_std(env, customDriverPath),
                               jstring_to_std(env, nativeLibDir),
                               jstring_to_std(env, tmpDir))) {
-        return safe_new_string_utf(env, "||");
+        return safe_new_string_utf(env, "|||");
     }
-    std::string out = dev + "|" + dev_ver + "|" + inst_ver;
+    std::string out = dev + "|" + dev_ver + "|" + inst_ver + "|" + storm::vk_last_driver_info();
     return safe_new_string_utf(env, out.c_str());
 }
 

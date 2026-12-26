@@ -20,7 +20,7 @@ extern "C" {
   #define STORM_DREAM_API __attribute__((visibility("default")))
 #endif
 
-#define STORM_DREAM_VERSION_STRING "1.3.14"
+#define STORM_DREAM_VERSION_STRING "1.3.15"
 #define STORM_DREAM_CORE_VERSION   "1.3.13"
 #define STORM_CORE_BRAND_NAME      "STORM CORE"
 #define STORM_COMPILER_BRAND_NAME  "STORM COMPILER"

@@ -424,13 +424,13 @@ bool StormHwGlHost::read_framebuffer_rgba(uint32_t width, uint32_t height, std::
 #endif
 
     if (flip_y && height > 1) {
-        std::vector<uint32_t> row_tmp(width);
+        if (row_tmp_.size() < width) row_tmp_.resize(width);
         for (uint32_t y = 0; y < height / 2; ++y) {
             uint32_t* top = out_rgba.data() + static_cast<size_t>(y) * width;
             uint32_t* bot = out_rgba.data() + static_cast<size_t>(height - 1 - y) * width;
-            std::memcpy(row_tmp.data(), top, static_cast<size_t>(width) * sizeof(uint32_t));
+            std::memcpy(row_tmp_.data(), top, static_cast<size_t>(width) * sizeof(uint32_t));
             std::memcpy(top, bot, static_cast<size_t>(width) * sizeof(uint32_t));
-            std::memcpy(bot, row_tmp.data(), static_cast<size_t>(width) * sizeof(uint32_t));
+            std::memcpy(bot, row_tmp_.data(), static_cast<size_t>(width) * sizeof(uint32_t));
         }
     }
     return true;

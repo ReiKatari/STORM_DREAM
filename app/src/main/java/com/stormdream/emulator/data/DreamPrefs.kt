@@ -428,7 +428,7 @@ object DreamPrefs {
             prefs.edit()
                 .putString("core_config_json", json.encodeToString(next))
                 .putBoolean("sgw_direct_play_enabled", next.sgwDirectPlayEnabled)
-                .apply()
+                .commit()
         }
         prefsRevisionState.intValue++
     }
