@@ -81,9 +81,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material.icons.filled.Devices
 import com.stormdream.emulator.ui.common.isSoftwareKeyboardVisible
 import com.stormdream.emulator.ui.emulator.skin.UnifiedSkinBezelDialog
 import com.stormdream.emulator.ui.theme.StormTvCalibrationBackgroundLayer
@@ -419,6 +416,7 @@ private enum class SettingsChoiceKind {
     CONSOLE_REGION,
     FRAME_SKIP,
     RUN_AHEAD,
+    FAST_FORWARD_SPEED,
     REWIND_SPEED,
     RESOLUTION_SCALE,
     ASPECT_MODE,
@@ -2055,6 +2053,16 @@ StormDsSwitchPreferenceCard(
     checked = cfg.screenViewLocked,
     onCheckedChange = { c -> DreamPrefs.updateCoreConfig { it.copy(screenViewLocked = c) } },
 )
+val ffSpeedLabel = when {
+    cfg.fastForwardMultiplier <= 0f || cfg.fastForwardMultiplier >= 10f -> stringResource(R.string.ff_speed_unlimited)
+    cfg.fastForwardMultiplier < 0.75f -> "0.5x"
+    else -> "${cfg.fastForwardMultiplier.roundToInt()}x"
+}
+StormDsPreferenceCard(
+    title = stringResource(R.string.pause_fast_forward),
+    summary = ffSpeedLabel,
+    onClick = { onOpenChoice(SettingsChoiceKind.FAST_FORWARD_SPEED) },
+)
 StormDsSwitchPreferenceCard(
     title = stringResource(R.string.ff_mode_hold_title),
     summary = stringResource(R.string.ff_mode_hold_sub),
@@ -2621,6 +2629,27 @@ private fun SettingsChoiceDialogHost(
             selectedIndex = selIdx,
             onSelect = { idx ->
                 DreamPrefs.updateCoreConfig { it.copy(runAheadFrames = values.getOrElse(idx) { 0 }) }
+            },
+            onDismiss = onDismiss,
+        )
+    }
+
+    if (kind == SettingsChoiceKind.FAST_FORWARD_SPEED) {
+        val speeds = com.stormdream.emulator.ui.emulator.overlay.STORM_FF_SPEED_PRESETS
+        val unlimitedLabel = stringResource(R.string.ff_speed_unlimited)
+        val selIdx = com.stormdream.emulator.ui.emulator.overlay.findClosestFastForwardPresetIndex(cfg.fastForwardMultiplier)
+        val opts = speeds.map { sp ->
+            StormChoiceOption(title = com.stormdream.emulator.ui.emulator.overlay.formatFastForwardSpeedLabel(sp, unlimitedLabel))
+        }
+        StormSettingsChoiceDialog(
+            title = stringResource(R.string.pause_fast_forward),
+            subtitle = opts[selIdx].title,
+            icon = Icons.Filled.Speed,
+            options = opts,
+            selectedIndex = selIdx,
+            onSelect = { idx ->
+                val chosen = speeds.getOrElse(idx) { 2.0f }
+                DreamPrefs.updateCoreConfig { it.copy(fastForwardMultiplier = chosen) }
             },
             onDismiss = onDismiss,
         )

@@ -211,6 +211,8 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
     }
 
     private val isRunning = AtomicBoolean(false)
+    private var lastPeriodicSaveMs = 0L
+    private val autoSavedOnExit = AtomicBoolean(false)
     private val fastForward = AtomicBoolean(false)
     private val fastForwardActiveState = androidx.compose.runtime.mutableStateOf(false)
     private val touchKeyMask = AtomicInteger(0)
@@ -486,6 +488,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                             safeTopPx = vpSafeT,
                             safeRightPx = vpSafeR,
                             safeBottomPx = vpSafeB,
+                            system = activeSystem,
                         )
                     }
 
@@ -1034,6 +1037,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                                 setPaused(false)
                             },
                             onExit = {
+                                performAutoSaveIfConfigured(force = true)
                                 flushSram()
                                 finish()
                             },
@@ -1280,6 +1284,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
             nativeW = videoWidthState.intValue,
             nativeH = videoHeightState.intValue,
             customScreen = activeScreen,
+            system = activeSystem,
         )
         glVpX = kotlin.math.round(rect.left).toInt()
         glVpY = kotlin.math.round(ch - rect.bottom).toInt().coerceAtLeast(0)
@@ -1478,6 +1483,17 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                 NativeCore.nativeAudioStart(h)
                 if (DreamPrefs.coreConfigState.value.audioMuted) {
                     NativeCore.nativeAudioPause(true)
+                }
+                val bootCfg = DreamPrefs.coreConfigState.value
+                lastPeriodicSaveMs = System.currentTimeMillis()
+                autoSavedOnExit.set(false)
+                if (bootCfg.autoLoadOnStart && !raActiveHardcore) {
+                    val autoFile = RomRepository.getStateFile(this@EmulatorActivity, rom, 0)
+                    if (autoFile.exists() && autoFile.length() > 0L) {
+                        if (NativeCore.nativeLoadStateFile(h, autoFile.absolutePath) == 0) {
+                            requestVideoRender()
+                        }
+                    }
                 }
             }
 
@@ -1684,17 +1700,22 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
 
                 val ff = fastForward.get()
                 val cfg = DreamPrefs.coreConfigState.value
-                val mult = if (ff) {
-                    val fm = cfg.fastForwardMultiplier
-                    if (fm <= 0f || fm >= 10f) 8 else {
-                        ffStepAccum += fm.coerceIn(1.5f, 8.0f)
-                        val s = ffStepAccum.toInt().coerceIn(1, 8)
+                val fm = cfg.fastForwardMultiplier
+                val ffIsMax = ff && (fm <= 0f || fm >= 10f)
+                val ffIsSlow = ff && !ffIsMax && fm < 0.75f
+                val mult = when {
+                    ffIsMax -> 8
+                    ffIsSlow -> 1
+                    ff -> {
+                        ffStepAccum += fm.coerceIn(1.0f, 6.0f)
+                        val s = ffStepAccum.toInt().coerceIn(1, 6)
                         ffStepAccum -= s.toFloat()
-                        s
+                        s.coerceAtLeast(1)
                     }
-                } else {
-                    ffStepAccum = 0f
-                    1
+                    else -> {
+                        ffStepAccum = 0f
+                        1
+                    }
                 }
                 var rumble = 0f
                 val isRewindingHeld = rewindHeld.get() && !raHardcoreActive.get()
@@ -1766,7 +1787,12 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                     NativeCore.nativeAudioPause(shouldMuteAudio())
                 }
 
-                val effFfMult = if (ff) mult.toFloat() else 1.0f
+                val effFfMult = when {
+                    ffIsMax -> 16.0f
+                    ffIsSlow || slowMotionActive.get() -> 0.5f
+                    ff -> fm.coerceIn(1.0f, 6.0f)
+                    else -> 1.0f
+                }
                 if (effFfMult != lastFastForwardMult) {
                     lastFastForwardMult = effFfMult
                     coreLock.withLock {
@@ -1843,10 +1869,11 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                 }
                 if (frameCounter % 300 == 0) {
                     flushSramIfDirty()
+                    performAutoSaveIfConfigured(force = false)
                 }
 
-                val stepDurationNs = if (slowMotionActive.get()) targetFrameDurationNs * 2L else targetFrameDurationNs
-                if (!ff) {
+                val stepDurationNs = if (slowMotionActive.get() || ffIsSlow) targetFrameDurationNs * 2L else targetFrameDurationNs
+                if (!ffIsMax) {
                     nextTickNs += stepDurationNs
                     val remainingBefore = nextTickNs - System.nanoTime()
                     if (remainingBefore < -stepDurationNs * 4) {
@@ -2164,6 +2191,27 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
         return isPaused.get() || cfg.audioMuted || rewindHeld.get() || (fastForward.get() && cfg.muteAudioOnFastForward)
     }
 
+    private fun performAutoSaveIfConfigured(force: Boolean) {
+        val rom = romEntry ?: return
+        if (nativeHandle == 0L || raHardcoreActive.get()) return
+        val cfg = DreamPrefs.coreConfigState.value
+        val now = System.currentTimeMillis()
+        val shouldSave = if (force) {
+            cfg.autoSaveOnExit && autoSavedOnExit.compareAndSet(false, true)
+        } else {
+            val min = cfg.periodicAutoSaveMin
+            min > 0 && (now - lastPeriodicSaveMs) >= min * 60_000L
+        }
+        if (!shouldSave) return
+        val autoFile = RomRepository.getStateFile(this, rom, 0)
+        coreLock.withLock {
+            if (nativeHandle != 0L) {
+                NativeCore.nativeSaveStateFile(nativeHandle, autoFile.absolutePath)
+                lastPeriodicSaveMs = now
+            }
+        }
+    }
+
     private fun applyFastForwardState(enabled: Boolean): Float {
         if (enabled && rewindHeld.get()) {
             applyRewindState(false, silent = true)
@@ -2172,8 +2220,13 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
         fastForwardActiveState.value = enabled
         val cfg = DreamPrefs.coreConfigState.value
         val rawMult = if (enabled) cfg.fastForwardMultiplier else 1.0f
-        val mult = if (raHardcoreActive.get()) rawMult.coerceAtLeast(1.0f) else rawMult
-        val nativeMult = if (enabled) mult.roundToInt().coerceIn(2, 8).toFloat() else 1.0f
+        val mult = if (raHardcoreActive.get() && rawMult in 0.01f..0.99f) 1.0f else rawMult
+        val nativeMult = when {
+            !enabled -> 1.0f
+            mult <= 0f || mult >= 10.0f -> 16.0f
+            mult < 0.75f -> 0.5f
+            else -> mult.coerceIn(1.0f, 6.0f)
+        }
         coreLock.withLock {
             if (nativeHandle != 0L) NativeCore.nativeSetFastForward(nativeHandle, nativeMult)
         }
@@ -2475,6 +2528,9 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
         sensorKeyMask.set(0)
         pushCombinedKeys()
         NativeCore.nativeAudioPause(true)
+        if (isFinishing) {
+            performAutoSaveIfConfigured(force = true)
+        }
         flushSram()
         sensorManager?.unregisterListener(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -2489,6 +2545,7 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
     }
 
     override fun onDestroy() {
+        performAutoSaveIfConfigured(force = true)
         shakeReleaseJob?.cancel()
         sensorKeyMask.set(0)
         isRunning.set(false)
@@ -2499,8 +2556,9 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
         thread?.interrupt()
         val handleToDestroy = nativeHandle
         nativeHandle = 0L
-        // Perform thread join + SRAM flush + EGL/libretro nativeDestroy on a dedicated worker thread
-        // (NEVER call eglMakeCurrent/libretro deinit on Android's Main UI thread - prevents exit crash/ANR!)
+        val vkDestroyed = AtomicBoolean(false)
+        // Perform thread join + SRAM flush + GPU/core teardown strictly sequentially off the Main UI thread
+        // so vkDestroy / glesDestroy never race against in-flight emulation rendering.
         Thread({
             runCatching { thread?.join(6000L) }
             runCatching { flushSram() }
@@ -2509,10 +2567,12 @@ class EmulatorActivity : AppCompatActivity(), SensorEventListener {
                     runCatching { NativeCore.nativeDestroy(handleToDestroy) }
                 }
             }
+            if (vkDestroyed.compareAndSet(false, true)) {
+                vulkanReady.set(false)
+                vkLock.withLock { runCatching { NativeCore.nativeVkDestroy() } }
+                glView?.queueEvent { runCatching { NativeCore.nativeGlesDestroy() } }
+            }
         }, "StormCoreTeardown").start()
-        vulkanReady.set(false)
-        vkLock.withLock { NativeCore.nativeVkDestroy() }
-        glView?.queueEvent { NativeCore.nativeGlesDestroy() }
         RetroAchievementsClient.currentCoreName = null
         com.stormdream.emulator.netplay.StormNetplaySessionHub.stopRelaySession()
         activityScope.cancel()

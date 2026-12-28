@@ -22,6 +22,7 @@ void android_audio_stop();
 void android_audio_pause(bool paused);
 void android_audio_set_latency_ms(int latency_ms);
 void android_audio_set_stereo_panorama(int level_0_to_12);
+void android_audio_poll_xrun();
 
 bool gles_init(const std::string& shader_source);
 void gles_resize(int w, int h);
@@ -368,6 +369,7 @@ Java_ru_stormgames_dream_NativeCore_nativeSetJvsService(JNIEnv*, jclass, jlong h
 
 JNIEXPORT jint JNICALL
 Java_ru_stormgames_dream_NativeCore_nativeRunFrame(JNIEnv*, jclass, jlong handle) {
+    storm::android_audio_poll_xrun();
     static thread_local uint32_t applied_gen = 0;
     uint32_t cur_gen = g_thread_policy_gen.load(std::memory_order_relaxed);
     if (applied_gen != cur_gen) {
@@ -987,13 +989,19 @@ Java_ru_stormgames_dream_NativeCore_raDeserializeProgress(JNIEnv* env, jclass, j
 static jobjectArray make_url_post_pair(JNIEnv* env, int rc, const char* url, const char* post) {
     if (rc != 0) return nullptr;
     jclass strCls = env->FindClass("java/lang/String");
-    if (!strCls) return nullptr;
+    if (!strCls || env->ExceptionCheck()) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        return nullptr;
+    }
     jobjectArray arr = env->NewObjectArray(2, strCls, nullptr);
-    if (!arr) return nullptr;
+    if (!arr || env->ExceptionCheck()) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        return nullptr;
+    }
     jstring jurl = safe_new_string_utf(env, url);
     jstring jpost = safe_new_string_utf(env, post);
-    env->SetObjectArrayElement(arr, 0, jurl);
-    env->SetObjectArrayElement(arr, 1, jpost);
+    if (jurl) { env->SetObjectArrayElement(arr, 0, jurl); env->DeleteLocalRef(jurl); }
+    if (jpost) { env->SetObjectArrayElement(arr, 1, jpost); env->DeleteLocalRef(jpost); }
     return arr;
 }
 
@@ -1131,8 +1139,12 @@ JNIEXPORT jint JNICALL
 Java_ru_stormgames_dream_NativeCore_nativeNetplayStartInternet(JNIEnv* env, jclass cls, jlong handle, jint mode, jstring roomCode, jint playerSlot, jstring gameTitle) {
     auto* ctx = reinterpret_cast<StormDreamContext*>(handle);
     if (!g_netplay_jvm) env->GetJavaVM(&g_netplay_jvm);
-    if (!g_netplay_native_core_cls) {
+    if (!g_netplay_native_core_cls && cls) {
         g_netplay_native_core_cls = reinterpret_cast<jclass>(env->NewGlobalRef(cls));
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+            g_netplay_native_core_cls = nullptr;
+        }
     }
     if (!g_netplay_relay_send_mid && g_netplay_native_core_cls) {
         g_netplay_relay_send_mid = env->GetStaticMethodID(g_netplay_native_core_cls, "onNativeNetplayRelaySend", "(IIII[B)V");
@@ -1153,14 +1165,27 @@ JNIEXPORT jobjectArray JNICALL
 Java_ru_stormgames_dream_NativeCore_nativeNetplayDiscoverLan(JNIEnv* env, jclass, jint timeoutMs) {
     StormNetplayLanRoom rooms[16]{};
     int n = storm_dream_netplay_discover_lan(rooms, 16, static_cast<int>(timeoutMs));
+    if (n < 0) n = 0;
     jclass strCls = env->FindClass("java/lang/String");
-    jobjectArray arr = env->NewObjectArray(n > 0 ? n : 0, strCls, nullptr);
+    if (!strCls || env->ExceptionCheck()) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        return nullptr;
+    }
+    jobjectArray arr = env->NewObjectArray(n, strCls, nullptr);
+    if (!arr || env->ExceptionCheck()) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        return nullptr;
+    }
     for (int i = 0; i < n; ++i) {
         char line[512]{};
         std::snprintf(line, sizeof(line), "%s|%u|%s|%s|%s|%d",
                       rooms[i].host_ip, static_cast<unsigned>(rooms[i].port),
                       rooms[i].room_name, rooms[i].emulator, rooms[i].game_title, rooms[i].player_count);
-        env->SetObjectArrayElement(arr, i, safe_new_string_utf(env, line));
+        jstring js = safe_new_string_utf(env, line);
+        if (js) {
+            env->SetObjectArrayElement(arr, i, js);
+            env->DeleteLocalRef(js);
+        }
     }
     return arr;
 }
@@ -1173,7 +1198,10 @@ Java_ru_stormgames_dream_NativeCore_nativeNetplayPushRelayPacket(JNIEnv* env, jc
     jsize len = 0;
     if (payload) {
         len = env->GetArrayLength(payload);
-        if (len > 0) ptr = env->GetByteArrayElements(payload, nullptr);
+        if (len > 0) {
+            ptr = env->GetByteArrayElements(payload, nullptr);
+            if (!ptr) return -1;
+        }
     }
     int rc = storm_dream_netplay_push_relay_packet(ctx, static_cast<uint32_t>(frame), static_cast<uint16_t>(channel),
                                              static_cast<uint8_t>(playerSlot), static_cast<uint8_t>(flags),

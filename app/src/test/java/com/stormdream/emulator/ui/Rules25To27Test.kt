@@ -143,7 +143,7 @@ class Rules25To27Test {
     fun rule27_unifiedSpeedHotkeyGesturesTapHoldAndDoubleTap() {
         assertEquals(260L, SPEED_HOTKEY_HOLD_THRESHOLD_MS)
         assertEquals(450L, SPEED_HOTKEY_DOUBLE_TAP_WINDOW_MS)
-        assertEquals(listOf(1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f), STORM_FF_SPEED_PRESETS)
+        assertEquals(listOf(0.5f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 16.0f), STORM_FF_SPEED_PRESETS)
         assertEquals(listOf(0.5f, 1.0f, 2.0f, 3.0f, 4.0f), STORM_REWIND_SPEED_PRESETS)
 
         val ctrl = SpeedHotkeyGestureController()
@@ -274,7 +274,7 @@ class Rules25To27Test {
 
         val winAppJs = File(root, "windows/ui/app.js").readText(Charsets.UTF_8)
         assertTrue(winAppJs.contains("sgwPlatform") && winAppJs.contains("sgwLang") && winAppJs.contains("renderSgwView"))
-        assertTrue(winAppJs.contains("hk_rewind") && winAppJs.contains("hk_ff"))
+        assertTrue(winAppJs.contains("hk_rewind") && (winAppJs.contains("hk_ff") || winAppJs.contains("hk_speed_cycle")))
 
         val winShadersJs = File(root, "windows/ui/shaders.js").readText(Charsets.UTF_8)
         assertTrue(winShadersJs.contains("FRAG_PROGRAMS") && winShadersJs.contains("sharp_bilinear"))

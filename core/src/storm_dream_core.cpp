@@ -1927,7 +1927,7 @@ STORM_DREAM_API int storm_dream_run_frame(StormDreamContext* ctx) {
 
 STORM_DREAM_API void storm_dream_set_fast_forward(StormDreamContext* ctx, float mult) {
     if (!ctx) return;
-    float clamped = std::clamp(mult, 1.0f, 8.0f);
+    float clamped = (!std::isfinite(mult) || mult <= 0.0f) ? 16.0f : std::clamp(mult, 0.25f, 16.0f);
     ctx->fast_forward.store(clamped, std::memory_order_release);
     ctx->audio_dsp.set_fast_forward_mult(clamped);
 }

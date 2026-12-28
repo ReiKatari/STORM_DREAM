@@ -88,7 +88,7 @@ fun ConsoleBezelOverlayView(
 
         var composedBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
 
-        LaunchedEffect(loaded, system, style, wInt, hInt, screenRect) {
+        LaunchedEffect(loaded, system, style, wInt, hInt, screenRect, dimFactor) {
             if (!loaded.ready) return@LaunchedEffect
             if (composedBitmap != null) delay(45L)
             val built = withContext(Dispatchers.Default) {
@@ -101,6 +101,7 @@ fun ConsoleBezelOverlayView(
                     }
                     scope.draw(density, layoutDirection, canvas, Size(wInt.toFloat(), hInt.toFloat())) {
                         clipPath(holePath, clipOp = ClipOp.Difference) {
+                            drawRect(color = Color.Black, size = Size(wInt.toFloat(), hInt.toFloat()))
                             val srcBmp = loaded.lease?.imageBitmap
                             if (srcBmp != null) {
                                 drawStudioImageBezelFrame(
@@ -113,6 +114,9 @@ fun ConsoleBezelOverlayView(
                             } else {
                                 val fallback = if (style == SystemBezelStyle.CUSTOM) SystemBezelStyle.HARDWARE_ART else style
                                 drawProceduralBezelArtwork(system, fallback, screenRect, wInt.toFloat(), hInt.toFloat())
+                            }
+                            if (dimFactor < 0.999f) {
+                                drawRect(color = Color.Black.copy(alpha = (1f - dimFactor).coerceIn(0f, 0.75f)), size = Size(wInt.toFloat(), hInt.toFloat()))
                             }
                             drawBezelInnerFrame(screenRect)
                         }
@@ -130,7 +134,6 @@ fun ConsoleBezelOverlayView(
                 drawImage(
                     image = activeBmp,
                     dstSize = IntSize(size.width.roundToInt().coerceAtLeast(1), size.height.roundToInt().coerceAtLeast(1)),
-                    alpha = dimFactor,
                 )
             }
         }

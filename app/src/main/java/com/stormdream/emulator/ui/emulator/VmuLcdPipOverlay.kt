@@ -33,11 +33,13 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.stormdream.emulator.R
 import com.stormdream.emulator.ui.theme.WatermelonMono
 import kotlin.math.roundToInt
 
@@ -80,7 +82,7 @@ fun VmuLcdPipOverlay(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Visibility,
-                        contentDescription = "Show VMU",
+                        contentDescription = stringResource(R.string.dream_show_vmu_pip),
                         tint = Color(0xFF34D399),
                         modifier = Modifier.size(12.dp),
                     )
@@ -177,7 +179,7 @@ fun VmuLcdPipOverlay(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Close,
-                        contentDescription = "Hide VMU",
+                        contentDescription = stringResource(R.string.close),
                         tint = Color(0xFFA7F3D0),
                         modifier = Modifier.size(10.dp),
                     )

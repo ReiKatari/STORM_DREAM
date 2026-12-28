@@ -272,12 +272,18 @@ fun computeGameViewportRect(
     safeTopPx: Float = 0f,
     safeRightPx: Float = 0f,
     safeBottomPx: Float = 0f,
+    system: ConsoleSystem = skinId.system ?: ConsoleSystem.DREAMCAST,
 ): Rect {
     val rotated = customScreen != null && (customScreen.rotationDeg == 90 || customScreen.rotationDeg == 270)
     val srcW = (if (rotated) nativeH else nativeW).coerceAtLeast(64).toFloat()
     val srcH = (if (rotated) nativeW else nativeH).coerceAtLeast(64).toFloat()
-    // Authentic NES 4:3 DAR when aspectMode == 0
-    val srcAspect = if ((customScreen?.aspectMode ?: aspectMode) == 0) (4f / 3f) else (srcW / srcH)
+    // Standalone VMU renders at 3:2 (48x32 -> 480x320); Dreamcast/Arcade platforms render at 4:3 DAR
+    val dar = if (system == ConsoleSystem.VMU) (3f / 2f) else (4f / 3f)
+    val srcAspect = if ((customScreen?.aspectMode ?: aspectMode) == 0) {
+        if (rotated) (1f / dar) else dar
+    } else {
+        srcW / srcH
+    }
     val cw = (containerW.toFloat() - safeLeftPx - safeRightPx).coerceAtLeast(64f)
     val ch = (containerH.toFloat() - safeTopPx - safeBottomPx).coerceAtLeast(64f)
     val originX = safeLeftPx
@@ -400,7 +406,7 @@ fun computeGameViewportRect(
 }
 
 
-internal data class Skin3DCutout(
+data class Skin3DCutout(
     val left: Float,
     val top: Float,
     val right: Float,

@@ -307,7 +307,12 @@ fun PauseMenuOverlay(
         }
     }
 
-    val ffBadge = if (fastForwardActive) "${cfg.fastForwardMultiplier.toInt()}x" else null
+    val ffBadge = when {
+        !fastForwardActive -> null
+        cfg.fastForwardMultiplier <= 0f || cfg.fastForwardMultiplier >= 10f -> "MAX"
+        cfg.fastForwardMultiplier < 0.75f -> "0.5x"
+        else -> "${cfg.fastForwardMultiplier.roundToInt()}x"
+    }
     val linkBadge = if (cfg.showVmuPip) "4P" else null
     val raBadge = raSession?.let {
         val unlocked = if (raHardcoreActive) it.hardcoreUnlockedCount else it.unlockedCount
@@ -690,15 +695,14 @@ PauseTileItem("sensors", stringResource(R.string.pause_sensors), Icons.Filled.Se
                         }
 
                         // Fast-Forward Speed Bar
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(11.dp))
                                 .background(colors.surface2)
                                 .border(1.dp, if (fastForwardActive) Color(0xFFEF4444).copy(alpha = 0.7f) else colors.line, RoundedCornerShape(11.dp))
                                 .padding(horizontal = 9.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             Row(
                                 modifier = Modifier
@@ -711,20 +715,32 @@ PauseTileItem("sensors", stringResource(R.string.pause_sensors), Icons.Filled.Se
                                 Icon(Icons.Filled.FastForward, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
                                 Text(stringResource(R.string.pause_fast_forward), color = colors.text, fontFamily = SpaceGrotesk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
-                            Spacer(Modifier.weight(1f))
-                            listOf(1.5f, 2.0f, 3.0f, 4.0f, 6.0f).forEach { sp ->
-                                val sel = kotlin.math.abs(cfg.fastForwardMultiplier - sp) < 0.15f
-                                val lbl = if (sp == 1.5f) "1.5x" else "${sp.roundToInt()}x"
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(if (sel) Color(0xFFEF4444) else colors.surface)
-                                        .border(1.dp, if (sel) Color(0xFFEF4444) else colors.line, RoundedCornerShape(7.dp))
-                                        .clickable { DreamPrefs.updateCoreConfig { it.copy(fastForwardMultiplier = sp) } }
-                                        .padding(horizontal = 7.dp, vertical = 4.dp),
-                                    contentAlignment = Alignment.Center,
+                            com.stormdream.emulator.ui.emulator.overlay.STORM_FF_SPEED_PRESETS.chunked(4).forEach { rowSpeeds ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Text(lbl, color = if (sel) Color.White else colors.text2, fontFamily = WatermelonMono, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    rowSpeeds.forEach { sp ->
+                                        val isMax = sp >= 10.0f
+                                        val sel = if (isMax) cfg.fastForwardMultiplier <= 0f || cfg.fastForwardMultiplier >= 10f else kotlin.math.abs(cfg.fastForwardMultiplier - sp) < 0.15f
+                                        val lbl = when {
+                                            isMax -> stringResource(R.string.ff_speed_unlimited)
+                                            sp < 0.75f -> "0.5x"
+                                            else -> "${sp.roundToInt()}x"
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(7.dp))
+                                                .background(if (sel) Color(0xFFEF4444) else colors.surface)
+                                                .border(1.dp, if (sel) Color(0xFFEF4444) else colors.line, RoundedCornerShape(7.dp))
+                                                .clickable { DreamPrefs.updateCoreConfig { it.copy(fastForwardMultiplier = sp) } }
+                                                .padding(vertical = 4.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(lbl, color = if (sel) Color.White else colors.text2, fontFamily = WatermelonMono, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -5,7 +5,7 @@
       "id": "atomiswave__atomic_smoke_3d",
       "platform": "atomiswave",
       "style": "atomic_smoke_3d",
-      "assetFile": "atomiswave/atomic_smoke_3d.webp",
+      "assetFile": "atomiswave/atomic_smoke_3d_landscape.webp",
       "portraitAssetFile": "atomiswave/atomic_smoke_3d.webp",
       "landscapeAssetFile": "atomiswave/atomic_smoke_3d_landscape.webp",
       "file": "atomiswave/atomic_smoke_3d_landscape.webp",
@@ -169,7 +169,7 @@
       "id": "atomiswave__classic_3d",
       "platform": "atomiswave",
       "style": "classic_3d",
-      "assetFile": "atomiswave/classic_3d.webp",
+      "assetFile": "atomiswave/classic_3d_landscape.webp",
       "portraitAssetFile": "atomiswave/classic_3d.webp",
       "landscapeAssetFile": "atomiswave/classic_3d_landscape.webp",
       "file": "atomiswave/classic_3d_landscape.webp",
@@ -333,7 +333,7 @@
       "id": "atomiswave__cobalt_matte_3d",
       "platform": "atomiswave",
       "style": "cobalt_matte_3d",
-      "assetFile": "atomiswave/cobalt_matte_3d.webp",
+      "assetFile": "atomiswave/cobalt_matte_3d_landscape.webp",
       "portraitAssetFile": "atomiswave/cobalt_matte_3d.webp",
       "landscapeAssetFile": "atomiswave/cobalt_matte_3d_landscape.webp",
       "file": "atomiswave/cobalt_matte_3d_landscape.webp",
@@ -497,7 +497,7 @@
       "id": "atomiswave__obsidian_3d",
       "platform": "atomiswave",
       "style": "obsidian_3d",
-      "assetFile": "atomiswave/obsidian_3d.webp",
+      "assetFile": "atomiswave/obsidian_3d_landscape.webp",
       "portraitAssetFile": "atomiswave/obsidian_3d.webp",
       "landscapeAssetFile": "atomiswave/obsidian_3d_landscape.webp",
       "file": "atomiswave/obsidian_3d_landscape.webp",
@@ -661,7 +661,7 @@
       "id": "atomiswave__pearl_white_3d",
       "platform": "atomiswave",
       "style": "pearl_white_3d",
-      "assetFile": "atomiswave/pearl_white_3d.webp",
+      "assetFile": "atomiswave/pearl_white_3d_landscape.webp",
       "portraitAssetFile": "atomiswave/pearl_white_3d.webp",
       "landscapeAssetFile": "atomiswave/pearl_white_3d_landscape.webp",
       "file": "atomiswave/pearl_white_3d_landscape.webp",
@@ -825,7 +825,7 @@
       "id": "dreamcast__atomic_smoke_3d",
       "platform": "dreamcast",
       "style": "atomic_smoke_3d",
-      "assetFile": "dreamcast/atomic_smoke_3d.webp",
+      "assetFile": "dreamcast/atomic_smoke_3d_landscape.webp",
       "portraitAssetFile": "dreamcast/atomic_smoke_3d.webp",
       "landscapeAssetFile": "dreamcast/atomic_smoke_3d_landscape.webp",
       "file": "dreamcast/atomic_smoke_3d_landscape.webp",
@@ -989,7 +989,7 @@
       "id": "dreamcast__classic_3d",
       "platform": "dreamcast",
       "style": "classic_3d",
-      "assetFile": "dreamcast/classic_3d.webp",
+      "assetFile": "dreamcast/classic_3d_landscape.webp",
       "portraitAssetFile": "dreamcast/classic_3d.webp",
       "landscapeAssetFile": "dreamcast/classic_3d_landscape.webp",
       "file": "dreamcast/classic_3d_landscape.webp",
@@ -1153,7 +1153,7 @@
       "id": "dreamcast__cobalt_matte_3d",
       "platform": "dreamcast",
       "style": "cobalt_matte_3d",
-      "assetFile": "dreamcast/cobalt_matte_3d.webp",
+      "assetFile": "dreamcast/cobalt_matte_3d_landscape.webp",
       "portraitAssetFile": "dreamcast/cobalt_matte_3d.webp",
       "landscapeAssetFile": "dreamcast/cobalt_matte_3d_landscape.webp",
       "file": "dreamcast/cobalt_matte_3d_landscape.webp",
@@ -1317,7 +1317,7 @@
       "id": "dreamcast__obsidian_3d",
       "platform": "dreamcast",
       "style": "obsidian_3d",
-      "assetFile": "dreamcast/obsidian_3d.webp",
+      "assetFile": "dreamcast/obsidian_3d_landscape.webp",
       "portraitAssetFile": "dreamcast/obsidian_3d.webp",
       "landscapeAssetFile": "dreamcast/obsidian_3d_landscape.webp",
       "file": "dreamcast/obsidian_3d_landscape.webp",
@@ -1481,7 +1481,7 @@
       "id": "dreamcast__pearl_white_3d",
       "platform": "dreamcast",
       "style": "pearl_white_3d",
-      "assetFile": "dreamcast/pearl_white_3d.webp",
+      "assetFile": "dreamcast/pearl_white_3d_landscape.webp",
       "portraitAssetFile": "dreamcast/pearl_white_3d.webp",
       "landscapeAssetFile": "dreamcast/pearl_white_3d_landscape.webp",
       "file": "dreamcast/pearl_white_3d_landscape.webp",
@@ -1645,7 +1645,7 @@
       "id": "hikaru__atomic_smoke_3d",
       "platform": "hikaru",
       "style": "atomic_smoke_3d",
-      "assetFile": "hikaru/atomic_smoke_3d.webp",
+      "assetFile": "hikaru/atomic_smoke_3d_landscape.webp",
       "portraitAssetFile": "hikaru/atomic_smoke_3d.webp",
       "landscapeAssetFile": "hikaru/atomic_smoke_3d_landscape.webp",
       "file": "hikaru/atomic_smoke_3d_landscape.webp",
@@ -1809,7 +1809,7 @@
       "id": "hikaru__classic_3d",
       "platform": "hikaru",
       "style": "classic_3d",
-      "assetFile": "hikaru/classic_3d.webp",
+      "assetFile": "hikaru/classic_3d_landscape.webp",
       "portraitAssetFile": "hikaru/classic_3d.webp",
       "landscapeAssetFile": "hikaru/classic_3d_landscape.webp",
       "file": "hikaru/classic_3d_landscape.webp",
@@ -1973,7 +1973,7 @@
       "id": "hikaru__cobalt_matte_3d",
       "platform": "hikaru",
       "style": "cobalt_matte_3d",
-      "assetFile": "hikaru/cobalt_matte_3d.webp",
+      "assetFile": "hikaru/cobalt_matte_3d_landscape.webp",
       "portraitAssetFile": "hikaru/cobalt_matte_3d.webp",
       "landscapeAssetFile": "hikaru/cobalt_matte_3d_landscape.webp",
       "file": "hikaru/cobalt_matte_3d_landscape.webp",
@@ -2137,7 +2137,7 @@
       "id": "hikaru__obsidian_3d",
       "platform": "hikaru",
       "style": "obsidian_3d",
-      "assetFile": "hikaru/obsidian_3d.webp",
+      "assetFile": "hikaru/obsidian_3d_landscape.webp",
       "portraitAssetFile": "hikaru/obsidian_3d.webp",
       "landscapeAssetFile": "hikaru/obsidian_3d_landscape.webp",
       "file": "hikaru/obsidian_3d_landscape.webp",
@@ -2301,7 +2301,7 @@
       "id": "hikaru__pearl_white_3d",
       "platform": "hikaru",
       "style": "pearl_white_3d",
-      "assetFile": "hikaru/pearl_white_3d.webp",
+      "assetFile": "hikaru/pearl_white_3d_landscape.webp",
       "portraitAssetFile": "hikaru/pearl_white_3d.webp",
       "landscapeAssetFile": "hikaru/pearl_white_3d_landscape.webp",
       "file": "hikaru/pearl_white_3d_landscape.webp",
@@ -2465,7 +2465,7 @@
       "id": "naomi__atomic_smoke_3d",
       "platform": "naomi",
       "style": "atomic_smoke_3d",
-      "assetFile": "naomi/atomic_smoke_3d.webp",
+      "assetFile": "naomi/atomic_smoke_3d_landscape.webp",
       "portraitAssetFile": "naomi/atomic_smoke_3d.webp",
       "landscapeAssetFile": "naomi/atomic_smoke_3d_landscape.webp",
       "file": "naomi/atomic_smoke_3d_landscape.webp",
@@ -2629,7 +2629,7 @@
       "id": "naomi__classic_3d",
       "platform": "naomi",
       "style": "classic_3d",
-      "assetFile": "naomi/classic_3d.webp",
+      "assetFile": "naomi/classic_3d_landscape.webp",
       "portraitAssetFile": "naomi/classic_3d.webp",
       "landscapeAssetFile": "naomi/classic_3d_landscape.webp",
       "file": "naomi/classic_3d_landscape.webp",
@@ -2793,7 +2793,7 @@
       "id": "naomi__cobalt_matte_3d",
       "platform": "naomi",
       "style": "cobalt_matte_3d",
-      "assetFile": "naomi/cobalt_matte_3d.webp",
+      "assetFile": "naomi/cobalt_matte_3d_landscape.webp",
       "portraitAssetFile": "naomi/cobalt_matte_3d.webp",
       "landscapeAssetFile": "naomi/cobalt_matte_3d_landscape.webp",
       "file": "naomi/cobalt_matte_3d_landscape.webp",
@@ -2957,7 +2957,7 @@
       "id": "naomi__obsidian_3d",
       "platform": "naomi",
       "style": "obsidian_3d",
-      "assetFile": "naomi/obsidian_3d.webp",
+      "assetFile": "naomi/obsidian_3d_landscape.webp",
       "portraitAssetFile": "naomi/obsidian_3d.webp",
       "landscapeAssetFile": "naomi/obsidian_3d_landscape.webp",
       "file": "naomi/obsidian_3d_landscape.webp",
@@ -3121,7 +3121,7 @@
       "id": "naomi__pearl_white_3d",
       "platform": "naomi",
       "style": "pearl_white_3d",
-      "assetFile": "naomi/pearl_white_3d.webp",
+      "assetFile": "naomi/pearl_white_3d_landscape.webp",
       "portraitAssetFile": "naomi/pearl_white_3d.webp",
       "landscapeAssetFile": "naomi/pearl_white_3d_landscape.webp",
       "file": "naomi/pearl_white_3d_landscape.webp",
@@ -3285,7 +3285,7 @@
       "id": "naomi2__atomic_smoke_3d",
       "platform": "naomi2",
       "style": "atomic_smoke_3d",
-      "assetFile": "naomi2/atomic_smoke_3d.webp",
+      "assetFile": "naomi2/atomic_smoke_3d_landscape.webp",
       "portraitAssetFile": "naomi2/atomic_smoke_3d.webp",
       "landscapeAssetFile": "naomi2/atomic_smoke_3d_landscape.webp",
       "file": "naomi2/atomic_smoke_3d_landscape.webp",
@@ -3449,7 +3449,7 @@
       "id": "naomi2__classic_3d",
       "platform": "naomi2",
       "style": "classic_3d",
-      "assetFile": "naomi2/classic_3d.webp",
+      "assetFile": "naomi2/classic_3d_landscape.webp",
       "portraitAssetFile": "naomi2/classic_3d.webp",
       "landscapeAssetFile": "naomi2/classic_3d_landscape.webp",
       "file": "naomi2/classic_3d_landscape.webp",
@@ -3613,7 +3613,7 @@
       "id": "naomi2__cobalt_matte_3d",
       "platform": "naomi2",
       "style": "cobalt_matte_3d",
-      "assetFile": "naomi2/cobalt_matte_3d.webp",
+      "assetFile": "naomi2/cobalt_matte_3d_landscape.webp",
       "portraitAssetFile": "naomi2/cobalt_matte_3d.webp",
       "landscapeAssetFile": "naomi2/cobalt_matte_3d_landscape.webp",
       "file": "naomi2/cobalt_matte_3d_landscape.webp",
@@ -3777,7 +3777,7 @@
       "id": "naomi2__obsidian_3d",
       "platform": "naomi2",
       "style": "obsidian_3d",
-      "assetFile": "naomi2/obsidian_3d.webp",
+      "assetFile": "naomi2/obsidian_3d_landscape.webp",
       "portraitAssetFile": "naomi2/obsidian_3d.webp",
       "landscapeAssetFile": "naomi2/obsidian_3d_landscape.webp",
       "file": "naomi2/obsidian_3d_landscape.webp",
@@ -3941,7 +3941,7 @@
       "id": "naomi2__pearl_white_3d",
       "platform": "naomi2",
       "style": "pearl_white_3d",
-      "assetFile": "naomi2/pearl_white_3d.webp",
+      "assetFile": "naomi2/pearl_white_3d_landscape.webp",
       "portraitAssetFile": "naomi2/pearl_white_3d.webp",
       "landscapeAssetFile": "naomi2/pearl_white_3d_landscape.webp",
       "file": "naomi2/pearl_white_3d_landscape.webp",
@@ -4105,7 +4105,7 @@
       "id": "system_sp__atomic_smoke_3d",
       "platform": "system_sp",
       "style": "atomic_smoke_3d",
-      "assetFile": "system_sp/atomic_smoke_3d.webp",
+      "assetFile": "system_sp/atomic_smoke_3d_landscape.webp",
       "portraitAssetFile": "system_sp/atomic_smoke_3d.webp",
       "landscapeAssetFile": "system_sp/atomic_smoke_3d_landscape.webp",
       "file": "system_sp/atomic_smoke_3d_landscape.webp",
@@ -4269,7 +4269,7 @@
       "id": "system_sp__classic_3d",
       "platform": "system_sp",
       "style": "classic_3d",
-      "assetFile": "system_sp/classic_3d.webp",
+      "assetFile": "system_sp/classic_3d_landscape.webp",
       "portraitAssetFile": "system_sp/classic_3d.webp",
       "landscapeAssetFile": "system_sp/classic_3d_landscape.webp",
       "file": "system_sp/classic_3d_landscape.webp",
@@ -4433,7 +4433,7 @@
       "id": "system_sp__cobalt_matte_3d",
       "platform": "system_sp",
       "style": "cobalt_matte_3d",
-      "assetFile": "system_sp/cobalt_matte_3d.webp",
+      "assetFile": "system_sp/cobalt_matte_3d_landscape.webp",
       "portraitAssetFile": "system_sp/cobalt_matte_3d.webp",
       "landscapeAssetFile": "system_sp/cobalt_matte_3d_landscape.webp",
       "file": "system_sp/cobalt_matte_3d_landscape.webp",
@@ -4597,7 +4597,7 @@
       "id": "system_sp__obsidian_3d",
       "platform": "system_sp",
       "style": "obsidian_3d",
-      "assetFile": "system_sp/obsidian_3d.webp",
+      "assetFile": "system_sp/obsidian_3d_landscape.webp",
       "portraitAssetFile": "system_sp/obsidian_3d.webp",
       "landscapeAssetFile": "system_sp/obsidian_3d_landscape.webp",
       "file": "system_sp/obsidian_3d_landscape.webp",
@@ -4761,7 +4761,7 @@
       "id": "system_sp__pearl_white_3d",
       "platform": "system_sp",
       "style": "pearl_white_3d",
-      "assetFile": "system_sp/pearl_white_3d.webp",
+      "assetFile": "system_sp/pearl_white_3d_landscape.webp",
       "portraitAssetFile": "system_sp/pearl_white_3d.webp",
       "landscapeAssetFile": "system_sp/pearl_white_3d_landscape.webp",
       "file": "system_sp/pearl_white_3d_landscape.webp",
@@ -4925,7 +4925,7 @@
       "id": "vmu__atomic_smoke_3d",
       "platform": "vmu",
       "style": "atomic_smoke_3d",
-      "assetFile": "vmu/atomic_smoke_3d.webp",
+      "assetFile": "vmu/atomic_smoke_3d_landscape.webp",
       "portraitAssetFile": "vmu/atomic_smoke_3d.webp",
       "landscapeAssetFile": "vmu/atomic_smoke_3d_landscape.webp",
       "file": "vmu/atomic_smoke_3d_landscape.webp",
@@ -4940,8 +4940,8 @@
         {
           "left": 0.0597,
           "top": 0.1125,
-          "right": 0.9403,
-          "bottom": 0.41
+          "right": 0.9417,
+          "bottom": 0.3769
         }
       ],
       "landscapeCutouts": [
@@ -5083,13 +5083,21 @@
       "cutoutLeft": 0.185,
       "cutoutTop": 0.08,
       "cutoutRight": 0.815,
-      "cutoutBottom": 0.92
+      "cutoutBottom": 0.92,
+      "landCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.1267,
+          "right": 0.815,
+          "bottom": 0.8733
+        }
+      ]
     },
     {
       "id": "vmu__classic_3d",
       "platform": "vmu",
       "style": "classic_3d",
-      "assetFile": "vmu/classic_3d.webp",
+      "assetFile": "vmu/classic_3d_landscape.webp",
       "portraitAssetFile": "vmu/classic_3d.webp",
       "landscapeAssetFile": "vmu/classic_3d_landscape.webp",
       "file": "vmu/classic_3d_landscape.webp",
@@ -5104,8 +5112,8 @@
         {
           "left": 0.0597,
           "top": 0.1125,
-          "right": 0.9403,
-          "bottom": 0.41
+          "right": 0.9417,
+          "bottom": 0.3769
         }
       ],
       "landscapeCutouts": [
@@ -5247,13 +5255,21 @@
       "cutoutLeft": 0.185,
       "cutoutTop": 0.08,
       "cutoutRight": 0.815,
-      "cutoutBottom": 0.92
+      "cutoutBottom": 0.92,
+      "landCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.1267,
+          "right": 0.815,
+          "bottom": 0.8733
+        }
+      ]
     },
     {
       "id": "vmu__cobalt_matte_3d",
       "platform": "vmu",
       "style": "cobalt_matte_3d",
-      "assetFile": "vmu/cobalt_matte_3d.webp",
+      "assetFile": "vmu/cobalt_matte_3d_landscape.webp",
       "portraitAssetFile": "vmu/cobalt_matte_3d.webp",
       "landscapeAssetFile": "vmu/cobalt_matte_3d_landscape.webp",
       "file": "vmu/cobalt_matte_3d_landscape.webp",
@@ -5268,8 +5284,8 @@
         {
           "left": 0.0597,
           "top": 0.1125,
-          "right": 0.9403,
-          "bottom": 0.41
+          "right": 0.9417,
+          "bottom": 0.3769
         }
       ],
       "landscapeCutouts": [
@@ -5411,13 +5427,21 @@
       "cutoutLeft": 0.185,
       "cutoutTop": 0.08,
       "cutoutRight": 0.815,
-      "cutoutBottom": 0.92
+      "cutoutBottom": 0.92,
+      "landCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.1267,
+          "right": 0.815,
+          "bottom": 0.8733
+        }
+      ]
     },
     {
       "id": "vmu__obsidian_3d",
       "platform": "vmu",
       "style": "obsidian_3d",
-      "assetFile": "vmu/obsidian_3d.webp",
+      "assetFile": "vmu/obsidian_3d_landscape.webp",
       "portraitAssetFile": "vmu/obsidian_3d.webp",
       "landscapeAssetFile": "vmu/obsidian_3d_landscape.webp",
       "file": "vmu/obsidian_3d_landscape.webp",
@@ -5432,8 +5456,8 @@
         {
           "left": 0.0597,
           "top": 0.1125,
-          "right": 0.9403,
-          "bottom": 0.41
+          "right": 0.9417,
+          "bottom": 0.3769
         }
       ],
       "landscapeCutouts": [
@@ -5575,13 +5599,21 @@
       "cutoutLeft": 0.185,
       "cutoutTop": 0.08,
       "cutoutRight": 0.815,
-      "cutoutBottom": 0.92
+      "cutoutBottom": 0.92,
+      "landCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.1267,
+          "right": 0.815,
+          "bottom": 0.8733
+        }
+      ]
     },
     {
       "id": "vmu__pearl_white_3d",
       "platform": "vmu",
       "style": "pearl_white_3d",
-      "assetFile": "vmu/pearl_white_3d.webp",
+      "assetFile": "vmu/pearl_white_3d_landscape.webp",
       "portraitAssetFile": "vmu/pearl_white_3d.webp",
       "landscapeAssetFile": "vmu/pearl_white_3d_landscape.webp",
       "file": "vmu/pearl_white_3d_landscape.webp",
@@ -5596,8 +5628,8 @@
         {
           "left": 0.0597,
           "top": 0.1125,
-          "right": 0.9403,
-          "bottom": 0.41
+          "right": 0.9417,
+          "bottom": 0.3769
         }
       ],
       "landscapeCutouts": [
@@ -5739,7 +5771,15 @@
       "cutoutLeft": 0.185,
       "cutoutTop": 0.08,
       "cutoutRight": 0.815,
-      "cutoutBottom": 0.92
+      "cutoutBottom": 0.92,
+      "landCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.1267,
+          "right": 0.815,
+          "bottom": 0.8733
+        }
+      ]
     }
   ]
 }
